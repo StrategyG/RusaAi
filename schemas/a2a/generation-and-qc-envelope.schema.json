@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rusa.ai/schemas/a2a/generation-and-qc-envelope.schema.json",
+  "title": "RUSA AI A2A Cross-App Generation & QC Envelope v2.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "trace_id",
+    "idempotency_key",
+    "task_id",
+    "message_id",
+    "type",
+    "from",
+    "to",
+    "created_at",
+    "policy"
+  ],
+  "properties": {
+    "protocol_version": {
+      "const": "2.0"
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "idempotency_key": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "task_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "message_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "gen.dispatch",
+        "gen.progress",
+        "gen.result",
+        "gen.revise",
+        "qc.query",
+        "qc.verdict",
+        "qc.escalation",
+        "task.cancel"
+      ]
+    },
+    "from": {
+      "$ref": "#/$defs/agent"
+    },
+    "to": {
+      "$ref": "#/$defs/agent"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "generation_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "asset_type",
+        "objective",
+        "prompt",
+        "revision_round"
+      ],
+      "properties": {
+        "campaign_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "strategy_and_script",
+            "copy_and_funnel",
+            "keyframe_and_video",
+            "creative_packaging"
+          ]
+        },
+        "asset_type": {
+          "type": "string",
+          "enum": [
+            "brief",
+            "script",
+            "ad_copy",
+            "keyframe",
+            "video_clip",
+            "voiceover",
+            "packaging"
+          ]
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 8000
+        },
+        "parameters": {
+          "type": "object"
+        },
+        "input_artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact"
+          }
+        },
+        "revision_round": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "revision_feedback": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "generation_output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "artifacts"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "partial",
+            "failed"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact"
+          }
+        }
+      }
+    },
+    "qc_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domain",
+        "asset_id",
+        "objective",
+        "checklist"
+      ],
+      "properties": {
+        "domain": {
+          "type": "string",
+          "enum": [
+            "video_production",
+            "marketing",
+            "video_and_marketing"
+          ]
+        },
+        "campaign_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "asset_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "checklist": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 200
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact"
+          }
+        }
+      }
+    },
+    "qc_verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "score",
+        "summary",
+        "findings"
+      ],
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "revise",
+            "blocked"
+          ]
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pillar",
+              "severity",
+              "issue",
+              "recommended_fix"
+            ],
+            "properties": {
+              "pillar": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "target_stage": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "critical",
+                  "major",
+                  "minor",
+                  "info"
+                ]
+              },
+              "issue": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 500
+              },
+              "recommended_fix": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 500
+              }
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allowed_actions",
+        "prohibited_actions",
+        "human_approval_required"
+      ],
+      "properties": {
+        "allowed_actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prohibited_actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "human_approval_required": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "agent_id",
+        "role"
+      ],
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128
+        },
+        "app_source": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "kind",
+        "uri"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "stage": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "produced_by": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "metadata": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}
