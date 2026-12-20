@@ -1,0 +1,229 @@
+{
+  "schema_version": "2.0",
+  "orchestrator_id": "rusa_orchestrator",
+  "default_timeout_seconds": 60.0,
+  "coordination_policy": {
+    "max_revision_rounds": 2,
+    "surgical_stage_revision": true,
+    "max_agent_retries": 2,
+    "retry_backoff_seconds": 0.5,
+    "require_unanimous_qc_approval": true,
+    "fail_closed_on_agent_error": true,
+    "max_parallel_agents": 8,
+    "human_approval_required_on": [
+      "publish",
+      "deploy",
+      "budget_change",
+      "policy_override"
+    ]
+  },
+  "sft_flywheel": {
+    "enabled": true,
+    "output_jsonl_path": "data/sft_flywheel/qc_trajectories.jsonl",
+    "export_only_approved_trajectories": true
+  },
+  "pillar_to_stage_map": {
+    "narrative_coherence": "strategy_and_script",
+    "brand_voice_alignment": "strategy_and_script",
+    "hook_and_retention": "copy_and_funnel",
+    "offer_and_cta_clarity": "copy_and_funnel",
+    "utm_and_tracking_integrity": "copy_and_funnel",
+    "platform_policy_compliance": "copy_and_funnel",
+    "keyframe_continuity": "keyframe_and_video",
+    "frame_rate_and_artifacts": "keyframe_and_video",
+    "audio_lufs_and_sync": "keyframe_and_video",
+    "visual_hierarchy": "creative_packaging",
+    "safe_zone_and_packaging": "creative_packaging"
+  },
+  "pipeline_stages": [
+    "strategy_and_script",
+    "copy_and_funnel",
+    "keyframe_and_video",
+    "creative_packaging",
+    "final_qc_gate"
+  ],
+  "agents": [
+    {
+      "agent_id": "gemini_external_bridge",
+      "display_name": "Gemini Strategy, Script & Multi-Modal QC Agent",
+      "app_source": "gemini_app",
+      "role": "script_and_qc_agent",
+      "transport": "streamable-http",
+      "server_url": "https://gemini-bridge.example.com/mcp",
+      "api_key_env": "RUSA_AGENT_GEMINI_API_KEY",
+      "enabled": true,
+      "capabilities": [
+        "generate",
+        "qc"
+      ],
+      "stages": [
+        "strategy_and_script",
+        "final_qc_gate"
+      ],
+      "qc_domains": [
+        "video_production",
+        "marketing"
+      ],
+      "generation_tools": [
+        "generate_campaign_brief",
+        "generate_video_script_and_storyboard"
+      ],
+      "qc_tools": [
+        "qc_review_storyboard_and_script",
+        "qc_review_marketing_copy"
+      ],
+      "allowed_tools": [
+        "generate_campaign_brief",
+        "generate_video_script_and_storyboard",
+        "qc_review_storyboard_and_script",
+        "qc_review_marketing_copy"
+      ],
+      "timeout_seconds": 60.0
+    },
+    {
+      "agent_id": "chatgpt_bridge_agent",
+      "display_name": "ChatGPT Copywriting & Funnel Agent (via Tri-AI MCP Relay)",
+      "app_source": "chatgpt_app",
+      "role": "copy_and_funnel_agent",
+      "transport": "streamable-http",
+      "server_url": "https://tri-ai-bridge.example.com/mcp",
+      "api_key_env": "RUSA_AGENT_CHATGPT_API_KEY",
+      "enabled": true,
+      "capabilities": [
+        "generate",
+        "qc"
+      ],
+      "stages": [
+        "copy_and_funnel",
+        "final_qc_gate"
+      ],
+      "qc_domains": [
+        "marketing",
+        "video_production"
+      ],
+      "generation_tools": [
+        "generate_ad_copy_and_hooks",
+        "generate_cta_and_utm_plan"
+      ],
+      "qc_tools": [
+        "delegate_qc_review",
+        "get_qc_thread_verdict"
+      ],
+      "allowed_tools": [
+        "generate_ad_copy_and_hooks",
+        "generate_cta_and_utm_plan",
+        "delegate_qc_review",
+        "get_qc_thread_verdict"
+      ],
+      "timeout_seconds": 60.0
+    },
+    {
+      "agent_id": "video_pipeline_comfy_agent",
+      "display_name": "Video Production & ComfyUI Generator + QC Agent",
+      "app_source": "video_pipeline_app",
+      "role": "video_generator_and_qc",
+      "transport": "streamable-http",
+      "server_url": "https://video-pipeline.example.com/mcp",
+      "api_key_env": "RUSA_AGENT_VIDEO_PIPELINE_API_KEY",
+      "enabled": true,
+      "capabilities": [
+        "generate",
+        "qc"
+      ],
+      "stages": [
+        "keyframe_and_video",
+        "final_qc_gate"
+      ],
+      "qc_domains": [
+        "video_production"
+      ],
+      "generation_tools": [
+        "generate_keyframes",
+        "generate_video_clip",
+        "generate_voiceover_lufs"
+      ],
+      "qc_tools": [
+        "qc_check_keyframes",
+        "qc_check_render_specs",
+        "qc_check_audio_lufs"
+      ],
+      "allowed_tools": [
+        "generate_keyframes",
+        "generate_video_clip",
+        "generate_voiceover_lufs",
+        "qc_check_keyframes",
+        "qc_check_render_specs",
+        "qc_check_audio_lufs"
+      ],
+      "timeout_seconds": 120.0
+    },
+    {
+      "agent_id": "creative_packaging_agent",
+      "display_name": "Creative Packaging Agent (Meta Muse / Canva Bridge)",
+      "app_source": "creative_packaging_app",
+      "role": "creative_generator_and_qc",
+      "transport": "streamable-http",
+      "server_url": "https://creative-bridge.example.com/mcp",
+      "api_key_env": "RUSA_AGENT_CREATIVE_API_KEY",
+      "enabled": true,
+      "capabilities": [
+        "generate",
+        "qc"
+      ],
+      "stages": [
+        "creative_packaging",
+        "final_qc_gate"
+      ],
+      "qc_domains": [
+        "video_production",
+        "marketing"
+      ],
+      "generation_tools": [
+        "generate_thumbnail_and_overlays",
+        "generate_social_packaging"
+      ],
+      "qc_tools": [
+        "qc_review_visual_composition",
+        "qc_review_safe_zones"
+      ],
+      "allowed_tools": [
+        "generate_thumbnail_and_overlays",
+        "generate_social_packaging",
+        "qc_review_visual_composition",
+        "qc_review_safe_zones"
+      ],
+      "timeout_seconds": 60.0
+    },
+    {
+      "agent_id": "marketing_qc_vmis_agent",
+      "display_name": "Marketing 4-Pillar QC & Compliance Agent",
+      "app_source": "marketing_ops_app",
+      "role": "marketing_qc_critic",
+      "transport": "streamable-http",
+      "server_url": "https://marketing-qc.example.com/mcp",
+      "api_key_env": "RUSA_AGENT_MARKETING_QC_API_KEY",
+      "enabled": true,
+      "capabilities": [
+        "qc"
+      ],
+      "stages": [
+        "final_qc_gate"
+      ],
+      "qc_domains": [
+        "marketing"
+      ],
+      "generation_tools": [],
+      "qc_tools": [
+        "qc_audit_4_pillars",
+        "qc_validate_utm_links",
+        "qc_check_ad_compliance"
+      ],
+      "allowed_tools": [
+        "qc_audit_4_pillars",
+        "qc_validate_utm_links",
+        "qc_check_ad_compliance"
+      ],
+      "timeout_seconds": 45.0
+    }
+  ]
+}
