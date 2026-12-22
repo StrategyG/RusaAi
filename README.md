@@ -1,0 +1,19 @@
+# RusaAi
+
+RusaAi adalah otak intelligent (orchestrator) yang bekerja di dalam workspace VPS dan memakai MCP Verity sebagai lapisan verifikasi lokal.
+
+## Arsitektur singkat
+- rusa_ai/brain.py — RusaBrain: merencanakan tugas, memanggil Verity, memverifikasi hasil.
+- rusa_ai/verity_client.py — klien MCP SSE ke Verity lokal (127.0.0.1:8100).
+- verity_mcp/server.py — server MCP Verity (FastMCP): health, workspace_scan, verify_file, search_text, project_structure.
+- mcp.json / .mcp.json — konfigurasi MCP untuk Antigravity: verity-rusa (stdio) + vps-control (SSE 127.0.0.1:8000).
+
+## Menjalankan
+- Verity SSE: python3 verity_mcp/server.py sse (port 8100)
+- Brain smoke: python3 -m rusa_ai.brain "Buka workspace RusaAi dan kerjakan arsitekturnya"
+
+Detail lengkap ada di ARCHITECTURE.md.
+
+## Policy/Audit MVP 0.1
+
+Setiap panggilan tool brain melewati PolicyEngine (allowlist read-only, deny path rahasia/.git/credentials, deny escape di luar workspace) dan dicatat AuditLog hash-chain append-only JSONL di audit/audit.jsonl (di-gitignore). Hasil run menyertakan ringkasan policy dan audit (entries, chain_ok).
