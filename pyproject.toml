@@ -9,5 +9,12 @@ description = "RusaAi intelligent brain with local MCP Verity verification serve
 requires-python = ">=3.10"
 dependencies = ["mcp>=1.2"]
 
+[project.optional-dependencies]
+cpu = ["llama-cpp-python>=0.3.8,<0.4"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+rusa-local = "rusa_ai.local_runner:main"
+
 [tool.setuptools.packages.find]
 include = ["rusa_ai*", "verity_mcp*"]

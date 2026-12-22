@@ -1,5 +1,12 @@
-.venv/
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+config/cpu-8gb.env
+models/
 audit/
+*.gguf
