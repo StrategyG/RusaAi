@@ -21,13 +21,17 @@ class RusaBrain:
     async def finish(self, task, model, max_steps=6):
         """Run bounded local-model decomposition through the existing MCP policy/audit path."""
         from .finisher import TaskFinisher
-        if hasattr(model, "preflight"):
-            model.preflight()
-        await self.client.connect()
         try:
+            if hasattr(model, "preflight"):
+                model.preflight()
+            await self.client.connect()
             return await TaskFinisher(self.client, model, self.policy, self.audit, max_steps=max_steps).run(task)
         finally:
-            await self.client.close()
+            try:
+                await self.client.close()
+            finally:
+                if hasattr(model, 'close'):
+                    model.close()
 
     async def run(self, task):
         steps=self.plan(task); await self.client.connect(); self._install_guard()

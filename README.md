@@ -21,3 +21,7 @@ Setiap panggilan tool brain melewati PolicyEngine (allowlist read-only, deny pat
 ## Finisher lokal CPU-8GB (patch ChatGPT CPU8)
 
 Patch CPU8 menambah finisher model lokal terbatas CPU saja: `rusa_ai/local_model.py`, `rusa_ai/finisher.py`, `rusa_ai/local_runner.py`, skrip `scripts/run_local_cpu.sh`, contoh `config/cpu-8gb.env.example`, dan tes `tests/test_finisher.py` + `tests/test_local_model_cpu.py`. Detailnya di `README_CPU8.md` dan `APPLY.md`. Semua panggilan tool tetap melewati PolicyEngine/AuditLog MVP 0.1.
+
+## Patch v2 CPU8
+
+Patch v2 (overlay) memperbarui finisher lokal CPU: validasi GGUF + SHA-256 opsional, hardening integritas audit (kanonikalisasi JSON, AuditIntegrityError), skrip benchmark/check-env/smoke, dan review di `V2_REVIEW.md`. Detail di `README_CPU8.md`. Semua panggilan tool tetap melewati PolicyEngine/AuditLog MVP 0.1.
