@@ -1,7 +1,7 @@
 # Aplikasi Web Lokal — RusaAi (lokal) + Verity MCP & Zero-Cost Studio MCP (VPS)
 
 Versi aplikasi **1.7.0**. Biaya **Rp0**, server HTTP stdlib Python saja
-(tanpa dependency baru), UI bind **hanya 127.0.0.1**, tanpa aset
+(tanpa dependency baru), UI bind bawaan **hanya 127.0.0.1** (LAN opt-in ber-token, lihat di bawah), tanpa aset
 eksternal/CDN.
 
 ## Arsitektur deployment (keputusan pemilik, 23 Des 2026)
@@ -108,6 +108,13 @@ Lalu buka <http://127.0.0.1:8765/> (browser dibuka otomatis; matikan
 dengan `--no-browser`). Port lain: `python -m webapp --port 9000` atau
 env `WEBAPP_PORT`. Berhenti: Ctrl+C di terminal.
 
+**HP di Wi-Fi yang sama (opt-in):** `python -m webapp --lan` mencetak
+URL `http://<IP-LAN-PC>:8765/?token=...`; buka sekali di browser HP
+(token menjadi cookie HttpOnly, URL dibersihkan). Tanpa token benar
+semua endpoint 401. Token acak tiap server dimulai kecuali env
+`WEBAPP_LAN_TOKEN` ditetapkan. Hanya Wi-Fi tepercaya — trafik LAN
+HTTP, bukan HTTPS. Detail: `docs/UJI-PC-HP.md`.
+
 ## Fitur (semua dari kode nyata, bukan dummy)
 
 - **Status deployment** — RusaAi lokal; Verity MCP remote VPS dan
@@ -124,7 +131,7 @@ env `WEBAPP_PORT`. Berhenti: Ctrl+C di terminal.
 
 ## Keamanan
 
-Bind loopback saja (host lain ditolak), batas body 16 KB, input teks
+Bind loopback bawaan; LAN hanya opt-in `--lan` wajib token akses (host lain ditolak), batas body 16 KB, input teks
 dibatasi, output diredaksi (`rusa_ai/redact.py`) dan path absolut
 disamarkan, kredensial/env tidak ditampilkan, tidak ada endpoint shell
 bebas, header CSP `default-src 'self'`. Panggilan jaringan keluar
@@ -243,7 +250,7 @@ sesi, tidak mengirim otomatis, dan tidak scraping:
 
 Status per penyedia (`GET /api/big-model/manual`) berasal dari catatan
 lokal nyata: **siap login manual** → **menunggu jawaban** (sesudah
-paket dibuat) → **terhubung terbukti** (hanya sesudah impor nyata
+paket dibuat) → **impor manual terbukti** (hanya sesudah impor nyata
 tercatat). Jalur env/API di atas tetap terpisah dan tetap
 `BLOCKED_NEEDS_BIG_MODEL` bila belum dikonfigurasi.
 

@@ -113,7 +113,7 @@
     <p class="note assign-note">Atau dari chat orchestrator: <code>tugaskan Produksi: cek health komponen</code>. Handoff produksi wajib QC worker terpisah + bukti sebelum lolos.</p>
     <div id="worker-view" class="worker-view" hidden></div>
     <div id="chat-messages" class="messages" aria-live="polite"></div>
-    <div class="composer">
+    <div class="composer" id="chat-composer">
       <div id="plus-menu" class="plus-menu" hidden role="menu" aria-label="Menu lampiran dan mode">
         <button type="button" data-plus="camera">Kamera<span>foto lokal, belum dianalisis model</span></button>
         <button type="button" data-plus="photo">Foto<span>gambar lokal, belum dianalisis model</span></button>
@@ -149,7 +149,7 @@
             <p class="reasoning-note" id="reasoning-note">Jalur env/API: BLOCKED_NEEDS_BIG_MODEL. Tanpa API di bawah: salin paket teredaksi, login + kirim manual di situs resmi, impor jawabannya.</p>
             <div class="big-manual" role="group" aria-label="Model besar tanpa API, manual">
               <p class="big-manual-title">Model besar tanpa API (manual)</p>
-              <p class="reasoning-note">Tanpa API key/kredensial/otomatisasi; “terhubung terbukti” hanya sesudah jawaban benar-benar diimpor.</p>
+              <p class="reasoning-note">Tanpa API key/kredensial/otomatisasi; “impor manual terbukti” hanya sesudah jawaban benar-benar diimpor.</p>
               <button type="button" data-big-provider="chatgpt" aria-pressed="true">ChatGPT<span data-big-status>siap login manual</span></button>
               <button type="button" data-big-provider="claude" aria-pressed="false">Claude<span data-big-status>siap login manual</span></button>
               <button type="button" data-big-provider="gemini" aria-pressed="false">Gemini<span data-big-status>siap login manual</span></button>

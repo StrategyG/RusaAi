@@ -3,7 +3,12 @@
 Tamper-evident, not tamper-proof: an attacker able to rewrite the whole file can
 recompute hashes. Anchor exported chain heads externally for stronger assurance.
 """
-import fcntl, hashlib, json, os, time
+import hashlib, json, os, threading, time
+try:
+    import fcntl
+except ImportError:  # Windows: tanpa fcntl, kunci thread proses ini
+    fcntl = None
+_THREAD_LOCK = threading.Lock()
 from .config import PROJECT_ROOT
 
 def _canon(obj): return json.dumps(obj,sort_keys=True,ensure_ascii=False,separators=(',',':'),default=str)
@@ -32,8 +37,9 @@ class AuditLog:
 
     def record(self,event,tool=None,decision=None,rule_id=None,args=None,result=None):
         # Exclusive file lock makes concurrent writers serialize verification + append.
-        with open(self.path,'a+',encoding='utf-8') as f:
-            fcntl.flock(f.fileno(),fcntl.LOCK_EX)
+        with _THREAD_LOCK, open(self.path,'a+',encoding='utf-8') as f:
+            if fcntl is not None:
+                fcntl.flock(f.fileno(),fcntl.LOCK_EX)
             f.seek(0); prev='0'*64; n=0
             for line in f:
                 if not line.strip(): continue
@@ -49,7 +55,8 @@ class AuditLog:
                    'result_digest':hashlib.sha256(_canon(result or {}).encode()).hexdigest(),'prev_hash':prev}
             entry['hash']=hashlib.sha256(_canon(entry).encode()).hexdigest()
             f.seek(0,os.SEEK_END); f.write(_canon(entry)+'\n'); f.flush(); os.fsync(f.fileno())
-            fcntl.flock(f.fileno(),fcntl.LOCK_UN)
+            if fcntl is not None:
+                fcntl.flock(f.fileno(),fcntl.LOCK_UN)
         return entry
 
     def summary(self):

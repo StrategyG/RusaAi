@@ -49,14 +49,26 @@ def state_path():
 
 
 def load_state():
+    path = state_path()
     try:
-        data = json.loads(state_path().read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, dict):
             data.setdefault("plugins", {})
             data.setdefault("skills", {})
             return data
-    except (OSError, ValueError):
+        raise ValueError("state bukan objek JSON")
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError):
+        # State rusak tidak dibuang diam-diam: salin ke .corrupt-<ts>
+        # agar bisa dipulihkan manual, lalu mulai dari state kosong.
+        try:
+            if path.is_file():
+                backup = path.with_suffix(
+                    ".corrupt-%d" % int(time.time()))
+                backup.write_bytes(path.read_bytes())
+        except OSError:
+            pass
     return {"plugins": {}, "skills": {}}
 
 
@@ -64,10 +76,25 @@ def save_state(state):
     path = state_path()
     with _LOCK:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1),
-                       encoding="utf-8")
-        tmp.replace(path)
+        tmp = path.with_suffix(".tmp-%d-%d" % (os.getpid(),
+                                                threading.get_ident()))
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+                     0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(state, ensure_ascii=False, indent=1))
+                fh.flush()
+                os.fsync(fh.fileno())
+            tmp.replace(path)
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+        finally:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
     return state
 
 

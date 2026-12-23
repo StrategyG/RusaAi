@@ -2,10 +2,50 @@
 const $ = (id) => document.getElementById(id);
 
 async function api(path, options) {
-  const res = await fetch(path, options);
-  const data = await res.json().catch(() => ({ ok: false, error: "respons bukan JSON" }));
-  if (!res.ok && data.ok === undefined) data.ok = false;
-  return data;
+  options = options || {};
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), 20000);
+  const signal = options.signal && AbortSignal.any
+    ? AbortSignal.any([options.signal, timeout.signal])
+    : (options.signal || timeout.signal);
+  try {
+    const res = await fetch(path, { ...options, signal });
+    const data = await res.json().catch(() => ({ ok: false, error: "respons bukan JSON" }));
+    if (!res.ok && data.ok === undefined) data.ok = false;
+    return data;
+  } catch (e) {
+    if (options.signal && options.signal.aborted)
+      return { ok: false, aborted: true, error: "dibatalkan pengguna" };
+    return { ok: false, error: "server lokal tidak menjawab ("
+      + (e.name === "AbortError" ? "timeout 20 detik" : e.message)
+      + "); periksa aplikasi RusaAi masih berjalan, lalu coba lagi" };
+  } finally { clearTimeout(timer); }
+}
+async function busy(btn, fn) {
+  if (!btn || btn.disabled) return;
+  const label = btn.textContent;
+  btn.disabled = true; btn.setAttribute("aria-busy", "true");
+  btn.dataset.busy = "1";
+  btn.textContent = "Memproses…";
+  try { return await fn(); }
+  finally {
+    delete btn.dataset.busy;
+    btn.disabled = false; btn.removeAttribute("aria-busy");
+    btn.textContent = label;
+    if (btn.id === "btn-assign") syncAssign();
+    if (btn.id === "btn-project-send") syncProjectSend();
+  }
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+    ta.remove(); return ok;
+  }
 }
 function post(path, body, signal) {
   return api(path, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -80,7 +120,7 @@ async function loadHealth() {
     setPill("pill-big", "Reasoning model besar: " + bigStatus +
       (h.big_model && h.big_model.model ? " (" + h.big_model.model + ")" : "") +
       (manualSel ? " · " + manualSel.label + " manual tanpa API: " + manualSel.status_label : ""),
-      manualSel && manualSel.status === "terhubung_terbukti" ? "ok" : stateOf(bigStatus));
+      manualSel && manualSel.status === "impor_manual_terbukti" ? "ok" : stateOf(bigStatus));
 
     const rusaChecks = document.querySelector("#card-rusaai [data-checks]");
     rusaChecks.replaceChildren();
@@ -424,19 +464,27 @@ function answerActions(text) {
   const row = el("div", "answer-actions");
   const copy = el("button", "", "Salin"); copy.type = "button";
   copy.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(text); copy.textContent = "Tersalin"; }
-    catch (e) { copy.textContent = "Gagal menyalin"; }
+    copy.textContent = await copyText(text) ? "Tersalin" : "Gagal menyalin";
     setTimeout(() => { copy.textContent = "Salin"; }, 1600);
   });
   row.appendChild(copy);
   const key = "rusaai-feedback:" + text.slice(0, 80);
-  for (const [label, val] of [["Suka", "suka"], ["Tidak suka", "tidak-suka"]]) {
+  for (const [label, val] of [["Suka (lokal)", "suka"],
+                              ["Tidak suka (lokal)", "tidak-suka"]]) {
     const b = el("button", "", label); b.type = "button";
-    if (localStorage.getItem(key) === val) b.classList.add("on");
+    const on = localStorage.getItem(key) === val;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.title = "Feedback tersimpan lokal di browser ini saja";
     b.addEventListener("click", () => {
-      localStorage.setItem(key, val);
-      for (const x of row.querySelectorAll("button")) x.classList.remove("on");
-      b.classList.add("on");
+      const nowOn = localStorage.getItem(key) !== val;
+      if (nowOn) localStorage.setItem(key, val);
+      else localStorage.removeItem(key);
+      for (const x of row.querySelectorAll("[aria-pressed]")) {
+        x.classList.remove("on"); x.setAttribute("aria-pressed", "false");
+      }
+      b.classList.toggle("on", nowOn);
+      b.setAttribute("aria-pressed", String(nowOn));
     });
     row.appendChild(b);
   }
@@ -444,8 +492,7 @@ function answerActions(text) {
   share.addEventListener("click", async () => {
     if (navigator.share) { try { await navigator.share({ text }); } catch (e) {} }
     else {
-      try { await navigator.clipboard.writeText(text); share.textContent = "Tersalin"; }
-      catch (e) { share.textContent = "Gagal"; }
+      share.textContent = await copyText(text) ? "Tersalin" : "Gagal";
       setTimeout(() => { share.textContent = "Bagikan"; }, 1600);
     }
   });
@@ -503,6 +550,7 @@ function msgNode(role, text, meta) {
 }
 let chatAbort = null;
 async function sendChat() {
+  if (chatAbort) return;
   const text = $("chat-text").value.trim();
   if (!text) return;
   const assignMatch = text.match(/^tugaskan\s+([^:]{1,64}):\s*(.+)$/is);
@@ -525,7 +573,9 @@ async function sendChat() {
   $("processing-note").hidden = false;
   try {
     const r = await post("/api/chat", { mentions: takeMentions("chat"), message: sentText, mode: $("chat-mode").value, reasoning_level: reasoningLevel(), jalur: reasoningLevel() === "lokal" ? "lokal" : "finishing" }, chatAbort.signal);
-    const answer = r.answer || ("Gagal: " + (r.error || "tidak diketahui"));
+    const answer = r.aborted
+      ? "Dibatalkan pengguna: berhenti menunggu jawaban. Panggilan yang sudah jalan di server lokal mungkin tetap selesai di server, tetapi hasilnya tidak ditampilkan dan tidak dicatat sebagai jawaban."
+      : r.answer || ("Gagal: " + (r.error || "tidak diketahui"));
     c.messages.push({ role: "assistant", text: answer, meta: r.meta || null });
     appendMessage("assistant", answer, r.meta || null);
   } catch (e) {
@@ -812,6 +862,7 @@ function showOrchestrator() {
   activeWorkerId = null;
   $("worker-view").hidden = true;
   $("chat-messages").hidden = false;
+  $("chat-composer").hidden = false;
   $("toolbar-note").textContent =
     "Orchestrator · routing + policy nyata · bukan model bahasa";
   loadWorkers();
@@ -890,6 +941,7 @@ async function openWorker(id) {
     view.replaceChildren(frag);
   }
   $("chat-messages").hidden = true;
+  $("chat-composer").hidden = true;
   view.hidden = false;
   closeSidebarMobile();
   loadWorkers();
@@ -942,7 +994,7 @@ function syncAssign() {
       ? "Pilih worker/agent tujuan dulu untuk mengaktifkan Tugaskan."
       : "Isi tugas dulu untuk mengaktifkan Tugaskan.";
 }
-$("btn-assign").addEventListener("click", async () => {
+$("btn-assign").addEventListener("click", (e) => busy(e.currentTarget, async () => {
   const task = $("assign-task").value.trim();
   const target = $("assign-worker").value;
   if (!task || !target) return;
@@ -968,7 +1020,7 @@ $("btn-assign").addEventListener("click", async () => {
     await assignAndProcess(target, task);
   }
   if (activeWorkerId) openWorker(activeWorkerId);
-});
+}));
 $("assign-task").addEventListener("input", syncAssign);
 $("assign-worker").addEventListener("change", syncAssign);
 $("assign-task").addEventListener("keydown", (e) => {
@@ -1054,8 +1106,8 @@ function syncReasoningBox() {
   const blocked = big.includes("BLOCKED");
   const model = big.match(/\(([^)]+)\)/);
   const sel = bigProviderInfo(bigProvider());
-  const manualSuffix = sel && sel.status === "terhubung_terbukti"
-    ? " · " + sel.label + " terhubung terbukti (manual)"
+  const manualSuffix = sel && sel.status === "impor_manual_terbukti"
+    ? " · " + sel.label + " impor manual terbukti"
     : sel && sel.status === "menunggu_jawaban"
     ? " · menunggu jawaban " + sel.label : "";
   $("reasoning-active").textContent = REASONING_LABELS[level] +
@@ -1478,7 +1530,7 @@ for (const b of document.querySelectorAll("[data-flow-mode]"))
     if (f.ok === false) { $("flow-detail").textContent = "Gagal pindah mode: " + (f.error || "?"); return; }
     loadFlow();
   });
-$("btn-flow-refresh").addEventListener("click", loadFlow);
+$("btn-flow-refresh").addEventListener("click", (e) => busy(e.currentTarget, loadFlow));
 
 let tplEditId = null, tplSearchTimer = null;
 function useTemplate(t) {
@@ -1731,7 +1783,7 @@ function syncProjectSend() {
     : "Isi pertanyaan dulu untuk mengaktifkan Kirim";
 }
 $("project-chat-text").addEventListener("input", syncProjectSend);
-$("btn-project-send").addEventListener("click", async () => {
+$("btn-project-send").addEventListener("click", (e) => busy(e.currentTarget, async () => {
   const text = $("project-chat-text").value.trim();
   if (!text || !prjActive) return;
   if (!prjChatActive) {
@@ -1746,7 +1798,7 @@ $("btn-project-send").addEventListener("click", async () => {
   $("project-chat-text").value = ""; syncProjectSend();
   if (r.ok === false) { $("project-note").textContent = "Gagal: " + (r.error || "?"); return; }
   await openProjectChat(prjChatActive);
-});
+}));
 
 async function loadAgents() {
   if (!prjActive) return;

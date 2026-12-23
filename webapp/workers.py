@@ -560,6 +560,10 @@ def process_task(task_id, processor):
         if task.get("state") != "running":
             raise ValueError("tugas berstatus %s (%s), tidak bisa diproses"
                              % (task["status"], task.get("state")))
+        if task_id in _INFERENCE_ACTIVE:
+            raise ValueError("tugas sedang diproses pemanggil lain; "
+                             "tunggu hasilnya, jangan proses ganda")
+        _INFERENCE_ACTIVE[task_id] = _now()
         task_text, kind = task["task"], task["kind"]
         timeout_sec = float(task.get("timeout_sec") or DEFAULT_TIMEOUT_SEC)
     if not _INFERENCE_LOCK.acquire(blocking=False):
@@ -576,13 +580,14 @@ def process_task(task_id, processor):
                 for w in orch["workers"]:
                     _refresh_worker_status(orch, w)
                 save_state(state)
+                _INFERENCE_ACTIVE.pop(task_id, None)
                 return {"ok": True, "inference_queued": True,
                         "task": _public_task(task), "promoted": promoted,
                         "message": "Inferensi lokal sibuk (maks 1); tugas "
                                    "antre transparan, bukan diproses "
                                    "bersamaan."}
+        _INFERENCE_ACTIVE.pop(task_id, None)
         raise ValueError("tugas tidak lagi running")
-    _INFERENCE_ACTIVE[task_id] = _now()
     started = time.monotonic()
     try:
         result = processor(task_text)
@@ -601,6 +606,9 @@ def process_task(task_id, processor):
                           % (elapsed, timeout_sec)) if error is None \
                     else "pemrosesan gagal: " + error
                 outcome = _fail_task(orch, task, reason)
+                for t in orch["tasks"]:
+                    if t.get("waiting_for") == "inferensi lokal bebas":
+                        t["waiting_for"] = None
                 promoted = _promote_queue(orch)
                 for w in orch["workers"]:
                     _refresh_worker_status(orch, w)
@@ -713,10 +721,11 @@ def qc_review(task_id, qc_worker_id):
             {"name": "tier dan verdict tercatat",
              "ok": bool(evidence.get("tier")) and
              bool(evidence.get("verdict"))},
-            {"name": "verdict bukan DITOLAK",
-             "ok": evidence.get("verdict") != "DITOLAK"},
-            {"name": "policy bukan DENY",
-             "ok": evidence.get("policy_decision") != "DENY"},
+            {"name": "verdict DIIZINKAN (bukan DITOLAK/perlu persetujuan)",
+             "ok": evidence.get("verdict") == "DIIZINKAN"},
+            {"name": "policy bukan DENY/REQUIRE_APPROVAL",
+             "ok": evidence.get("policy_decision") not in
+             ("DENY", "REQUIRE_APPROVAL", "PERLU PERSETUJUAN")},
             {"name": "hasil tidak kosong",
              "ok": bool((handoff.get("result") or "").strip())},
         ]
@@ -804,7 +813,7 @@ def retry_task(task_id, reason="retry manual operator"):
         if task.get("state") not in ("failed", "blocked"):
             raise ValueError("hanya tugas failed/blocked yang bisa retry; "
                              "status sekarang %s" % task.get("state"))
-        if int(task.get("retry_count") or 0) > int(task.get("max_retries") or 0):
+        if int(task.get("retry_count") or 0) >= int(task.get("max_retries") or 0):
             raise ValueError("jatah retry habis (%d/%d)"
                              % (task["retry_count"], task["max_retries"]))
         task["retry_count"] = int(task.get("retry_count") or 0) + 1

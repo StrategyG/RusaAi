@@ -365,3 +365,8 @@ body.motion-kurangi *,body.motion-kurangi *::before,body.motion-kurangi *::after
 .big-import-form{display:grid;gap:var(--s2);text-align:left}
 .big-import-form[hidden]{display:none}
 .big-import-form label{font-size:13.5px;color:var(--muted)}
+/* Perbaikan audit UI 23 Des: ring fokus composer + target sentuh saklar. */
+.composer-pill:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.switch-row{min-height:44px}
+.switch-row input{width:28px;height:28px;min-height:28px}
+button[aria-busy="true"]{opacity:.65;cursor:wait}

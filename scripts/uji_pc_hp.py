@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Uji satu perintah di PC/HP nyata (stdlib, tanpa kredensial/biaya).
 
-  python3 scripts/uji_pc_hp.py [--cepat] [--json]
+  python3 scripts/uji_pc_hp.py [--cepat] [--json] [--laporan FILE]
 
 Melaporkan: versi Python/OS/CPU/RAM, ukuran statis mentah+gzip, tes
 penuh (kecuali --cepat), health check nyata server lokal di port
@@ -62,7 +62,8 @@ def health_and_latency(rounds=9):
     tmp = tempfile.TemporaryDirectory()
     os.environ["WEBAPP_STATE_FILE"] = str(Path(tmp.name) / "state.json")
     for key in ("RUSA_BIG_MODEL_URL", "RUSA_BIG_MODEL",
-                "VERITY_MCP_URL", "ZERO_COST_STUDIO_MCP_URL"):
+                "RUSAAI_VERITY_MCP_URL", "RUSAAI_VERITY_MCP_TOKEN",
+                "RUSAAI_STUDIO_MCP_URL", "RUSAAI_STUDIO_MCP_TOKEN"):
         os.environ.pop(key, None)
     from webapp.server import make_server
     server = make_server(port=0)
@@ -110,6 +111,9 @@ def main(argv=None):
     ap.add_argument("--cepat", action="store_true",
                     help="lewati tes penuh (hanya health/latensi/ukuran)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--laporan", metavar="FILE",
+                    help="tulis laporan JSON ke FILE (lokal saja, "
+                         "tanpa kirim data keluar)")
     args = ap.parse_args(argv)
     report = {
         "machine": {"python": platform.python_version(),
@@ -127,6 +131,11 @@ def main(argv=None):
           and report["health"]["degradation_honest"]
           and report["tests"]["pass"] is not False)
     report["pass"] = bool(ok)
+    if args.laporan:
+        Path(args.laporan).write_text(
+            json.dumps(report, indent=1, ensure_ascii=False),
+            encoding="utf-8")
+        print("Laporan tertulis: %s" % args.laporan)
     if args.json:
         print(json.dumps(report, indent=1, ensure_ascii=False))
     else:

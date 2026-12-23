@@ -185,4 +185,4 @@ mode & model) membuka/menutup `<details>` bawaan browser — berfungsi lokal.
 | Salin paket teredaksi | Berfungsi: POST /api/big-model/manual/packet, clipboard gagal → kotak teks salin manual | tes paket teredaksi |
 | Buka penyedia tab baru | Berfungsi: URL resmi dari backend saja (chatgpt.com/claude.ai/gemini.google.com), login+kirim manual user | tes URL resmi |
 | Impor jawaban | Berfungsi: POST /api/big-model/manual/import, sitasi penyedia+model dinyatakan user+waktu, audit hash-chain | tes impor+sitasi |
-| Status penyedia | Jujur: siap login manual → menunggu jawaban → terhubung terbukti hanya sesudah impor nyata; belum ada impor nyata = belum terhubung | tes transisi status |
+| Status penyedia | Jujur: siap login manual → menunggu jawaban → impor manual terbukti hanya sesudah impor nyata; belum ada impor nyata = belum terhubung | tes transisi status |
