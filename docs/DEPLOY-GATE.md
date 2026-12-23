@@ -87,3 +87,33 @@ jujur tertinggi: pilot lokal siap uji, belum production-ready.
   tambahan impor, kunci antar-proses untuk Windows/tanpa flock;
   probe HTTP + tes regresi wiring lulus. Bukti Windows/HP/PC target
   nyata tetap NOT VERIFIED.
+
+## Urutan gerbang A-D (Gemini Neon Codelab, 24 Des 2026)
+
+Dokumen: `docs/ANALISIS-GEMINI-CODELAB-RUSAAI-2026-12-24.md`.
+Angka ambang uji tidak diubah.
+
+- **Gerbang A — inti lokal + penguji eksternal:** PC i5 target lulus
+  ambang tertulis, HP via LAN, putaran model besar 5 PDF kotor,
+  cold install orang lain <=15 menit. Status: NOT VERIFIED.
+- **Gerbang B — stabilisasi main:** penggantian pohon PR #136 hanya
+  sesudah A PASS + persetujuan eksplisit pemilik. Status: BLOCKED A.
+- **Gerbang C — legal minimum + deposit:** legal aliran data minimum
+  dan deposit pilot refundable sebelum uang/data nyata diterima.
+  Status: BLOCKED advokat/keputusan pemilik.
+- **Gerbang D — Mode Flow opsional:** hanya bila pilot nyata
+  membentur batas lokal; bukan gerbang wajib pilot lokal.
+  Status: NOT VERIFIED, opsional.
+
+Pagar CI PP-01/PP-02 terpasang: `ci/test_floor.json` ratchet minimum
+269 tes, `scripts/cek_pagar_ci.py` menggagalkan file tes yatim, skip
+tanpa allowlist beralasan, wiring e2e hilang, path VPS/bind publik
+baru di luar allowlist, dan clean-boot hermetik gagal. Uji negatif
+pagar ada di `tests/test_pagar_ci.py`.
+
+Pemicu berhenti tertulis: teknis — kehilangan data, restore backup
+gagal, akses tidak sah, kebocoran lintas pengguna; legal — aliran
+data nyata tanpa dasar/review minimum; komersial — 0 komitmen
+berbayar dari 8 calon pilot, atau biaya per pengguna melebihi harga
+jual dua bulan berturut-turut. Berhenti adalah hasil eksperimen yang
+sah, bukan kegagalan produk lokal.
