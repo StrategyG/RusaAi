@@ -255,6 +255,10 @@ def _get_model(path):
 
 
 def generate_chat_answer(message, fallback):
+    from webapp import antihalu
+    hitung = antihalu.deterministic_arithmetic(message)
+    if hitung:
+        return hitung + "\n\n[Hitungan deterministik matematika — bukan tebakan model.]", "matematika_deterministik"
     """(jawaban, sumber). Model GGUF bila file+runtime ada; selain itu
     fallback deterministik jujur. Satu inferensi: lock non-blocking,
     sibuk/gagal/timeout -> fallback berlabel, tidak pernah klaim model."""
@@ -265,11 +269,16 @@ def generate_chat_answer(message, fallback):
         return fallback + "\n\n(Model lokal sibuk: satu inferensi berjalan; jawaban demo deterministik.)", "demo_deterministik_sibuk"
     try:
         text = _get_model(found).generate(
-            "Jawab dalam bahasa Indonesia, ringkas dan jujur.\n\n" + message,
-            max_tokens=256, temperature=0.1)
+            antihalu.SYSTEM_PROMPT + "\n\n" + message,
+            max_tokens=256, temperature=0.0)
         text = (text or "").strip()
         if not text:
             raise ValueError("model mengembalikan teks kosong")
+        g = antihalu.gate(message)
+        if g["label_belum_terverifikasi"]:
+            text += ("\n\n[Belum terverifikasi — peluang halu Monte Carlo "
+                     "%.0f%%, kepercayaan Bayesian %.2f. Cek sumber resmi.]"
+                     % (g["peluang_halu"] * 100, g["kepercayaan_bayesian"]))
         return text, "model_gguf_lokal"
     except Exception as e:
         _MODEL_SINGLETON.update(instance=None, path=None)
