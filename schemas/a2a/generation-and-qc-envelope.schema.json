@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/StrategyG/RusaAi/schemas/a2a/generation-and-qc-envelope.schema.json",
+  "title": "RusaAi Clean Core v2.0 Generation and QC Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "trace_id",
+    "tenant_id",
+    "tier_used",
+    "reasoning_summary",
+    "final_payload",
+    "qc_verdict",
+    "hitl_gate"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "2.0.0"
+    },
+    "trace_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "tier_used": {
+      "type": "string",
+      "enum": [
+        "tier_0_deterministic",
+        "tier_1_fast",
+        "tier_2_reasoning"
+      ]
+    },
+    "thinking_tokens_used": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4096
+    },
+    "reasoning_summary": {
+      "type": "array",
+      "description": "Ringkasan penalaran terstruktur internal untuk audit PostgreSQL dan evaluasi, terpisah dari payload publikasi.",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 240
+      }
+    },
+    "final_payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "channel",
+        "headline",
+        "caption",
+        "cta"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": [
+            "instagram_feed",
+            "instagram_reels",
+            "facebook_page",
+            "threads"
+          ]
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2200
+        },
+        "cta": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "hashtags": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "pattern": "^#[A-Za-z0-9_]+$"
+          }
+        }
+      }
+    },
+    "qc_verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "revision_round",
+        "violations"
+      ],
+      "properties": {
+        "passed": {
+          "type": "boolean"
+        },
+        "revision_round": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "rule_id",
+              "severity",
+              "fix_instruction"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "headline",
+                  "caption",
+                  "cta",
+                  "hashtags",
+                  "compliance"
+                ]
+              },
+              "rule_id": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 64
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "blocker",
+                  "warning"
+                ]
+              },
+              "fix_instruction": {
+                "type": "string",
+                "minLength": 5,
+                "maxLength": 300
+              }
+            }
+          }
+        }
+      }
+    },
+    "hitl_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requires_approval",
+        "status"
+      ],
+      "properties": {
+        "requires_approval": {
+          "type": "boolean",
+          "const": true
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_human_review",
+            "approved_as_is",
+            "approved_with_edit",
+            "rejected"
+          ]
+        },
+        "sft_flywheel_eligible": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

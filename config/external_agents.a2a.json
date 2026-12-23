@@ -1,0 +1,90 @@
+{
+  "schema_version": "2.0.0",
+  "architecture_lock": {
+    "protocol": "direct_https_json_a2a",
+    "zero_rag": true,
+    "zero_mcp": true,
+    "deterministic_first": true,
+    "fail_closed": true,
+    "hitl_required_before_publish": true
+  },
+  "routing_policy": {
+    "default_fallback": "fail_closed",
+    "max_surgical_revisions": 2,
+    "escalate_to_tier_2_on_repeat_rule_id": true,
+    "escalate_to_hitl_after_tier_2_failure": true,
+    "tenant_snapshot_cache_ttl_seconds": 600,
+    "parallel_qc_fanout": {
+      "enabled": true,
+      "fail_fast_on_exception": true,
+      "checks": [
+        "tier_0_deterministic_rules",
+        "brand_tone_check",
+        "meta_compliance_check",
+        "hook_strength_check"
+      ]
+    }
+  },
+  "agents": {
+    "strategist_reasoning": {
+      "tier": "tier_2_reasoning",
+      "role": "campaign_strategy_and_angle_planning",
+      "endpoint_env": "RUSA_A2A_STRATEGIST_URL",
+      "timeout_ms": 25000,
+      "thinking_budget_tokens": 2048,
+      "max_output_tokens": 1500,
+      "retry_count": 1,
+      "on_timeout": "fail_closed"
+    },
+    "copy_executor_fast": {
+      "tier": "tier_1_fast",
+      "role": "structured_drafting_and_surgical_revision",
+      "endpoint_env": "RUSA_A2A_COPY_EXECUTOR_URL",
+      "timeout_ms": 8000,
+      "thinking_budget_tokens": 0,
+      "max_output_tokens": 1200,
+      "retry_count": 2,
+      "on_timeout": "fail_closed"
+    },
+    "compliance_verifier_fast": {
+      "tier": "tier_1_fast",
+      "role": "parallel_brand_and_meta_policy_check",
+      "endpoint_env": "RUSA_A2A_COMPLIANCE_URL",
+      "timeout_ms": 6000,
+      "thinking_budget_tokens": 0,
+      "max_output_tokens": 800,
+      "retry_count": 1,
+      "on_timeout": "fail_closed"
+    },
+    "qc_arbiter_reasoning": {
+      "tier": "tier_2_reasoning",
+      "role": "edge_case_qc_arbitration_and_hitl_escalation",
+      "endpoint_env": "RUSA_A2A_QC_ARBITER_URL",
+      "timeout_ms": 15000,
+      "thinking_budget_tokens": 1024,
+      "max_output_tokens": 1000,
+      "retry_count": 1,
+      "on_timeout": "escalate_hitl"
+    }
+  },
+  "sft_flywheel": {
+    "enabled": true,
+    "capture_on_hitl_resolution": true,
+    "export_format": "jsonl",
+    "include_fields": [
+      "tenant_snapshot_hash",
+      "violations",
+      "initial_draft",
+      "approved_final_payload"
+    ]
+  },
+  "telemetry": {
+    "provider": "prometheus",
+    "metrics": [
+      "rusa_a2a_tier_latency_ms",
+      "rusa_qc_first_pass_rate",
+      "rusa_surgical_revision_rounds_avg",
+      "rusa_hitl_approval_without_edit_rate"
+    ]
+  }
+}
