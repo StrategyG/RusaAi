@@ -254,11 +254,15 @@ def _get_model(path):
     return _MODEL_SINGLETON["instance"]
 
 
-def generate_chat_answer(message, fallback):
-    from webapp import antihalu
-    hitung = antihalu.deterministic_arithmetic(message)
-    if hitung:
-        return hitung + "\n\n[Hitungan deterministik matematika — bukan tebakan model.]", "matematika_deterministik"
+def generate_chat_answer(message, fallback, evidence=None):
+    from webapp import antihalu, mtva
+    # MTVA: gerbang MENAHAN jawaban faktual tanpa bukti (ABSTAIN/REJECT),
+    # bukan sekadar label — pelajaran PR #146 halu naik 15%->20%.
+    gerbang = mtva.decide(message, evidence=evidence)
+    if gerbang.get("deterministik"):
+        return gerbang["deterministik"] + "\n\n[Hitungan deterministik matematika — bukan tebakan model.]", "matematika_deterministik"
+    if gerbang["decision"] in ("ABSTAIN", "REJECT"):
+        return mtva.ABSTAIN_TEXT, "mtva_" + gerbang["decision"].lower()
     """(jawaban, sumber). Model GGUF bila file+runtime ada; selain itu
     fallback deterministik jujur. Satu inferensi: lock non-blocking,
     sibuk/gagal/timeout -> fallback berlabel, tidak pernah klaim model."""
@@ -274,11 +278,13 @@ def generate_chat_answer(message, fallback):
         text = (text or "").strip()
         if not text:
             raise ValueError("model mengembalikan teks kosong")
-        g = antihalu.gate(message)
-        if g["label_belum_terverifikasi"]:
-            text += ("\n\n[Belum terverifikasi — peluang halu Monte Carlo "
-                     "%.0f%%, kepercayaan Bayesian %.2f. Cek sumber resmi.]"
-                     % (g["peluang_halu"] * 100, g["kepercayaan_bayesian"]))
+        if gerbang["decision"] == "VERIFY":
+            text += ("\n\n[MTVA VERIFY — bukti sedang (skor %.2f), "
+                     "kepercayaan Bayesian %.2f, peluang terima Monte Carlo "
+                     "%.0f%%. Wajib cek sumber resmi.]"
+                     % (gerbang["evidence"]["score"],
+                        gerbang["trust_bayesian"],
+                        gerbang["monte_carlo_acceptance"] * 100))
         return text, "model_gguf_lokal"
     except Exception as e:
         _MODEL_SINGLETON.update(instance=None, path=None)
