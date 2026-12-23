@@ -2,7 +2,7 @@ name: CI RusaAi
 on:
   pull_request:
   push:
-    branches: ["feat/**", "fix/**", "integrasi-**"]
+    branches: ["main", "StrategyG/RusaAi", "feat/**", "fix/**", "integrasi-**"]
   workflow_dispatch:
 permissions:
   contents: read

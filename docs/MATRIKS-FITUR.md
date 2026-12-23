@@ -1,6 +1,6 @@
 # Matriks Fitur RusaAi — audit semua fitur 23 Des 2026
 
-Basis: commit merge branch basis `4496d163`. Metode: telusur kode/UI
+Basis: commit merge branch basis `15245012` (PR #133 ter-merge; sebelumnya 4496d163). Metode: telusur kode/UI
 nyata + server lokal dijalankan + probe HTTP end-to-end + tes penuh.
 Status akhir hanya PASS bila terbukti jalan; fixture/stub berlabel
 tes bukan bukti production.
@@ -52,3 +52,8 @@ tes bukan bukti production.
   model GGUF lokal di mesin target, Android native (belum ada).
 - **BLOCKED keputusan pemilik**: merge ke `main`, lisensi final,
   publikasi/rilis.
+
+| CI trigger push basis/main | FAIL (merge 15245012 tanpa run CI) | Trigger lama hanya feat/**/fix/**/integrasi-**; kini + main + StrategyG/RusaAi + pull_request, YAML valid + tes regresi | PASS kode; NOT VERIFIED run push nyata sesudah merge PR ini |
+| Soak/performa beban berulang | Belum ada | `scripts/soak_proxy_vm.py --rounds 200`: 1.672 request, 13,94 dtk, 0 error, p50 7,0/p95 14,53 ms, RSS 23,99→27,73 MB, backup-restore tengah jalan utuh (`docs/SOAK-PROXY-VM-2026-12-23.json`) | PASS proxy VM; NOT VERIFIED PC i5/HP |
+| Launcher Windows satu klik | Jalan tanpa uji/LAN | `JALANKAN-APLIKASI.bat`: cek Python ≥3.10, uji cepat + laporan-uji.json, server LAN + petunjuk URL HP; tes regresi isi launcher | PASS kode; NOT VERIFIED mesin Windows |
+| Instruksi HP + formulir laporan | Panjang, tanpa formulir | `docs/UJI-HP-LAN-SINGKAT.md` (8 baris) + `LAPORAN-HASIL-UJI.txt` | PASS dokumen; NOT VERIFIED HP nyata |

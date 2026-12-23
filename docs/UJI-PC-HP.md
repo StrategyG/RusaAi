@@ -1,6 +1,9 @@
 # Uji PC i5 / HP nyata — satu perintah
 
 Status sampai dijalankan di mesin target: **NOT VERIFIED**.
+Versi sangat singkat untuk HP: `docs/UJI-HP-LAN-SINGKAT.md`.
+Sesudah uji, isi `LAPORAN-HASIL-UJI.txt` dan kirim bersama
+`laporan-uji.json` (tanpa kata sandi/kode akses/URL HP).
 
 ## PC (Windows/Linux, Python >= 3.10, tanpa GPU, Rp0)
 

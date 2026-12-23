@@ -1,0 +1,16 @@
+LAPORAN HASIL UJI RUSAAI (isi, lalu kirim file ini + laporan-uji.json)
+JANGAN tulis kata sandi, kode akses, atau URL HP bertanda token di sini.
+
+Tanggal/jam uji:
+PC: merek/model, Windows versi, RAM:
+Python versi (dari jendela launcher):
+Uji cepat di launcher: PASS / GAGAL (lingkari satu)
+Bila GAGAL, baris pesan terakhir di jendela:
+UI terbuka di PC (http://127.0.0.1:8765/): YA / TIDAK
+HP: merek/model, Android/iOS versi:
+UI terbuka di HP lewat Wi-Fi sama: YA / TIDAK
+Chat dari HP terjawab: YA / TIDAK
+Buat jadwal atau template dari HP: YA / TIDAK
+Tampilan HP rapi, tidak kepotong: YA / TIDAK (lampirkan tangkapan layar)
+Lambat/error yang terasa (tulis apa adanya):
+Catatan lain:
