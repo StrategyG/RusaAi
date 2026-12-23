@@ -44,6 +44,7 @@ from rusa_ai.hybrid import HybridOrchestrator
 from rusa_ai.redact import redact
 
 from . import projects as projects_mod
+from .claim_support import score_claim_support
 from .features import REASONING_LEVELS, load_state, save_state, state_path
 
 # Hanya tautan resmi penyedia; tidak ada endpoint API di jalur ini.
@@ -351,8 +352,25 @@ def parse_citations(text):
     return out
 
 
+def _claim_sentence(answer_text, raw):
+    """Kalimat memuat sitasi raw (klaim yang dinilai dukungan isinya)."""
+    text = str(answer_text or "")
+    idx = text.find(raw) if raw else -1
+    if idx < 0:
+        return text[:500]
+    # Batas kalimat: titik diikuti spasi/akhir (bukan titik ribuan
+    # format Indonesia seperti Rp1.500.000) atau baris baru.
+    starts = [m.end() for m in re.finditer(r"[.\n](?=\s|$)",
+                                           text[:idx])]
+    start = starts[-1] if starts else 0
+    m = re.search(r"[.\n](?=\s|$)", text[idx:])
+    end = idx + m.start() if m else len(text)
+    return text[start:end].replace(raw, " ").strip()[:1000]
+
+
 def validate_citations(citations, project_id, task_id=None,
-                       packet_context_version=None, force_reason=None):
+                       packet_context_version=None, force_reason=None,
+                       answer_text=""):
     """Validasi sitasi ke indeks proyek yang sama; jujur per sitasi.
 
     Terverifikasi per sitasi hanya bila source_id ada di proyek itu
@@ -412,6 +430,18 @@ def validate_citations(citations, project_id, task_id=None,
                              detail="source_id + halaman cocok dengan "
                                     "indeks proyek ini",
                              source_name=index[source_id]["name"])
+                # Penanda tambahan dukungan isi (leksikal): BUKAN label
+                # terverifikasi dan tidak mengubah status sitasi.
+                page_text = projects_mod.source_page_text(
+                    project_id, source_id, page)
+                if page_text:
+                    entry["dukungan_isi"] = score_claim_support(
+                        _claim_sentence(answer_text, cit["raw"]),
+                        page_text)
+                else:
+                    entry["dukungan_isi"] = {
+                        "verdict": "tidak_dinilai", "score": None,
+                        "detail": "teks halaman tidak tersedia lokal"}
             else:
                 entry.update(status="tidak_terverifikasi",
                              reason="halaman_salah",
@@ -507,7 +537,7 @@ def import_answer(provider, model, answer, project_id=None, task_id=None):
         parse_citations(answer), effective_project,
         task_id=effective_task,
         packet_context_version=pending.get("context_version"),
-        force_reason=force_reason)
+        force_reason=force_reason, answer_text=answer)
     imported_at = _now_iso()
     label = PROVIDERS[provider]["label"]
     citation = ("%s · model %s (dinyatakan pengguna) · diimpor %s"

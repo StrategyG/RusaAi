@@ -5,4 +5,5 @@
 4. Buka URL itu sekali di browser HP; UI RusaAi harus tampil.
 5. Kirim chat dari HP 5x, reload halaman, matikan-nyalakan Wi-Fi HP; catat detiknya di formulir (ambang chat 1,5 dtk, reload 5 dtk, pulih 15 dtk).
 6. Isi `LAPORAN-HASIL-UJI.txt`, kirim bersama `laporan-uji.json` + tangkapan layar HP.
-7. Jangan kirim URL HP, kata sandi, atau kode akses apa pun; berhenti dengan Ctrl+C di PC.
+7. Token LAN kedaluwarsa dalam 4 jam lalu berotasi otomatis: URL baru tercetak di jendela PC, token lama sah 5 menit lagi (grace). Bila HP menjawab 401, buka URL bertoken terbaru dari PC.
+8. Jangan kirim URL HP, kata sandi, atau kode akses apa pun; berhenti dengan Ctrl+C di PC.
