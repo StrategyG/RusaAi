@@ -1,0 +1,27 @@
+{
+ "machine": {
+  "python": "3.12.0",
+  "os": "FIXTURE-TES bukan mesin target",
+  "cpu_count": 4,
+  "ram_gb": 8.0
+ },
+ "tests": {
+  "pass": true
+ },
+ "penilaian": {
+  "statis_gzip": "PASS",
+  "tes_penuh": "PASS",
+  "server_merespons": "PASS",
+  "degradasi_jujur": "PASS",
+  "chat_p95_ms": "PASS",
+  "ram_puncak_mib": "PASS",
+  "swap_delta_mib": "PASS",
+  "pdf_indeks_detik": "PASS",
+  "antrean": "PASS",
+  "restart": "PASS",
+  "token_salah_ditolak": "PASS"
+ },
+ "vonis_otomatis": "PASS",
+ "pass": true,
+ "note": "FIXTURE TES harness, bukan bukti PC i5/HP"
+}

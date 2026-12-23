@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "verity-rusa": {
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": [
+        "${workspaceFolder}/verity_mcp/server.py"
+      ]
+    },
+    "vps-control": {
+      "url": "http://127.0.0.1:8000/sse",
+      "headers": {
+        "Authorization": "Bearer ${MCP_TOKEN}"
+      }
+    }
+  }
+}

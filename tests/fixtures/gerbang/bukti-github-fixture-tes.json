@@ -1,0 +1,39 @@
+{
+ "pr136": {
+  "state": "open",
+  "draft": true,
+  "base": "main",
+  "head_sha": "126f31994f778496bef9f01eb10a266577c74903",
+  "head_tree": "de184c8d71fd1ce33e786e805e50fc626ed37a70",
+  "mergeable": "clean",
+  "ci": [
+   {
+    "name": "test 0",
+    "status": "completed",
+    "conclusion": "success"
+   },
+   {
+    "name": "test 1",
+    "status": "completed",
+    "conclusion": "success"
+   },
+   {
+    "name": "test 2",
+    "status": "completed",
+    "conclusion": "success"
+   },
+   {
+    "name": "test 3",
+    "status": "completed",
+    "conclusion": "success"
+   }
+  ]
+ },
+ "basis": {
+  "sha": "dafa7a639a1e61f541103eba5226870c6bea70b9",
+  "tree": "de184c8d71fd1ce33e786e805e50fc626ed37a70"
+ },
+ "main_sha": "a46b339195e3b2642f5fa4c82001d06f63cc1911",
+ "arsip_sha": "a46b339195e3b2642f5fa4c82001d06f63cc1911",
+ "note": "FIXTURE TES nilai tercatat 23 Des 2026; cek nyata wajib bukti API live"
+}
