@@ -111,7 +111,7 @@ class ButtonsAuditTest(unittest.TestCase):
                        "URL.revokeObjectURL", "ATTACH_MAX",
                        "10 * 1024 * 1024", "5 * 1024 * 1024",
                        "Lampiran ditolak: Kamera/Foto hanya menerima gambar",
-                       "melebihi batas", "belum dianalisis model"):
+                       "melebihi batas", "TIDAK dianalisis model"):
             self.assertIn(marker, HTML + JS)
 
     def test_aksi_jawaban_dan_pencarian_riwayat(self):

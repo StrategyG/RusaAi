@@ -22,7 +22,7 @@ tes bukan bukti production.
 | Pencarian (riwayat/skill/proyek) | PASS | Search proyek GET 200; skill debounce | PASS |
 | Sesuaikan/pengaturan | Tipis | Kepadatan/gerak/hapus lokal jalan; label apa adanya | PASS terbatas |
 | Panel kanan opsional | PASS baca-saja | Tugas/sumber/status; tanpa aksi | PASS terbatas |
-| Composer + (kamera/foto/file/plugin/think) | Terbatas jujur | Lampiran hanya nama dicatat, belum dianalisis — dinyatakan di UI | PASS terbatas |
+| Composer + (kamera/foto/file/plugin/think) | PASS terbatas | Lampiran teks dianalisis isi sebelum kirim (terbaca/terpotong/ditolak + alasan di UI, pratinjau disertakan); gambar/PDF/biner tidak diklaim dianalisis teks | PASS terbatas |
 | Clipboard/share | Gagal di konteks non-secure | Fallback textarea ditambah | PASS (fallback) |
 | Model reasoning (level) | PASS | Level lokal/standar/lebih besar; env API BLOCKED jujur | PASS |
 | Bridge model besar tanpa API (paket/redaksi/impor/audit) | Label mengklaim "terhubung terbukti" | Paket+impor fixture 200; label diganti "impor manual terbukti" | PASS alur lokal; NOT VERIFIED putaran nyata user |

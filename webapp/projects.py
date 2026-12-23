@@ -76,6 +76,23 @@ def project_context(pid):
                         for s in p.get("sources") or []]}
 
 
+def source_page_text(pid, source_id, page):
+    """Teks halaman terindeks sumber proyek ini, atau None.
+
+    Hanya untuk penanda dukungan isi sitasi lokal; tidak keluar mesin.
+    """
+    p = _find(load_state(), pid)
+    if p is None or not isinstance(page, int):
+        return None
+    for s in p.get("sources") or []:
+        if s.get("id") == source_id:
+            pages = s.get("pages") or []
+            if 1 <= page <= len(pages):
+                return pages[page - 1]
+            return None
+    return None
+
+
 def source_owner_project(source_id):
     """project_id pemilik source_id di indeks lokal, atau None."""
     for p in _projects(load_state()):

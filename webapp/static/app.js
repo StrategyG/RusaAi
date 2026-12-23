@@ -560,10 +560,16 @@ async function sendChat() {
     return;
   }
   const c = currentChat();
-  const sentText = attachedName
-    ? text + "\n[Lampiran lokal: " + attachedName +
-      " — hanya nama dicatat, belum dianalisis model]"
-    : text;
+  let sentText = text;
+  if (attachedName && attachedAnalysis && attachedAnalysis.ok) {
+    sentText = (text + "\n[Lampiran " + attachedAnalysis.status_label +
+      ": " + attachedName + " (" + attachedAnalysis.analysis.kind +
+      ", " + attachedAnalysis.analysis.char_count + " karakter)]\n" +
+      attachedAnalysis.analysis.preview.slice(0, 1200)).slice(0, 2000);
+  } else if (attachedName) {
+    sentText = text + "\n[Lampiran lokal: " + attachedName +
+      " — tidak didukung analisis teks, isinya TIDAK dianalisis model]";
+  }
   c.messages.push({ role: "user", text: sentText });
   if (c.title === "Percakapan baru") c.title = text.slice(0, 48);
   $("chat-text").value = ""; syncComposer(); saveChats(); renderHistory(); appendMessage("user", sentText, null); clearAttachment();
@@ -1063,6 +1069,7 @@ $("worker-form").addEventListener("submit", async (e) => {
 loadWorkers();
 
 let attachedName = null;
+let attachedAnalysis = null;
 let attachedUrl = null;
 let attachKind = "file";
 const ATTACH_MAX = { camera: 10 * 1024 * 1024, photo: 10 * 1024 * 1024,
@@ -1071,6 +1078,7 @@ const ATTACH_FILE_TYPES = ["text/plain", "text/markdown", "application/pdf",
   "application/json", "text/csv", "image/png", "image/jpeg", "image/webp"];
 function clearAttachment() {
   attachedName = null;
+  attachedAnalysis = null;
   if (attachedUrl) URL.revokeObjectURL(attachedUrl);
   attachedUrl = null;
   $("attach-chip").hidden = true;
@@ -1325,7 +1333,7 @@ for (const item of document.querySelectorAll("[data-plus]")) {
     }
   });
 }
-$("attach-input").addEventListener("change", () => {
+$("attach-input").addEventListener("change", async () => {
   const file = $("attach-input").files[0];
   const err = $("attach-error");
   err.hidden = true;
@@ -1347,15 +1355,39 @@ $("attach-input").addEventListener("change", () => {
       (max / 1048576) + " MB untuk " + attachKind + ".");
   clearAttachment();
   attachedName = file.name;
+  const sizeKb = Math.max(1, Math.round(file.size / 1024));
   $("attach-name").textContent = "Lampiran lokal: " + file.name + " (" +
-    Math.max(1, Math.round(file.size / 1024)) +
-    " KB) — pratinjau lokal, hanya nama dicatat di chat, belum dianalisis model.";
+    sizeKb + " KB) — menganalisis isi…";
+  $("attach-chip").hidden = false;
   if (file.type.startsWith("image/")) {
     attachedUrl = URL.createObjectURL(file);
     $("attach-preview").src = attachedUrl;
     $("attach-preview").hidden = false;
   }
-  $("attach-chip").hidden = false;
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < buf.length; i += 32768)
+      bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+    const r = await post("/api/attachments/analyze",
+      { filename: file.name, content_b64: btoa(bin) });
+    if (attachedName !== file.name) return;
+    attachedAnalysis = r;
+    const a = r.analysis || {};
+    $("attach-name").textContent = "Lampiran " + r.status_label + ": " +
+      file.name + " (" + sizeKb + " KB" +
+      (a.kind ? ", " + a.kind : "") +
+      (a.char_count ? ", " + a.char_count + " karakter" : "") + ") — " +
+      (r.note || "") + ((a.warnings || []).length
+        ? " " + a.warnings.join(" ") : "") +
+      (a.error ? " " + a.error : "");
+  } catch (e) {
+    if (attachedName !== file.name) return;
+    attachedAnalysis = null;
+    $("attach-name").textContent = "Lampiran lokal: " + file.name +
+      " — analisis gagal (" + e.message +
+      "); isinya TIDAK dianalisis model.";
+  }
 });
 $("btn-attach-remove").addEventListener("click", clearAttachment);
 

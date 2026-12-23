@@ -59,6 +59,17 @@ class LanTokenManager:
             self._grace = None
             return token
 
+    def adopt(self, token: str) -> str:
+        """Adopsi token operator (env) sebagai token utama ber-TTL sama."""
+        if not isinstance(token, str) or len(token) < 16:
+            raise ValueError("token adopsi wajib teks >= 16 karakter")
+        with self._lock:
+            now = float(self._clock())
+            self._primary = _TokenRecord(token.encode("utf-8"),
+                                         now + self.ttl_seconds)
+            self._grace = None
+            return token
+
     def rotate(self) -> str:
         """Menerbitkan token baru sambil mempertahankan token utama lama selama grace_seconds."""
         with self._lock:

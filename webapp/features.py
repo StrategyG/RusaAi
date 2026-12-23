@@ -21,13 +21,16 @@ from pathlib import Path
 
 try:
     import fcntl
-except ImportError:  # Windows: hanya kunci antar-thread proses ini
+except ImportError:  # Windows: kunci file antar-proses (modul Gemini Neon)
     fcntl = None
+
+from .cross_process_lock import CrossProcessFileLock
 
 BUNDLE_ROOT = Path(__file__).resolve().parent.parent
 _LOCK = threading.RLock()
 _LOCK_DEPTH = 0
 _LOCK_FD = None
+_LOCK_XPROC = None
 
 PLUGIN_IDS = ("verity_mcp", "zero_cost_studio_mcp", "studio_bridge")
 MODES = ("otomatis", "routing", "policy")
@@ -66,25 +69,35 @@ def state_lock():
     (lost-update): segmen load->save pemanggil wajib di dalam kunci
     ini. Reentrant untuk thread sama; flock (POSIX) dilepas otomatis
     OS bila proses dibunuh, jadi tidak ada kunci basi. Di Windows
-    tanpa fcntl hanya kunci antar-thread yang berlaku. Jangan tahan
+    tanpa fcntl dipakai CrossProcessFileLock (file eksklusif +
+    token kepemilikan; Windows nyata NOT VERIFIED). Jangan tahan
     kunci selama pemrosesan/inferensi lama; cukup segmen state.
     """
-    global _LOCK_DEPTH, _LOCK_FD
+    global _LOCK_DEPTH, _LOCK_FD, _LOCK_XPROC
     with _LOCK:
-        if _LOCK_DEPTH == 0 and fcntl is not None:
-            try:
-                path = state_path()
-                path.parent.mkdir(parents=True, exist_ok=True)
-                fd = os.open(str(path) + ".lock",
-                             os.O_WRONLY | os.O_CREAT, 0o600)
+        if _LOCK_DEPTH == 0:
+            path = state_path()
+            if fcntl is not None:
                 try:
-                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    fd = os.open(str(path) + ".lock",
+                                 os.O_WRONLY | os.O_CREAT, 0o600)
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX)
+                    except OSError:
+                        os.close(fd)
+                        raise
+                    _LOCK_FD = fd
                 except OSError:
-                    os.close(fd)
-                    raise
-                _LOCK_FD = fd
-            except OSError:
-                _LOCK_FD = None  # lanjut kunci thread saja
+                    _LOCK_FD = None  # lanjut kunci thread saja
+            else:
+                # Windows/tanpa flock: kunci file eksklusif antar-proses.
+                # Timeout naik sebagai error jujur, bukan lanjut tanpa
+                # kunci (risiko lost-update dua instans).
+                lock = CrossProcessFileLock(str(path) + ".xlock",
+                                            timeout=10.0, stale_after=30.0)
+                lock.acquire()
+                _LOCK_XPROC = lock
         _LOCK_DEPTH += 1
         try:
             yield
@@ -97,6 +110,9 @@ def state_lock():
                     pass
                 os.close(_LOCK_FD)
                 _LOCK_FD = None
+            if _LOCK_DEPTH == 0 and _LOCK_XPROC is not None:
+                _LOCK_XPROC.release()
+                _LOCK_XPROC = None
 
 
 def state_locked(fn):
