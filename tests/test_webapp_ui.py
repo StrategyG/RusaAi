@@ -149,7 +149,7 @@ class WebAppUiTest(unittest.TestCase):
         self.assertIn("border-radius:999px", css.replace(" ", ""))
         js = (STATIC / "app.js").read_text(encoding="utf-8")
         for marker in ("Hai, Tuan Muda", "Kita mulai dari mana?",
-                       "belum dianalisis model", "answerActions",
+                       "TIDAK dianalisis model", "answerActions",
                        "bodyNode", "navigator.clipboard",
                        "BLOCKED_NEEDS_BIG_MODEL",
                        "rusaai-reasoning-level", "reasoning_level",

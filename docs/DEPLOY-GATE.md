@@ -81,5 +81,9 @@ jujur tertinggi: pilot lokal siap uji, belum production-ready.
   `docs/ANALISIS-GEMINI-NEON-RUSAAI-2026-12-24.md`): kunci
   antar-proses, dukungan klaim sitasi, token LAN rotasi/TTL, analisis
   lampiran teks — pustaka + 33 tes baru lulus sandbox Muse.
-  Pemasangan ke jalur hidup server/UI dan bukti Windows/HP nyata
-  tetap NOT VERIFIED.
+  Wiring jalur hidup selesai 24 Des 2026 (PR draft terpisah):
+  token LAN TTL/rotasi/grace + URL baru tercetak, lampiran composer
+  dianalisis sebelum kirim, dukungan isi sitasi sebagai penanda
+  tambahan impor, kunci antar-proses untuk Windows/tanpa flock;
+  probe HTTP + tes regresi wiring lulus. Bukti Windows/HP/PC target
+  nyata tetap NOT VERIFIED.

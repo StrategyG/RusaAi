@@ -8,7 +8,8 @@ ada di bundle hanya fallback uji lokal dan dilabeli "lokal (uji)".
 
 Server HTTP stdlib saja, bind bawaan HANYA 127.0.0.1; mode LAN
 (--lan / WEBAPP_LAN=1) opt-in eksplisit untuk HP di Wi-Fi yang sama
-wajib token akses acak (cookie HttpOnly / header X-RusaAi-Token),
+wajib token akses LanTokenManager ber-TTL + rotasi grace (cookie
+HttpOnly / header X-RusaAi-Token; URL baru tercetak saat rotasi),
 tanpa aset eksternal,
 tanpa endpoint shell bebas. Panggilan keluar hanya probe/call MCP
 remote bila endpoint dikonfigurasi operator.
@@ -57,6 +58,8 @@ from . import templates as templates_mod  # noqa: E402
 from . import projects as projects_mod  # noqa: E402
 from . import mentions as mentions_mod  # noqa: E402
 from . import big_model_manual as big_manual_mod  # noqa: E402
+from .lan_token_manager import LanTokenManager  # noqa: E402
+from .text_attachment import analyze_text_attachment  # noqa: E402
 from .features import (  # noqa: E402
     MODES, REASONING_LEVELS, big_model_status, compose_answer,
     infer_tool, load_state,
@@ -447,6 +450,35 @@ def chat_payload(data):
             "mentions": mention_results}
 
 
+def attachment_payload(data):
+    """Analisis lampiran composer (isi, bukan ekstensi) untuk UI."""
+    import base64 as _b64
+    filename = data.get("filename", "")
+    content_b64 = data.get("content_b64", "")
+    if not isinstance(filename, str) or not filename.strip() \
+            or len(filename) > 255:
+        raise ValueError("filename lampiran tidak valid")
+    if not isinstance(content_b64, str) or not content_b64:
+        raise ValueError("content_b64 lampiran wajib ada")
+    try:
+        raw = _b64.b64decode(content_b64, validate=True)
+    except Exception:
+        raise ValueError("isi lampiran bukan base64 sah")
+    result = analyze_text_attachment(filename.strip(), raw)
+    if result["ok"] and result["truncated"]:
+        label = "terpotong"
+    elif result["ok"]:
+        label = "terbaca"
+    else:
+        label = "ditolak"
+    return {"ok": True, "filename": filename.strip(),
+            "status_label": label, "analysis": result,
+            "note": ("lampiran teks terbaca lokal; pratinjau disertakan "
+                     "saat kirim" if result["ok"] else
+                     "lampiran tidak didukung analisis teks; isinya "
+                     "TIDAK dianalisis model, hanya nama dicatat")}
+
+
 _API_LOCK = threading.RLock()
 
 
@@ -511,46 +543,47 @@ class Handler(BaseHTTPRequestHandler):
         host = host.strip("[]").lower()
         if host in ("127.0.0.1", "localhost", "::1"):
             return True
-        if self._lan_token() and host in lan_addresses():
+        if self._lan_manager() and host in lan_addresses():
             return True
         return False
 
-    def _lan_token(self):
-        return getattr(self.server, "lan_token", None)
+    def _lan_manager(self):
+        return getattr(self.server, "lan_token_manager", None)
 
     def _authorized(self):
-        token = self._lan_token()
-        if not token:
+        manager = self._lan_manager()
+        if manager is None:
             return True
-        given = self.headers.get("X-RusaAi-Token") or ""
-        if given and secrets.compare_digest(given, token):
+        if manager.verify(self.headers.get("X-RusaAi-Token") or ""):
             return True
         cookie = self.headers.get("Cookie") or ""
         for part in cookie.split(";"):
             name, _, value = part.strip().partition("=")
-            if name == "rusaai_lan" and secrets.compare_digest(value, token):
+            if name == "rusaai_lan" and manager.verify(value):
                 return True
         return False
 
     def _require_auth(self):
         """True bila boleh lanjut; selain itu kirim 401/redirect cookie."""
-        token = self._lan_token()
-        if not token or self._authorized():
+        manager = self._lan_manager()
+        if manager is None or self._authorized():
             return True
         qs = parse_qs(urlparse(self.path).query)
         given = (qs.get("token") or [""])[0]
-        if given and secrets.compare_digest(given, token):
+        if given and manager.verify(given):
             self.send_response(303)
             self.send_header("Location", "/")
             self.send_header(
                 "Set-Cookie",
-                "rusaai_lan=%s; Path=/; HttpOnly; SameSite=Strict" % token)
+                "rusaai_lan=%s; Path=/; HttpOnly; SameSite=Strict" % given)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return False
         self._json(401, {"ok": False,
-                         "error": "token akses LAN wajib: buka URL bertoken "
-                                  "yang dicetak server di PC"})
+                         "error": "token akses LAN tidak sah atau "
+                                  "kedaluwarsa: buka URL bertoken terbaru "
+                                  "yang dicetak server di PC (token "
+                                  "berotasi berkala)"})
         return False
 
     def do_GET(self):
@@ -707,9 +740,32 @@ class Handler(BaseHTTPRequestHandler):
                 else 1500000 if path == "/api/projects/sources"
                 else 65536 if path == "/api/big-model/manual/import"
                 else 32768 if path == "/api/big-model/manual/packet"
+                else 2900000 if path == "/api/attachments/analyze"
                 else MAX_BODY)
             if path == "/api/chat":
                 self._json(200, chat_payload(data))
+            elif path == "/api/attachments/analyze":
+                self._json(200, attachment_payload(data))
+            elif path == "/api/lan/rotate":
+                manager = self._lan_manager()
+                if manager is None:
+                    self._json(409, {"ok": False, "error":
+                                     "mode LAN tidak aktif"})
+                elif self.client_address[0] not in ("127.0.0.1", "::1"):
+                    self._json(403, {"ok": False, "error":
+                                     "rotasi token hanya dari PC ini "
+                                     "(loopback)"})
+                else:
+                    new_token = manager.rotate()
+                    _print_lan_urls(self.server, new_token,
+                                    "Token LAN dirotasi")
+                    self._json(200, {"ok": True, "rotated": True,
+                                     "expires_in_seconds":
+                                         manager.seconds_until_expiry(),
+                                     "grace_seconds": manager.grace_seconds,
+                                     "note": "URL bertoken baru dicetak "
+                                             "di konsol PC; token lama "
+                                             "sah selama grace"})
             elif path == "/api/big-model/manual/packet":
                 self._json(200, big_manual_mod.create_packet(
                     data.get("provider", ""),
@@ -950,11 +1006,40 @@ def _processor_factory(level):
 _SCHEDULER_STARTED = False
 
 
-def make_server(port=DEFAULT_PORT, host=HOST, lan_token=None):
+def _print_lan_urls(server, token, judul="HP (Wi-Fi sama)"):
+    for ip in lan_addresses() or ["<IP-LAN-PC>"]:
+        print("%s: http://%s:%d/?token=%s"
+              % (judul, ip, server.server_address[1], token), flush=True)
+
+
+def _schedule_lan_rotation(server):
+    """Rotasi otomatis saat TTL habis; URL baru tercetak di konsol PC."""
+    manager = server.lan_token_manager
+    delay = max(1.0, manager.seconds_until_expiry())
+
+    def _rotate():
+        if getattr(server, "_lan_rotation_stopped", False):
+            return
+        new_token = manager.rotate()
+        _print_lan_urls(server, new_token, "Token LAN dirotasi otomatis")
+        print("Token lama sah %d detik lagi (grace); jangan bagikan "
+              "URL bertoken." % int(manager.grace_seconds), flush=True)
+        _schedule_lan_rotation(server)
+
+    timer = threading.Timer(delay, _rotate)
+    timer.daemon = True
+    timer.start()
+    server._lan_rotation_timer = timer
+
+
+def make_server(port=DEFAULT_PORT, host=HOST, lan_token=None,
+                lan_token_manager=None, lan_ttl_seconds=None,
+                lan_grace_seconds=None):
     if host not in (HOST, "0.0.0.0"):
         raise ValueError("bind hanya 127.0.0.1, atau 0.0.0.0 mode LAN "
                          "opt-in ber-token")
-    if host == "0.0.0.0" and not (lan_token and len(lan_token) >= 16):
+    if host == "0.0.0.0" and lan_token_manager is None \
+            and not (lan_token and len(lan_token) >= 16):
         raise ValueError("mode LAN wajib token akses >= 16 karakter")
     if not isinstance(port, int) or isinstance(port, bool) or not (0 <= port <= 65535):
         raise ValueError("port tidak valid")
@@ -965,7 +1050,24 @@ def make_server(port=DEFAULT_PORT, host=HOST, lan_token=None):
         _SCHEDULER_STARTED = True
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
-    server.lan_token = lan_token if host == "0.0.0.0" else None
+    server.lan_token_manager = None
+    server.lan_token = None
+    if host == "0.0.0.0":
+        manager = lan_token_manager or LanTokenManager(
+            ttl_seconds=(lan_ttl_seconds if lan_ttl_seconds is not None
+                         else float(os.environ.get(
+                             "WEBAPP_LAN_TTL_SECONDS", "14400"))),
+            grace_seconds=(lan_grace_seconds
+                           if lan_grace_seconds is not None
+                           else float(os.environ.get(
+                               "WEBAPP_LAN_GRACE_SECONDS", "300"))))
+        if lan_token:
+            manager.adopt(lan_token)
+        elif manager.seconds_until_expiry() <= 0:
+            manager.issue()
+        server.lan_token_manager = manager
+        if os.environ.get("WEBAPP_LAN_AUTO_ROTATE", "1") != "0":
+            _schedule_lan_rotation(server)
     return server
 
 
@@ -994,22 +1096,26 @@ def main(argv=None):
                         help="izinkan HP di Wi-Fi yang sama (token wajib)")
     args = parser.parse_args(argv)
     lan = args.lan or os.environ.get("WEBAPP_LAN") == "1"
-    token = None
     if lan:
-        token = (os.environ.get("WEBAPP_LAN_TOKEN", "").strip()
-                 or secrets.token_urlsafe(24))
+        manager = LanTokenManager(
+            ttl_seconds=float(os.environ.get(
+                "WEBAPP_LAN_TTL_SECONDS", "14400")),
+            grace_seconds=float(os.environ.get(
+                "WEBAPP_LAN_GRACE_SECONDS", "300")))
+        env_token = os.environ.get("WEBAPP_LAN_TOKEN", "").strip()
+        token = manager.adopt(env_token) if env_token else manager.issue()
         server = make_server(port=args.port, host="0.0.0.0",
-                             lan_token=token)
+                             lan_token_manager=manager)
     else:
         server = make_server(port=args.port)
     url = "http://%s:%d/" % (HOST, server.server_address[1])
     print("Aplikasi berjalan di %s (Ctrl+C untuk berhenti)" % url, flush=True)
     if lan:
-        for ip in lan_addresses() or ["<IP-LAN-PC>"]:
-            print("HP (Wi-Fi sama): http://%s:%d/?token=%s"
-                  % (ip, server.server_address[1], token), flush=True)
-        print("Jangan bagikan URL bertoken itu; token berubah tiap "
-              "server dimulai kecuali WEBAPP_LAN_TOKEN ditetapkan.",
+        _print_lan_urls(server, token)
+        print("Jangan bagikan URL bertoken itu; token kedaluwarsa "
+              "dalam %d detik lalu berotasi otomatis (URL baru "
+              "tercetak di sini, token lama sah selama grace %d detik)."
+              % (int(manager.ttl_seconds), int(manager.grace_seconds)),
               flush=True)
     if not args.no_browser:
         try:
