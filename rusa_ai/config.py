@@ -1,7 +1,15 @@
 # Konfigurasi RusaAi: semua lokal, tanpa rahasia di repo.
 import os
 
-WORKSPACE_ROOT = os.environ.get("RUSA_WORKSPACE", "/srv/vps_data/workspace")
+def _default_workspace_root():
+    # VPS lama memakai /srv/vps_data/workspace; di mesin lain (PC pengguna,
+    # CI) path itu tidak ada dan tidak bisa dibuat, jadi jatuh ke direktori
+    # kerja saat ini. Env RUSA_WORKSPACE selalu menang.
+    vps = "/srv/vps_data/workspace"
+    return vps if os.path.isdir(vps) else os.getcwd()
+
+
+WORKSPACE_ROOT = os.environ.get("RUSA_WORKSPACE") or _default_workspace_root()
 PROJECT_ROOT = os.environ.get("RUSA_PROJECT", os.path.join(WORKSPACE_ROOT, "rusa-ai"))
 VERITY_HOST = os.environ.get("VERITY_HOST", "127.0.0.1")
 VERITY_PORT = int(os.environ.get("VERITY_PORT", "8100"))
