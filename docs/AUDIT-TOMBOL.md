@@ -182,7 +182,8 @@ mode & model) membuka/menutup `<details>` bawaan browser — berfungsi lokal.
 | Tombol | Status | Bukti |
 |---|---|---|
 | data-big-provider chatgpt/claude/gemini | Berfungsi: memilih penyedia, status jujur dari server | tests/test_big_model_manual.py |
-| Salin paket teredaksi | Berfungsi: POST /api/big-model/manual/packet, clipboard gagal → kotak teks salin manual | tes paket teredaksi |
+| Salin paket teredaksi | Berfungsi: POST /api/big-model/manual/packet (+project_id opsional → task_id/context_version/daftar sumber ID+halaman), clipboard gagal → kotak teks salin manual | tes paket teredaksi + paket konteks proyek |
+| Konteks proyek paket (big-project-select) | Berfungsi: pilihan proyek dari GET /api/projects; tanpa konteks = label sitasi tidak dapat diverifikasi | tes UI + paket konteks |
 | Buka penyedia tab baru | Berfungsi: URL resmi dari backend saja (chatgpt.com/claude.ai/gemini.google.com), login+kirim manual user | tes URL resmi |
-| Impor jawaban | Berfungsi: POST /api/big-model/manual/import, sitasi penyedia+model dinyatakan user+waktu, audit hash-chain | tes impor+sitasi |
+| Impor jawaban | Berfungsi: POST /api/big-model/manual/import, sitasi penyedia+model dinyatakan user+waktu, validasi sitasi [src-…, halaman N] ke indeks proyek yang sama (terverifikasi hanya ID+halaman cocok, selain itu tidak terverifikasi + alasan), audit hash-chain | tes impor+sitasi + 5 kasus fixture tes |
 | Status penyedia | Jujur: siap login manual → menunggu jawaban → impor manual terbukti hanya sesudah impor nyata; belum ada impor nyata = belum terhubung | tes transisi status |

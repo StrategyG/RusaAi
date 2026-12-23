@@ -8,6 +8,9 @@ Preferensi saklar plugin/skill tersimpan lokal di file state mesin
 pengguna (env WEBAPP_STATE_FILE, default ~/.rusaai-webapp/state.json).
 Riwayat chat tersimpan di localStorage browser pengguna saja.
 """
+import contextlib
+import functools
+import hashlib
 import importlib.util
 import json
 import os
@@ -16,8 +19,15 @@ import threading
 import time
 from pathlib import Path
 
+try:
+    import fcntl
+except ImportError:  # Windows: hanya kunci antar-thread proses ini
+    fcntl = None
+
 BUNDLE_ROOT = Path(__file__).resolve().parent.parent
-_LOCK = threading.Lock()
+_LOCK = threading.RLock()
+_LOCK_DEPTH = 0
+_LOCK_FD = None
 
 PLUGIN_IDS = ("verity_mcp", "zero_cost_studio_mcp", "studio_bridge")
 MODES = ("otomatis", "routing", "policy")
@@ -48,25 +58,87 @@ def state_path():
     return Path.home() / ".rusaai-webapp" / "state.json"
 
 
+@contextlib.contextmanager
+def state_lock():
+    """Kunci muat-ubah-simpan state: antar-thread DAN antar-proses.
+
+    Dua instans RusaAi pada file state sama tidak saling menimpa
+    (lost-update): segmen load->save pemanggil wajib di dalam kunci
+    ini. Reentrant untuk thread sama; flock (POSIX) dilepas otomatis
+    OS bila proses dibunuh, jadi tidak ada kunci basi. Di Windows
+    tanpa fcntl hanya kunci antar-thread yang berlaku. Jangan tahan
+    kunci selama pemrosesan/inferensi lama; cukup segmen state.
+    """
+    global _LOCK_DEPTH, _LOCK_FD
+    with _LOCK:
+        if _LOCK_DEPTH == 0 and fcntl is not None:
+            try:
+                path = state_path()
+                path.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(str(path) + ".lock",
+                             os.O_WRONLY | os.O_CREAT, 0o600)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                except OSError:
+                    os.close(fd)
+                    raise
+                _LOCK_FD = fd
+            except OSError:
+                _LOCK_FD = None  # lanjut kunci thread saja
+        _LOCK_DEPTH += 1
+        try:
+            yield
+        finally:
+            _LOCK_DEPTH -= 1
+            if _LOCK_DEPTH == 0 and _LOCK_FD is not None:
+                try:
+                    fcntl.flock(_LOCK_FD, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+                os.close(_LOCK_FD)
+                _LOCK_FD = None
+
+
+def state_locked(fn):
+    """Dekorator: jalankan fungsi mutasi state di dalam state_lock."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with state_lock():
+            return fn(*args, **kwargs)
+    return wrapper
+
+
 def load_state():
     path = state_path()
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            data.setdefault("plugins", {})
-            data.setdefault("skills", {})
-            return data
-        raise ValueError("state bukan objek JSON")
+        raw = path.read_bytes()
     except FileNotFoundError:
-        pass
-    except (OSError, ValueError):
-        # State rusak tidak dibuang diam-diam: salin ke .corrupt-<ts>
-        # agar bisa dipulihkan manual, lalu mulai dari state kosong.
+        return {"plugins": {}, "skills": {}}
+    except OSError:
+        raw = None
+    if raw is not None:
         try:
-            if path.is_file():
-                backup = path.with_suffix(
-                    ".corrupt-%d" % int(time.time()))
-                backup.write_bytes(path.read_bytes())
+            data = json.loads(raw.decode("utf-8"))
+            if isinstance(data, dict):
+                if not isinstance(data.get("plugins"), dict):
+                    data["plugins"] = {}
+                if not isinstance(data.get("skills"), dict):
+                    data["skills"] = {}
+                return data
+            raise ValueError("state bukan objek JSON")
+        except ValueError:
+            pass
+        # State rusak tidak dibuang diam-diam: salin ke
+        # .corrupt-<hash isi> agar bisa dipulihkan manual, lalu mulai
+        # dari state kosong. Nama per-hash: backup isi berbeda tidak
+        # saling menimpa, isi sama tidak digandakan.
+        try:
+            digest = hashlib.sha256(raw).hexdigest()[:16]
+            backup = Path(str(path) + ".corrupt-" + digest)
+            fd = os.open(str(backup),
+                         os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(raw)
         except OSError:
             pass
     return {"plugins": {}, "skills": {}}
@@ -90,6 +162,14 @@ def save_state(state):
                 os.chmod(path, 0o600)
             except OSError:
                 pass
+            try:  # rename tahan mati-listrik: fsync direktori
+                dfd = os.open(str(path.parent), os.O_RDONLY)
+                try:
+                    os.fsync(dfd)
+                finally:
+                    os.close(dfd)
+            except OSError:
+                pass
         finally:
             try:
                 tmp.unlink()
@@ -103,6 +183,7 @@ def plugin_enabled(plugin_id, state=None):
     return bool(state.get("plugins", {}).get(plugin_id, True))
 
 
+@state_locked
 def set_plugin_enabled(plugin_id, enabled):
     if plugin_id not in PLUGIN_IDS:
         raise ValueError("plugin tidak dikenal")
@@ -121,9 +202,10 @@ def set_skill_enabled(skill_id, enabled):
         raise ValueError("skill tidak valid")
     if skill_id not in {s["id"] for s in list_skills()}:
         raise ValueError("skill tidak ditemukan")
-    state = load_state()
-    state["skills"][skill_id] = bool(enabled)
-    return save_state(state)
+    with state_lock():
+        state = load_state()
+        state["skills"][skill_id] = bool(enabled)
+        return save_state(state)
 
 
 def model_status():

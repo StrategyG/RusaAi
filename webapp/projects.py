@@ -20,7 +20,8 @@ import secrets
 import time
 import zlib
 
-from .features import big_model_status, load_state, save_state
+from .features import (big_model_status, load_state, save_state,
+                       state_locked)
 
 MAX_FILE_BYTES = 1024 * 1024
 MAX_IMAGE_BYTES = 512 * 1024
@@ -43,6 +44,46 @@ def _find(state, pid):
     return next((p for p in _projects(state) if p.get("id") == pid), None)
 
 
+def _pages_available(s):
+    """Halaman terindeks yang benar-benar ada (1-based); [] bila tidak ada."""
+    return list(range(1, len(s.get("pages") or []) + 1))
+
+
+def _source_index_entry(s):
+    """Entri indeks sitasi satu sumber: ID + halaman tersedia saja."""
+    pages = _pages_available(s)
+    return {"source_id": s.get("id"), "name": s.get("name"),
+            "kind": s.get("kind"), "status": s.get("status"),
+            "page_count": len(pages) if pages else None,
+            "pages_available": pages}
+
+
+def project_context(pid):
+    """Konteks proyek untuk paket model besar + validasi sitasi impor.
+
+    Mengembalikan project_id, context_version, instruksi, dan daftar
+    sumber (source_id + halaman tersedia). Isi sumber TIDAK ikut di
+    sini; pemanggil meredaksi nama/instruksi sebelum keluar mesin.
+    Proyek tidak ditemukan -> ValueError (jujur, bukan konteks kosong).
+    """
+    p = _find(load_state(), pid)
+    if p is None:
+        raise ValueError("proyek tidak ditemukan")
+    return {"project_id": p["id"], "project_name": p.get("name", ""),
+            "context_version": int(p.get("context_version") or 1),
+            "instructions": p.get("instructions", ""),
+            "sources": [_source_index_entry(s)
+                        for s in p.get("sources") or []]}
+
+
+def source_owner_project(source_id):
+    """project_id pemilik source_id di indeks lokal, atau None."""
+    for p in _projects(load_state()):
+        if any(s.get("id") == source_id for s in p.get("sources") or []):
+            return p.get("id")
+    return None
+
+
 def _public_source(s):
     out = {k: s[k] for k in ("id", "name", "size", "kind", "status",
                              "created_at") if k in s}
@@ -53,6 +94,7 @@ def _public_source(s):
         out["excerpt"] = s["text"][:400]
         if s.get("pages"):
             out["page_count"] = len(s["pages"])
+            out["pages_available"] = _pages_available(s)
             out["note"] = "PDF terindeks lokal (ekstraksi teks stdlib); sitasi menyebut halaman"
     else:
         out["note"] = s.get("note") or "tersimpan, belum terindeks teks"
@@ -348,17 +390,24 @@ def _search(p, question):
                 low = chunk.casefold()
                 score = sum(low.count(w) for w in words)
                 if score:
-                    hits.append((score, s["name"], chunk[:500], page))
+                    hits.append((score, s["name"], chunk[:500], page,
+                                 s.get("id")))
     hits.sort(key=lambda h: -h[0])
     seen, out = set(), []
-    for score, name, chunk, page in hits:
+    for score, name, chunk, page, source_id in hits:
         if (name, page, chunk) in seen:
             continue
         seen.add((name, page, chunk))
-        hit = {"source": name, "snippet": chunk, "score": score}
+        hit = {"source": name, "source_id": source_id,
+               "snippet": chunk, "score": score}
         if page:
             hit["page"] = page
-            hit["citation"] = "%s, halaman %d" % (name, page)
+            # Nama+halaman untuk manusia, [source_id, halaman N] format
+            # kanonis yang bisa divalidasi mesin (impor model besar).
+            hit["citation"] = "%s, halaman %d [%s, halaman %d]" % (
+                name, page, source_id, page)
+        elif source_id:
+            hit["citation"] = "%s [%s]" % (name, source_id)
         out.append(hit)
         if len(out) >= 3:
             break
@@ -641,6 +690,7 @@ def list_agents(pid):
             "terpisah), handoff wajib bukti/versi/pemilik"}
 
 
+@state_locked
 def assign_agent(pid, aid, task, idempotency_key=None):
     if not isinstance(task, str) or not task.strip() or len(task) > 2000:
         raise ValueError("tugas agent wajib teks maks 2000 karakter")
@@ -694,10 +744,13 @@ def assign_agent(pid, aid, task, idempotency_key=None):
                   "lain tidak dipakai." % a["name"])
     from . import __version__ as app_version
     handoff = {"task": task, "result": answer,
-               "evidence": [{"source": h["source"], "snippet": h["snippet"],
+               "evidence": [{"source": h["source"],
+                             "source_id": h.get("source_id"),
+                             "snippet": h["snippet"],
                              **({"page": h["page"],
                                  "citation": h["citation"]}
-                                if h.get("page") else {})}
+                                if h.get("page") else
+                                {"citation": h.get("citation")})}
                             for h in hits],
                "version": app_version, "owner": a["name"],
                "qc": "menunggu QC terpisah; produsen tidak meloloskan "

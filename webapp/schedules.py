@@ -18,18 +18,21 @@ tidak dieksekusi autonomus.
 
 Saat waktunya tiba, tugas worker masuk task engine (assign +
 process) sehingga WIP <=3 dan inferensi maks 1 tetap dihormati;
-antre karena WIP/inferensi dicatat BLOCKED beralasan dengan task ID.
+antre karena WIP/inferensi dicatat BLOCKED non-final beralasan dengan
+task ID dan jadwal menunggu (cek ulang berkala) sampai tugas itu
+benar-benar diproses; tick bersamaan slot sama diklaim atomik.
 Idempotensi per jadwal+slot waktu: restart/tick ganda tidak
 menggandakan eksekusi slot yang sama. Zona waktu Asia/Jakarta
 (UTC+7, tanpa DST) untuk perhitungan harian/mingguan.
 """
+import sys
 import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from . import __version__ as APP_VERSION
-from .features import load_state, save_state
+from .features import load_state, save_state, state_lock
 from . import workers as workers_mod
 
 JAKARTA = timezone(timedelta(hours=7), "Asia/Jakarta")
@@ -43,7 +46,11 @@ APPROVAL_KEYWORDS = (
     "delete permanen", "transfer uang", "top up", "top-up")
 PATTERNS = ("sekali", "harian", "mingguan")
 REASONING = ("lokal", "standar", "lebih_besar")
-_LOCK = threading.Lock()
+# Kunci state bersama antar-thread/proses: features.state_lock.
+# Klaim slot in-flight: tick bersamaan slot sama hanya satu eksekusi.
+_INFLIGHT = set()
+_INFLIGHT_LOCK = threading.Lock()
+QUEUE_POLL_SEC = 5
 
 
 def _now():
@@ -70,9 +77,40 @@ def compute_next(start_at, pattern, after):
 
 
 def _schedules(state):
-    state.setdefault("schedules", [])
-    state.setdefault("schedule_runs", [])
-    state.setdefault("orchestrator_reports", [])
+    """Bagian jadwal state; tipe rusak disanitasi, bukan crash."""
+    for key in ("schedules", "schedule_runs", "orchestrator_reports"):
+        if not isinstance(state.get(key), list):
+            state[key] = []
+    state["schedules"] = [
+        s for s in state["schedules"] if isinstance(s, dict)
+        and s.get("id") and isinstance(s.get("start_at"), (int, float))
+        and not isinstance(s.get("start_at"), bool)]
+    for s in state["schedules"]:
+        s.setdefault("name", "(jadwal tanpa nama)")
+        s.setdefault("task", "")
+        s.setdefault("worker_id", "orchestrator")
+        if s.get("pattern") not in PATTERNS:
+            s["pattern"] = "sekali"
+        if s.get("reasoning_level") not in REASONING:
+            s["reasoning_level"] = "lokal"
+        s.setdefault("enabled", True)
+        s.setdefault("next_run_at", None)
+        s.setdefault("last_run_at", None)
+        s.setdefault("last_result", None)
+        pending = s.get("pending_retry")
+        if pending is not None and not (
+                isinstance(pending, dict)
+                and isinstance(pending.get("slot_at"), (int, float))
+                and isinstance(pending.get("attempt"), int)
+                and isinstance(pending.get("next_at"), (int, float))):
+            s.pop("pending_retry", None)
+    state["schedule_runs"] = [
+        r for r in state["schedule_runs"] if isinstance(r, dict)
+        and r.get("schedule_id")
+        and isinstance(r.get("slot_at"), (int, float))]
+    state["orchestrator_reports"] = [
+        r for r in state["orchestrator_reports"]
+        if isinstance(r, dict) and r.get("text")]
     return state["schedules"], state["schedule_runs"]
 
 
@@ -161,7 +199,7 @@ def _public(schedule):
 
 
 def schedules_payload():
-    with _LOCK:
+    with state_lock():
         state = load_state()
         schedules, runs = _schedules(state)
         return {"ok": True, "timezone": "Asia/Jakarta",
@@ -196,7 +234,7 @@ def _resolve_agent_target(state, fields):
 def create_schedule(data, now=None):
     now = _now() if now is None else int(now)
     fields = _validate(data)
-    with _LOCK:
+    with state_lock():
         state = load_state()
         schedules, _ = _schedules(state)
         fields["target_label"] = _resolve_agent_target(state, fields)
@@ -213,7 +251,7 @@ def create_schedule(data, now=None):
 def update_schedule(schedule_id, data, now=None):
     now = _now() if now is None else int(now)
     fields = _validate(data, partial=True)
-    with _LOCK:
+    with state_lock():
         state = load_state()
         schedule = _find(state, schedule_id)
         if schedule is None:
@@ -227,7 +265,7 @@ def update_schedule(schedule_id, data, now=None):
 
 
 def delete_schedule(schedule_id):
-    with _LOCK:
+    with state_lock():
         state = load_state()
         schedules, _ = _schedules(state)
         if _find(state, schedule_id) is None:
@@ -274,10 +312,41 @@ def _advance(schedule, slot_at):
             schedule["start_at"], schedule["pattern"], slot_at)
 
 
-def _execute(schedule, slot_at, processor_factory, manual=False, attempt=0, catchup=False, now=None):
-    """Eksekusi satu slot; idempoten per jadwal+slot (kecuali manual)."""
+def _execute(schedule, slot_at, processor_factory, manual=False,
+             attempt=0, catchup=False, now=None, manual_token=None):
+    """Eksekusi satu slot; klaim atomik + idempoten per jadwal+slot.
+
+    Tick bersamaan (scheduler + tick lain) slot/attempt sama: hanya
+    satu yang mengeksekusi, sisanya deduplicated. Tugas worker yang
+    antre WIP/inferensi BUKAN BLOCKED final: jadwal menunggu
+    (pending kind=queue, cek ulang tiap QUEUE_POLL_SEC) sampai tugas
+    benar-benar diproses, jadi tidak ada tugas terpromosi running
+    tanpa pemroses. Cancel operator = BLOCKED final, tidak di-retry.
+    """
+    claim = (schedule["id"], int(slot_at), int(attempt),
+             manual_token or ("manual" if manual else ""))
+    with _INFLIGHT_LOCK:
+        if claim in _INFLIGHT:
+            return {"ok": True, "deduplicated": True,
+                    "message": "slot sedang dieksekusi tick lain; "
+                               "tidak digandakan"}
+        _INFLIGHT.add(claim)
+    try:
+        return _execute_claimed(schedule, slot_at, processor_factory,
+                                manual, attempt, catchup, now,
+                                manual_token)
+    finally:
+        with _INFLIGHT_LOCK:
+            _INFLIGHT.discard(claim)
+
+
+def _execute_claimed(schedule, slot_at, processor_factory, manual,
+                     attempt, catchup, now, manual_token):
     slot_key = "%s:%d" % (schedule["id"], int(slot_at))
-    with _LOCK:
+    idem_key = "jadwal:" + slot_key + (
+        ":manual:" + (manual_token or uuid.uuid4().hex[:8])
+        if manual else "")
+    with state_lock():
         state = load_state()
         _, runs = _schedules(state)
         if not manual and attempt == 0 and any(
@@ -294,15 +363,18 @@ def _execute(schedule, slot_at, processor_factory, manual=False, attempt=0, catc
     lowered = schedule["task"].casefold()
     hit = next((k for k in APPROVAL_KEYWORDS if k in lowered), None)
     if hit:
-        with _LOCK:
+        with state_lock():
             state = load_state()
             current = _find(state, schedule["id"])
+            if current is None:
+                raise ValueError("jadwal tidak ditemukan")
             run = _record_run(
                 state, current, slot_at, "BLOCKED",
                 "menunggu persetujuan user: tugas terjadwal menyentuh "
                 "'%s' (biaya/publish/komunikasi eksternal/penghapusan "
                 "permanen tidak dieksekusi autonomus)" % hit.strip(),
                 {"approval_keyword": hit.strip()}, None, attempt)
+            current.pop("pending_retry", None)
             if not manual:
                 _advance(current, slot_at)
             save_state(state)
@@ -313,9 +385,7 @@ def _execute(schedule, slot_at, processor_factory, manual=False, attempt=0, catc
             from . import projects as projects_mod
             result = projects_mod.assign_agent(
                 schedule["project_id"], schedule["agent_id"],
-                schedule["task"],
-                idempotency_key="jadwal:" + slot_key +
-                (":manual:" + uuid.uuid4().hex[:8] if manual else ""))
+                schedule["task"], idempotency_key=idem_key)
             handoff = result.get("handoff") or {}
             evidence = {"target_type": "agent_proyek",
                         "project_id": schedule["project_id"],
@@ -353,19 +423,54 @@ def _execute(schedule, slot_at, processor_factory, manual=False, attempt=0, catc
         else:
             assigned = workers_mod.assign_task(
                 schedule["worker_id"], schedule["task"],
-                idempotency_key="jadwal:" + slot_key +
-                (":manual:" + uuid.uuid4().hex[:8] if manual else ""))
-            task_id = assigned["task"]["id"]
-            if assigned["queued"]:
+                idempotency_key=idem_key)
+            task = assigned["task"]
+            task_id = task["id"]
+            waiting = str(task.get("waiting_for") or "")
+            if task["state"] == "blocked" and waiting == \
+                    "retry operator sesudah restart":
+                # Restart di tengah eksekusi: retry tugas yang sama,
+                # bukan membuat tugas baru / menyerah FAIL.
+                try:
+                    task = workers_mod.retry_task(
+                        task_id, "retry scheduler sesudah restart"
+                    )["task"]
+                    waiting = str(task.get("waiting_for") or "")
+                except ValueError as e:
+                    status, reason = "FAIL", str(e)
+                    task = None
+            if task is None:
+                pass
+            elif task["state"] == "queued" and not waiting.startswith(
+                    "retry diproses"):
+                status = "WAIT_QUEUE"
+                reason = "antre task engine: " + waiting
+                evidence = {"task_state": task["state"]}
+            elif task["state"] in ("review", "completed"):
+                status = "PASS"
+                reason = "tugas slot ini sudah diproses (idempoten)"
+                evidence = (task.get("handoff") or {}).get("evidence")
+            elif task["state"] == "blocked":
                 status = "BLOCKED"
-                reason = ("antre task engine: " +
-                          str(assigned["task"].get("waiting_for")))
-                evidence = {"task_state": assigned["task"]["state"]}
-            else:
+                reason = (task.get("status_reason") or "tugas blocked")
+                evidence = {"task_state": task["state"]}
+            elif task["state"] == "canceled":
+                status = "BLOCKED"
+                reason = ("tugas dibatalkan operator; slot tidak "
+                          "dieksekusi ulang")
+                evidence = {"task_state": task["state"]}
+            elif task["state"] == "failed":
+                status = "FAIL"
+                reason = (task.get("status_reason")
+                          or "tugas gagal terminal")
+                evidence = {"task_state": task["state"]}
+            else:  # running, atau queued antre-retry yang diklaim ulang
                 processed = workers_mod.process_task(task_id, processor)
-                task = processed["task"]
+                task = processed.get("task") or task
                 evidence = (task.get("handoff") or {}).get("evidence")
                 if processed.get("inference_queued"):
+                    status, reason = "WAIT_QUEUE", processed["message"]
+                elif processed.get("superseded"):
                     status, reason = "BLOCKED", processed["message"]
                 elif not processed.get("ok"):
                     status = "FAIL"
@@ -380,50 +485,84 @@ def _execute(schedule, slot_at, processor_factory, manual=False, attempt=0, catc
     except Exception as e:
         status = "FAIL"
         reason = "%s: %s" % (type(e).__name__, str(e)[:200])
-    with _LOCK:
+    with state_lock():
         state = load_state()
         current = _find(state, schedule["id"])
         if current is None:
             raise ValueError("jadwal tidak ditemukan")
         if catchup:
             reason = "catch-up slot terlewat terbaru: " + reason
+        wait_queue = status == "WAIT_QUEUE"
         will_retry = (status == "FAIL" and not manual
                       and attempt < MAX_SCHEDULE_RETRIES)
-        if will_retry:
+        if wait_queue:
+            reason += ("; jadwal menunggu antrean, cek ulang dalam "
+                       "%d detik" % QUEUE_POLL_SEC)
+            current["pending_retry"] = {
+                "slot_at": int(slot_at), "attempt": attempt,
+                "next_at": (now or _now()) + QUEUE_POLL_SEC,
+                "kind": "queue", "manual": bool(manual),
+                "manual_token": manual_token}
+        elif will_retry:
             backoff = RETRY_BACKOFF_SEC[attempt]
             reason += ("; retry %d/%d dalam %d detik"
                        % (attempt + 1, MAX_SCHEDULE_RETRIES, backoff))
             current["pending_retry"] = {
                 "slot_at": int(slot_at), "attempt": attempt + 1,
-                "next_at": (now or _now()) + backoff, "backoff_sec": backoff}
+                "next_at": (now or _now()) + backoff,
+                "backoff_sec": backoff, "kind": "retry"}
         else:
             current.pop("pending_retry", None)
-        run = _record_run(state, current, slot_at, status, reason,
-                          evidence, task_id, attempt,
-                          final=not will_retry)
-        if not manual and not will_retry:
+        run_status = "BLOCKED" if wait_queue else status
+        run = None
+        if wait_queue:
+            # Satu catatan antre per slot+attempt, diperbarui di
+            # tempat; poll berulang tidak membanjiri riwayat.
+            _, runs = _schedules(state)
+            run = next((r for r in reversed(runs)
+                        if r["schedule_id"] == schedule["id"]
+                        and r["slot_at"] == int(slot_at)
+                        and r.get("attempt", 0) == attempt
+                        and not r.get("final", True)
+                        and r.get("status") == "BLOCKED"), None)
+            if run is not None:
+                run["reason"] = reason
+                run["task_id"] = task_id
+                run["evidence"] = evidence
+                current["last_run_at"] = int(slot_at)
+                current["last_result"] = {
+                    "status": run_status, "reason": reason,
+                    "at": _now(), "task_id": task_id,
+                    "attempt": attempt}
+        if run is None:
+            run = _record_run(state, current, slot_at, run_status,
+                              reason, evidence, task_id, attempt,
+                              final=not (will_retry or wait_queue))
+        if not manual and not will_retry and not wait_queue:
             _advance(current, slot_at)
         save_state(state)
         return {"ok": status == "PASS", "run": run,
+                "waiting_queue": wait_queue,
                 "schedule": _public(current)}
 
 
 def run_now(schedule_id, processor_factory, now=None):
     now = _now() if now is None else int(now)
-    with _LOCK:
+    with state_lock():
         state = load_state()
         schedule = _find(state, schedule_id)
         if schedule is None:
             raise ValueError("jadwal tidak ditemukan")
         snapshot = dict(schedule)
-    return _execute(snapshot, now, processor_factory, manual=True)
+    return _execute(snapshot, now, processor_factory, manual=True,
+                    now=now, manual_token=uuid.uuid4().hex[:12])
 
 
 def tick_schedules(processor_factory, now=None):
     """Tick autonomus: retry jatuh tempo, slot tiba, catch-up sekali."""
     now = _now() if now is None else int(now)
     results = []
-    with _LOCK:
+    with state_lock():
         state = load_state()
         schedules, _ = _schedules(state)
         retries = [dict(s) for s in schedules if s.get("enabled")
@@ -435,9 +574,11 @@ def tick_schedules(processor_factory, now=None):
                and not s.get("pending_retry")]
     for schedule in retries:
         pending = schedule["pending_retry"]
-        results.append(_execute(schedule, pending["slot_at"],
-                                processor_factory,
-                                attempt=pending["attempt"], now=now))
+        results.append(_execute(
+            schedule, pending["slot_at"], processor_factory,
+            manual=bool(pending.get("manual")),
+            attempt=pending["attempt"], now=now,
+            manual_token=pending.get("manual_token")))
     for schedule in due:
         slot = schedule["next_run_at"]
         if now - slot > GRACE_SEC:
@@ -461,8 +602,11 @@ def start_scheduler(processor_factory, interval=5):
         while True:
             try:
                 tick_schedules(processor_factory)
-            except Exception:
-                pass  # tick berikutnya mencoba lagi; riwayat mencatat gagal
+            except Exception as e:
+                # Tick berikutnya mencoba lagi; kegagalan tidak
+                # ditelan diam-diam.
+                print("scheduler tick gagal: %s: %s"
+                      % (type(e).__name__, e), file=sys.stderr)
             time.sleep(interval)
     thread = threading.Thread(target=loop, daemon=True,
                               name="rusaai-scheduler")

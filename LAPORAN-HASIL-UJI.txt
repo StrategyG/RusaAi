@@ -1,15 +1,22 @@
 LAPORAN HASIL UJI RUSAAI (isi, lalu kirim file ini + laporan-uji.json)
 JANGAN tulis kata sandi, kode akses, atau URL HP bertanda token di sini.
+Ambang PASS/FAIL ada di docs/AMBANG-UJI-PC-HP.md (ditetapkan sebelum uji).
 
 Tanggal/jam uji:
 PC: merek/model, Windows versi, RAM:
 Python versi (dari jendela launcher):
-Uji cepat di launcher: PASS / GAGAL (lingkari satu)
-Bila GAGAL, baris pesan terakhir di jendela:
+Vonis otomatis laporan-uji.json: PASS / FAIL / NOT_VERIFIED
+Butir FAIL (salin nama butirnya):
 UI terbuka di PC (http://127.0.0.1:8765/): YA / TIDAK
+
+CHECKLIST HP FISIK (ambang di docs/AMBANG-UJI-PC-HP.md)
 HP: merek/model, Android/iOS versi:
-UI terbuka di HP lewat Wi-Fi sama: YA / TIDAK
-Chat dari HP terjawab: YA / TIDAK
+UI tampil utuh di browser HP: PASS / FAIL
+Chat dari HP 5x, yang paling lambat kira-kira berapa detik (ambang p95 1,5 dtk): ___ dtk PASS / FAIL
+Token salah / buka tanpa URL bertoken ditolak: PASS / FAIL / TIDAK DICOBA
+Sesudah server PC direstart, HP ditolak dan minta URL baru: PASS / FAIL / TIDAK DICOBA
+Reload halaman HP, UI kembali berapa detik (ambang 5 dtk): ___ dtk PASS / FAIL
+Wi-Fi HP dimatikan lalu dinyalakan: gagal jujur lalu pulih berapa detik (ambang 15 dtk): ___ dtk PASS / FAIL / TIDAK DICOBA
 Buat jadwal atau template dari HP: YA / TIDAK
 Tampilan HP rapi, tidak kepotong: YA / TIDAK (lampirkan tangkapan layar)
 Lambat/error yang terasa (tulis apa adanya):

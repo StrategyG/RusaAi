@@ -129,7 +129,9 @@ class PrefsDanLabelTest(unittest.TestCase):
                                  {"WEBAPP_STATE_FILE": str(state)}):
                 self.assertEqual(features.load_state(),
                                  {"plugins": {}, "skills": {}})
-            backups = list(Path(tmp).glob("state.corrupt-*"))
+            # Nama backup per-hash isi: state.json.corrupt-<hash>,
+            # isi berbeda tidak saling menimpa.
+            backups = list(Path(tmp).glob("state.json.corrupt-*"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(), "{rusak")
 

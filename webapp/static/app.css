@@ -37,7 +37,6 @@ textarea{resize:vertical}
 textarea:focus,input:focus,select:focus{outline:2px solid var(--accent);
   outline-offset:1px;border-color:transparent}
 
-/* Kerangka satu kolom: topbar, tab, isi, pengaturan sejajar kiri sama lebar. */
 .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;
   justify-content:space-between;gap:var(--s4);
   padding:var(--s3) var(--screen);background:var(--bg);
@@ -71,7 +70,6 @@ main{max-width:1120px;margin:0 auto;padding:var(--s5) var(--screen) calc(var(--s
 footer{padding:var(--s4) var(--screen) calc(var(--s6) + env(safe-area-inset-bottom));
   color:var(--muted);font-size:13.5px;text-align:left;max-width:1120px;margin:0 auto}
 
-/* Bagian isi: tumpukan satu kolom, jarak antarblok seragam. */
 main>section,main>div{display:grid;gap:var(--s4);align-content:start}
 .section-head{display:grid;gap:var(--s2);margin:0}
 .hint{color:var(--muted);font-size:15px;max-width:72ch}
@@ -142,7 +140,6 @@ button.linklike:hover{color:var(--accent)}
 .segmented button[aria-checked="true"]{border-color:var(--accent);
   outline:2px solid var(--accent);outline-offset:-2px}
 
-/* Chat: sidebar + kolom utama (+ panel kanan opsional), semua sejajar atas. */
 .chat-layout{display:grid;grid-template-columns:248px minmax(0,1fr);
   gap:var(--s4);align-items:start;position:relative}
 .chat-layout.panel-open{grid-template-columns:248px minmax(0,1fr) 272px}
@@ -254,7 +251,6 @@ button.chip{font-weight:600}
 .handoff p{margin:var(--s1) 0;overflow-wrap:anywhere}
 .handoff select{width:auto;flex:0 1 220px}
 
-/* Composer bersih: satu pil (plus, teks, kotak reasoning, kirim), mode di bawah. */
 .composer{position:relative;border-top:1px solid var(--line);
   padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
   display:grid;gap:var(--s2)}
@@ -304,7 +300,6 @@ button.chip{font-weight:600}
 .processing-note{color:var(--muted);font-size:13.5px;margin:0}
 .scrim{display:none}
 
-/* Navigasi bawah hanya layar kecil; tab atas selalu tersedia. */
 .bottom-nav{position:fixed;left:50%;transform:translateX(-50%);
   bottom:calc(var(--s3) + env(safe-area-inset-bottom));z-index:60;display:flex;
   gap:var(--s1);background:var(--surface);border:1px solid var(--line);
@@ -352,7 +347,6 @@ body.motion-kurangi *,body.motion-kurangi *::before,body.motion-kurangi *::after
   *,*::before,*::after{transition:none!important;animation:none!important;
     scroll-behavior:auto!important}
 }
-/* Model besar tanpa API: satu kolom sejajar kiri, jarak seragam. */
 .reasoning-menu{width:min(360px,92vw);max-height:min(82vh,680px);overflow:auto}
 .big-manual{display:grid;gap:var(--s2);border-top:1px solid var(--line);margin-top:var(--s2);padding-top:var(--s3);text-align:left}
 .big-manual-title{margin:0 var(--s3);font-weight:700;font-size:15px}
@@ -361,11 +355,10 @@ body.motion-kurangi *,body.motion-kurangi *::before,body.motion-kurangi *::after
 .reasoning-menu .big-manual button::before{content:none}
 .reasoning-menu .big-manual button[aria-pressed="true"]{background:var(--accent-soft);outline:2px solid var(--accent);outline-offset:-2px}
 .reasoning-menu .big-manual button:disabled{opacity:.55;cursor:not-allowed}
-.big-manual textarea,.big-manual input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);padding:var(--s3);font-size:16px}
+.big-manual textarea,.big-manual input,.big-manual select{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);padding:var(--s3);font-size:16px;text-align:left}
 .big-import-form{display:grid;gap:var(--s2);text-align:left}
 .big-import-form[hidden]{display:none}
-.big-import-form label{font-size:13.5px;color:var(--muted)}
-/* Perbaikan audit UI 23 Des: ring fokus composer + target sentuh saklar. */
+.big-import-form label,.big-manual label{font-size:13.5px;color:var(--muted);text-align:left}
 .composer-pill:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .switch-row{min-height:44px}
 .switch-row input{width:28px;height:28px;min-height:28px}

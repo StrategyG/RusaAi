@@ -31,12 +31,13 @@ if errorlevel 1 (
 if /i "%~1"=="--tanpa-uji" goto jalan
 echo [1/2] Uji cepat PC ini, laporan disimpan ke laporan-uji.json ...
 %PY% scripts\uji_pc_hp.py --cepat --laporan laporan-uji.json
-if errorlevel 1 (
-  echo UJI GAGAL. Kirim file laporan-uji.json dan tangkapan layar jendela ini, JANGAN kirim kata sandi atau kode akses apa pun.
+set "UJI=%ERRORLEVEL%"
+if "%UJI%"=="1" (
+  echo UJI GAGAL terhadap ambang tertulis. Kirim file laporan-uji.json dan tangkapan layar jendela ini, JANGAN kirim kata sandi atau kode akses apa pun.
   pause
   exit /b 1
 )
-echo Uji cepat PASS. Isi LAPORAN-HASIL-UJI.txt lalu kirim bersama laporan-uji.json.
+echo Pemeriksaan awal selesai ^(vonis lengkap NOT_VERIFIED sampai uji penuh + checklist HP fisik^). Isi LAPORAN-HASIL-UJI.txt lalu kirim bersama laporan-uji.json.
 :jalan
 if /i "%~1"=="--lokal-saja" (
   echo [2/2] Server lokal saja: http://127.0.0.1:8765/  ^(Ctrl+C untuk berhenti^)
