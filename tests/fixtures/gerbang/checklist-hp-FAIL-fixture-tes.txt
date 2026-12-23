@@ -1,0 +1,7 @@
+FIXTURE TES - bukan checklist HP nyata
+UI tampil utuh di browser HP: PASS
+Chat dari HP 5x, yang paling lambat kira-kira berapa detik (ambang p95 1,5 dtk): 2,4 dtk PASS
+Token salah / buka tanpa URL bertoken ditolak: TIDAK DICOBA
+Sesudah server PC direstart, HP ditolak dan minta URL baru: PASS
+Reload halaman HP, UI kembali berapa detik (ambang 5 dtk): 3 dtk PASS
+Wi-Fi HP dimatikan lalu dinyalakan: gagal jujur lalu pulih berapa detik (ambang 15 dtk): 9 dtk PASS
