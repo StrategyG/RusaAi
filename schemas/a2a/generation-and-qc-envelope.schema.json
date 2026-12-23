@@ -1,214 +1,98 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://rusa.ai/schemas/a2a/generation-and-qc-envelope.schema.json",
-  "title": "RUSA AI A2A Cross-App Generation & QC Envelope v2.0 (Direct HTTPS)",
+  "$id": "https://github.com/StrategyG/RusaAi/schemas/a2a/generation-and-qc-envelope.schema.json",
+  "title": "RusaAi Clean Core v2.0 Generation and QC Envelope",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "protocol_version",
+    "schema_version",
     "trace_id",
-    "idempotency_key",
-    "task_id",
-    "message_id",
-    "type",
-    "action",
-    "from",
-    "to",
-    "created_at",
-    "policy"
+    "tenant_id",
+    "tier_used",
+    "reasoning_summary",
+    "final_payload",
+    "qc_verdict",
+    "hitl_gate"
   ],
   "properties": {
-    "protocol_version": {
-      "const": "2.0"
+    "schema_version": {
+      "type": "string",
+      "const": "2.0.0"
     },
     "trace_id": {
       "type": "string",
       "minLength": 8,
       "maxLength": 128
     },
-    "idempotency_key": {
+    "tenant_id": {
       "type": "string",
-      "pattern": "^[a-fA-F0-9]{64}$"
+      "minLength": 1,
+      "maxLength": 64
     },
-    "task_id": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "message_id": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "type": {
+    "tier_used": {
       "type": "string",
       "enum": [
-        "gen.dispatch",
-        "gen.progress",
-        "gen.result",
-        "gen.revise",
-        "qc.query",
-        "qc.verdict",
-        "qc.escalation",
-        "task.cancel"
+        "tier_0_deterministic",
+        "tier_1_fast",
+        "tier_2_reasoning"
       ]
     },
-    "action": {
-      "type": "string",
-      "minLength": 2,
-      "maxLength": 128
+    "thinking_tokens_used": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4096
     },
-    "from": {
-      "$ref": "#/$defs/agent"
-    },
-    "to": {
-      "$ref": "#/$defs/agent"
-    },
-    "created_at": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "generation_spec": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "stage",
-        "asset_type",
-        "objective",
-        "prompt",
-        "revision_round"
-      ],
-      "properties": {
-        "campaign_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "stage": {
-          "type": "string",
-          "enum": [
-            "strategy_and_script",
-            "copy_and_funnel",
-            "keyframe_and_video",
-            "creative_packaging"
-          ]
-        },
-        "asset_type": {
-          "type": "string",
-          "enum": [
-            "brief",
-            "script",
-            "ad_copy",
-            "keyframe",
-            "video_clip",
-            "voiceover",
-            "packaging"
-          ]
-        },
-        "objective": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 1000
-        },
-        "prompt": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 8000
-        },
-        "parameters": {
-          "type": "object"
-        },
-        "input_artifacts": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/artifact"
-          }
-        },
-        "revision_round": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 10
-        },
-        "revision_feedback": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
-        }
+    "reasoning_summary": {
+      "type": "array",
+      "description": "Ringkasan penalaran terstruktur internal untuk audit PostgreSQL dan evaluasi, terpisah dari payload publikasi.",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 240
       }
     },
-    "generation_output": {
+    "final_payload": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "status",
-        "artifacts"
+        "channel",
+        "headline",
+        "caption",
+        "cta"
       ],
       "properties": {
-        "status": {
+        "channel": {
           "type": "string",
           "enum": [
-            "completed",
-            "partial",
-            "failed"
+            "instagram_feed",
+            "instagram_reels",
+            "facebook_page",
+            "threads"
           ]
         },
-        "summary": {
+        "headline": {
           "type": "string",
-          "maxLength": 2000
+          "minLength": 3,
+          "maxLength": 160
         },
-        "artifacts": {
+        "caption": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2200
+        },
+        "cta": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "hashtags": {
           "type": "array",
-          "items": {
-            "$ref": "#/$defs/artifact"
-          }
-        }
-      }
-    },
-    "qc_request": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "domain",
-        "asset_id",
-        "objective",
-        "checklist"
-      ],
-      "properties": {
-        "domain": {
-          "type": "string",
-          "enum": [
-            "video_production",
-            "marketing",
-            "video_and_marketing"
-          ]
-        },
-        "campaign_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "asset_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "objective": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 1000
-        },
-        "checklist": {
-          "type": "array",
-          "minItems": 1,
+          "maxItems": 10,
           "items": {
             "type": "string",
-            "minLength": 2,
-            "maxLength": 200
-          }
-        },
-        "artifacts": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/artifact"
+            "pattern": "^#[A-Za-z0-9_]+$"
           }
         }
       }
@@ -217,168 +101,86 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "decision",
-        "score",
-        "summary",
-        "findings"
+        "passed",
+        "revision_round",
+        "violations"
       ],
       "properties": {
-        "decision": {
-          "type": "string",
-          "enum": [
-            "approved",
-            "revise",
-            "blocked"
-          ]
+        "passed": {
+          "type": "boolean"
         },
-        "score": {
-          "type": "number",
+        "revision_round": {
+          "type": "integer",
           "minimum": 0,
-          "maximum": 100
+          "maximum": 3
         },
-        "summary": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "findings": {
+        "violations": {
           "type": "array",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "pillar",
+              "field",
+              "rule_id",
               "severity",
-              "issue",
-              "recommended_fix"
+              "fix_instruction"
             ],
             "properties": {
-              "pillar": {
+              "field": {
+                "type": "string",
+                "enum": [
+                  "headline",
+                  "caption",
+                  "cta",
+                  "hashtags",
+                  "compliance"
+                ]
+              },
+              "rule_id": {
                 "type": "string",
                 "minLength": 2,
-                "maxLength": 100
-              },
-              "target_stage": {
-                "type": "string",
                 "maxLength": 64
               },
               "severity": {
                 "type": "string",
                 "enum": [
-                  "critical",
-                  "major",
-                  "minor",
-                  "info"
+                  "blocker",
+                  "warning"
                 ]
               },
-              "issue": {
+              "fix_instruction": {
                 "type": "string",
-                "minLength": 2,
-                "maxLength": 500
-              },
-              "recommended_fix": {
-                "type": "string",
-                "minLength": 2,
-                "maxLength": 500
+                "minLength": 5,
+                "maxLength": 300
               }
             }
           }
         }
       }
     },
-    "policy": {
+    "hitl_gate": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "allowed_actions",
-        "prohibited_actions",
-        "human_approval_required"
+        "requires_approval",
+        "status"
       ],
       "properties": {
-        "allowed_actions": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+        "requires_approval": {
+          "type": "boolean",
+          "const": true
         },
-        "prohibited_actions": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "human_approval_required": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      }
-    }
-  },
-  "$defs": {
-    "agent": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "agent_id",
-        "role"
-      ],
-      "properties": {
-        "agent_id": {
+        "status": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 128
+          "enum": [
+            "pending_human_review",
+            "approved_as_is",
+            "approved_with_edit",
+            "rejected"
+          ]
         },
-        "app_source": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 128
-        },
-        "role": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64
-        }
-      }
-    },
-    "artifact": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "artifact_id",
-        "kind",
-        "uri"
-      ],
-      "properties": {
-        "artifact_id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "kind": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64
-        },
-        "stage": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "uri": {
-          "type": "string",
-          "minLength": 1
-        },
-        "sha256": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{64}$"
-        },
-        "produced_by": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "metadata": {
-          "type": "object"
+        "sft_flywheel_eligible": {
+          "type": "boolean"
         }
       }
     }
