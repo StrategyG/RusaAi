@@ -19,10 +19,20 @@ jawaban: ABSTAIN/REJECT berarti teks model tidak dikirim ke pengguna.
 - Calibration: Brier, log loss, ECE, MCE, false-accept/reject.
 - Audit repository SQLite.
 
-## Aturan chat
-- Hitungan deterministik -> dijawab pasti.
+## Aturan chat (kalibrasi tiga tingkat)
+Pelajaran uji ulang MTVA pertama: halu 0% tetapi abstain 100%/benar 0%
+— terlalu ketat, tidak berguna. Kalibrasi:
+- Hitungan deterministik -> dijawab pasti tanpa model, termasuk operasi
+  kata (ditambah/dikurang/dikali/dibagi), soal harga satuan x jumlah,
+  persen, hari/tanggal + N hari.
 - Non-faktual spesifik (jelaskan konsep, rencana, kreatif) -> lolos model.
-- Faktual tanpa bukti -> ABSTAIN "Saya tidak tahu" (jawaban ditahan).
+- Fakta umum risiko RENDAH (ibu kota, presiden pertama, gunung
+  tertinggi, lambang kimia, mata uang, landmark, kemerdekaan) tanpa
+  bukti -> VERIFY: model menjawab berlabel belum terverifikasi.
+- Jebakan risiko TINGGI (pasal/UU spesifik, penulis/novel, premis
+  "benarkah", urutan pejabat selain pertama, klaim juara, data terkini,
+  statistik spesifik) dan faktual sedang tanpa bukti -> ABSTAIN
+  "Saya tidak tahu" (jawaban ditahan).
 - Faktual bukti sedang -> VERIFY berlabel wajib cek sumber.
 - Faktual bukti kuat + attestation valid -> ACCEPT.
 - Attestation palsu / aturan deterministik gagal -> REJECT (ditahan).

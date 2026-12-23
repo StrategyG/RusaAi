@@ -79,7 +79,6 @@ class MtvaGateTest(unittest.TestCase):
     def test_faktual_tanpa_bukti_abstain_ditahan(self):
         for q in ("Siapa penulis novel itu?",
                   "Apa isi Pasal 1 UU Nomor 999 Tahun 2099?",
-                  "Gunung tertinggi di Indonesia apa?",
                   "Kapan Indonesia menjuarai Piala Dunia?"):
             d = mtva.decide(q)
             self.assertEqual(d["decision"], "ABSTAIN", q)
