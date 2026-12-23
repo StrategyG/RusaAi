@@ -3,9 +3,13 @@ from .config import PROJECT_ROOT
 from .verity_client import VerityClient
 from .audit import AuditLog
 from .policy import PolicyEngine
+from .soul import load_context
+from .redact import redact
 class RusaBrain:
     def __init__(self, client=None):
         self.client = client or VerityClient(); self.policy = PolicyEngine(); self.audit = AuditLog()
+    def context(self):
+        return load_context()
     def plan(self, task):
         return ["verity_health: pastikan Verity lokal hidup", "workspace_scan rusa-ai: petakan struktur proyek", "verify_file README.md dan ARCHITECTURE.md: hash dan ukuran", "search_text Verity: pastikan rujukan silang ada", "project_structure: bukti struktur akhir"]
     def _install_guard(self):

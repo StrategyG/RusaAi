@@ -10,3 +10,7 @@ config/cpu-8gb.env
 models/
 audit/
 *.gguf
+MEMORY.md
+INSTRUCTIONS.md
+storage/
+accounts.json
