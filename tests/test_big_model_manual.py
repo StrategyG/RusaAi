@@ -115,7 +115,7 @@ class BigModelManualTest(unittest.TestCase):
         self.assertEqual(providers["chatgpt"]["status"], "siap_login_manual")
         self.assertEqual(providers["gemini"]["status"], "siap_login_manual")
 
-    def test_impor_bersitasi_state_audit_status_terhubung_terbukti(self):
+    def test_impor_bersitasi_state_audit_status_impor_manual_terbukti(self):
         self._json("/api/big-model/manual/packet",
                    {"provider": "chatgpt", "task": "kritik strategi kompleks"})
         status, r = self._json(
@@ -123,8 +123,8 @@ class BigModelManualTest(unittest.TestCase):
             {"provider": "chatgpt", "model": "model-contoh-1",
              "answer": "Hasil analisis. password=RahasiaPalsu123 jangan bocor."})
         self.assertEqual(status, 200, r)
-        self.assertEqual(r["provider"]["status"], "terhubung_terbukti")
-        self.assertEqual(r["provider"]["status_label"], "terhubung terbukti")
+        self.assertEqual(r["provider"]["status"], "impor_manual_terbukti")
+        self.assertEqual(r["provider"]["status_label"], "impor manual terbukti")
         self.assertIn("ChatGPT", r["citation"])
         self.assertIn("model-contoh-1", r["citation"])
         self.assertIn(r["import"]["imported_at"], r["citation"])
@@ -166,7 +166,7 @@ class BigModelManualTest(unittest.TestCase):
         self.assertEqual(status, 200, r)
         self.assertEqual(r["import"]["format"], "json_finishing")
         self.assertEqual(r["import"]["answer"], "Jawaban finishing")
-        self.assertEqual(r["provider"]["status"], "terhubung_terbukti")
+        self.assertEqual(r["provider"]["status"], "impor_manual_terbukti")
         # Paket baru sesudah impor: kembali menunggu, sitasi lama tetap ada.
         status, r = self._json("/api/big-model/manual/packet",
                                {"provider": "gemini", "task": "evaluasi lagi"})
@@ -177,7 +177,7 @@ class BigModelManualTest(unittest.TestCase):
                                {"provider": "gemini", "model": "gemini-contoh",
                                 "answer": "Jawaban kedua"})
         self.assertEqual(status, 200, r)
-        self.assertEqual(r["provider"]["status"], "terhubung_terbukti")
+        self.assertEqual(r["provider"]["status"], "impor_manual_terbukti")
         self.assertEqual(r["provider"]["imports_count"], 2)
 
     def test_validasi_input_ditolak(self):
@@ -216,7 +216,7 @@ class BigModelManualTest(unittest.TestCase):
                        'post("/api/big-model/manual/import"',
                        "navigator.clipboard.writeText(r.packet_text)",
                        'window.open(sel.url, "_blank", "noopener,noreferrer")',
-                       "terhubung_terbukti", "menunggu_jawaban",
+                       "impor_manual_terbukti", "menunggu_jawaban",
                        "syncBigManualButtons"):
             self.assertIn(marker, JS)
         # Disabled selalu beralasan (title) di HTML awal + disinkronkan JS.

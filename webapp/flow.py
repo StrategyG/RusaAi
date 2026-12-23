@@ -170,9 +170,10 @@ def flow_chat_label():
     state = load_state()
     mode = flow_mode(state)
     last = state.get("flow_last_probe") or {}
-    both_ok = bool(last.get("both_ok"))
+    fresh = bool(last.get("at")) and (time.time() - last["at"] <= 120)
+    both_ok = bool(last.get("both_ok")) and fresh
     return {"mode": mode,
-            "vps_status": last.get("vps_status") or "NOT VERIFIED",
+            "vps_status": (last.get("vps_status") if fresh else None) or "NOT VERIFIED",
             "premium_active": bool(mode == "flow" and both_ok),
             "degradation": ("partial_or_blocked"
                             if mode == "flow" and not both_ok else None)}

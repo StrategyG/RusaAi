@@ -101,8 +101,10 @@ def _validate(data, partial=False):
     if not partial or "start_at" in data:
         start = data.get("start_at")
         if not isinstance(start, (int, float)) or isinstance(start, bool) \
-                or start <= 0:
-            raise ValueError("start_at wajib epoch detik")
+                or start != start or start in (float("inf"), float("-inf")) \
+                or not (946684800 <= start <= 4102444800):
+            raise ValueError("start_at wajib epoch detik wajar "
+                             "(2000-2100)")
         out["start_at"] = int(start)
     if not partial or "pattern" in data:
         pattern = data.get("pattern") or "sekali"
@@ -344,7 +346,9 @@ def _execute(schedule, slot_at, processor_factory, manual=False, attempt=0, catc
                         "rule_id": meta.get("rule_id"),
                         "jalur": meta.get("jalur"),
                         "source": "orchestrator lokal deterministik"}
-            status = "FAIL" if meta.get("verdict") == "DITOLAK" else "PASS"
+            status = ("FAIL" if meta.get("verdict") == "DITOLAK"
+                      else "BLOCKED" if meta.get("verdict")
+                      == "PERLU PERSETUJUAN" else "PASS")
             reason = "dijalankan orchestrator lokal"
         else:
             assigned = workers_mod.assign_task(

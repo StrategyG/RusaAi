@@ -6,7 +6,10 @@ variable (lihat webapp/remote_mcp.py). Tanpa endpoint terkonfigurasi,
 status MCP remote jujur NOT VERIFIED. Komponen in-process yang masih
 ada di bundle hanya fallback uji lokal dan dilabeli "lokal (uji)".
 
-Server HTTP stdlib saja, bind HANYA 127.0.0.1, tanpa aset eksternal,
+Server HTTP stdlib saja, bind bawaan HANYA 127.0.0.1; mode LAN
+(--lan / WEBAPP_LAN=1) opt-in eksplisit untuk HP di Wi-Fi yang sama
+wajib token akses acak (cookie HttpOnly / header X-RusaAi-Token),
+tanpa aset eksternal,
 tanpa endpoint shell bebas. Panggilan keluar hanya probe/call MCP
 remote bila endpoint dikonfigurasi operator.
 """
@@ -16,8 +19,10 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import socket
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from concurrent.futures import ThreadPoolExecutor
@@ -117,10 +122,17 @@ def _sanitize(value):
     if isinstance(value, list):
         return [_sanitize(v) for v in value]
     if isinstance(value, str):
+        if value.startswith("data:image/"):
+            return value  # preview gambar proyek: jangan rusak base64
         if re.match(r"https?://[^\s?#]+$", value):
             return redact(value)
         s = redact(value).replace(str(BUNDLE_ROOT), ".")
-        s = _ABS_PATH_RE.sub(lambda m: "…/" + re.split(r"[/\\]", m.group(0).rstrip("/\\"))[-1], s)
+        # Samarkan hanya token yang benar-benar path absolut
+        # (/a/b/c atau C:\a\b), bukan teks bebas seperti "a/b/c".
+        s = re.sub(r"(?<![\w./\\-])(?:/[\w.\-]+){2,}|[A-Za-z]:\\(?:[^\s\\]+\\)+[^\s\\]*",
+                   lambda m: "…/" + re.split(r"[/\\]",
+                                              m.group(0).rstrip("/\\"))[-1],
+                   s)
         return s
     return value
 
@@ -260,6 +272,13 @@ def app_health():
     }
     out["remote_ok"] = bool(verity_remote.get("ok") and studio_remote.get("ok"))
     out["flow"] = flow_mod.flow_chat_label()
+    doctor = (out["rusaai"].get("doctor") or {})
+    out["core_ok"] = bool(doctor.get("core_ok"))
+    out["optional_missing"] = doctor.get("optional_missing") or []
+    out["summary"] = (
+        "inti lokal PASS; opsional belum ada: %s; MCP remote %s"
+        % (", ".join(out["optional_missing"]) or "tidak ada",
+           "TERHUBUNG" if out["remote_ok"] else "NOT VERIFIED"))
     out["ok"] = bool(out["rusaai"].get("ok") and out["remote_ok"])
     return _sanitize(out)
 
@@ -428,6 +447,9 @@ def chat_payload(data):
             "mentions": mention_results}
 
 
+_API_LOCK = threading.RLock()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "RusaWebApp/" + APP_VERSION
     timeout = 10
@@ -483,7 +505,66 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("body JSON harus objek")
         return data
 
+    def _host_ok(self):
+        """Anti DNS-rebinding: Host harus loopback/LAN mesin ini."""
+        host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
+        host = host.strip("[]").lower()
+        if host in ("127.0.0.1", "localhost", "::1"):
+            return True
+        if self._lan_token() and host in lan_addresses():
+            return True
+        return False
+
+    def _lan_token(self):
+        return getattr(self.server, "lan_token", None)
+
+    def _authorized(self):
+        token = self._lan_token()
+        if not token:
+            return True
+        given = self.headers.get("X-RusaAi-Token") or ""
+        if given and secrets.compare_digest(given, token):
+            return True
+        cookie = self.headers.get("Cookie") or ""
+        for part in cookie.split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == "rusaai_lan" and secrets.compare_digest(value, token):
+                return True
+        return False
+
+    def _require_auth(self):
+        """True bila boleh lanjut; selain itu kirim 401/redirect cookie."""
+        token = self._lan_token()
+        if not token or self._authorized():
+            return True
+        qs = parse_qs(urlparse(self.path).query)
+        given = (qs.get("token") or [""])[0]
+        if given and secrets.compare_digest(given, token):
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.send_header(
+                "Set-Cookie",
+                "rusaai_lan=%s; Path=/; HttpOnly; SameSite=Strict" % token)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return False
+        self._json(401, {"ok": False,
+                         "error": "token akses LAN wajib: buka URL bertoken "
+                                  "yang dicetak server di PC"})
+        return False
+
     def do_GET(self):
+        if not self._host_ok():
+            self._json(403, {"ok": False, "error": "Host tidak dikenal"})
+            return
+        if urlparse(self.path).path.startswith("/api/"):
+            with _API_LOCK:
+                return self._do_GET()
+        return self._do_GET()
+
+    def _do_GET(self):
+        if not self._require_auth():
+            return
         path = urlparse(self.path).path
         try:
             if path in _STATIC:
@@ -581,7 +662,10 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     self._json(200, detail)
             elif path == "/api/prefs":
-                self._json(200, {"ok": True, "prefs": load_state()})
+                state = load_state()
+                self._json(200, {"ok": True, "prefs": {
+                    k: state.get(k) for k in
+                    ("plugins", "skills", "flow_mode", "ui")}})
             elif path == "/api/big-model":
                 self._json(200, {"ok": True, "big_model": big_model_status(),
                                  "big_model_manual":
@@ -606,6 +690,15 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_POST(self):
+        if not self._host_ok():
+            self._json(403, {"ok": False, "error": "Host tidak dikenal"})
+            return
+        with _API_LOCK:
+            return self._do_POST()
+
+    def _do_POST(self):
+        if not self._require_auth():
+            return
         path = urlparse(self.path).path
         try:
             data = self._read_json(
@@ -854,9 +947,12 @@ def _processor_factory(level):
 _SCHEDULER_STARTED = False
 
 
-def make_server(port=DEFAULT_PORT, host=HOST):
-    if host != HOST:
-        raise ValueError("bind hanya diizinkan ke 127.0.0.1 (loopback)")
+def make_server(port=DEFAULT_PORT, host=HOST, lan_token=None):
+    if host not in (HOST, "0.0.0.0"):
+        raise ValueError("bind hanya 127.0.0.1, atau 0.0.0.0 mode LAN "
+                         "opt-in ber-token")
+    if host == "0.0.0.0" and not (lan_token and len(lan_token) >= 16):
+        raise ValueError("mode LAN wajib token akses >= 16 karakter")
     if not isinstance(port, int) or isinstance(port, bool) or not (0 <= port <= 65535):
         raise ValueError("port tidak valid")
     workers_mod.recover_on_startup()
@@ -864,9 +960,24 @@ def make_server(port=DEFAULT_PORT, host=HOST):
     if not _SCHEDULER_STARTED and os.environ.get("WEBAPP_SCHEDULER") != "0":
         schedules_mod.start_scheduler(_processor_factory)
         _SCHEDULER_STARTED = True
-    server = ThreadingHTTPServer((HOST, port), Handler)
+    server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
+    server.lan_token = lan_token if host == "0.0.0.0" else None
     return server
+
+
+def lan_addresses():
+    """Alamat IPv4 LAN mesin ini (untuk URL HP), tanpa jaringan keluar."""
+    found = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None,
+                                       socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127.") and ip not in found:
+                found.append(ip)
+    except OSError:
+        pass
+    return found
 
 
 def main(argv=None):
@@ -876,10 +987,27 @@ def main(argv=None):
                         default=int(os.environ.get("WEBAPP_PORT", DEFAULT_PORT)))
     parser.add_argument("--no-browser", action="store_true",
                         help="jangan buka browser otomatis")
+    parser.add_argument("--lan", action="store_true",
+                        help="izinkan HP di Wi-Fi yang sama (token wajib)")
     args = parser.parse_args(argv)
-    server = make_server(port=args.port)
+    lan = args.lan or os.environ.get("WEBAPP_LAN") == "1"
+    token = None
+    if lan:
+        token = (os.environ.get("WEBAPP_LAN_TOKEN", "").strip()
+                 or secrets.token_urlsafe(24))
+        server = make_server(port=args.port, host="0.0.0.0",
+                             lan_token=token)
+    else:
+        server = make_server(port=args.port)
     url = "http://%s:%d/" % (HOST, server.server_address[1])
     print("Aplikasi berjalan di %s (Ctrl+C untuk berhenti)" % url, flush=True)
+    if lan:
+        for ip in lan_addresses() or ["<IP-LAN-PC>"]:
+            print("HP (Wi-Fi sama): http://%s:%d/?token=%s"
+                  % (ip, server.server_address[1], token), flush=True)
+        print("Jangan bagikan URL bertoken itu; token berubah tiap "
+              "server dimulai kecuali WEBAPP_LAN_TOKEN ditetapkan.",
+              flush=True)
     if not args.no_browser:
         try:
             import webbrowser

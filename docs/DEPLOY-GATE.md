@@ -9,9 +9,9 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 | # | Butir gerbang | Kriteria PASS | Status | Bukti |
 |---|---|---|---|---|
 | 1 | Instal bersih clone segar | Pohon segar, Python >=3.10 stdlib, tes+health jalan tanpa state lama | PASS (staging bersih lokal) | Drill salinan bersih di bawah; clone GitHub segar di mesin target NOT VERIFIED |
-| 2 | CI hijau | Workflow GitHub Actions hijau di head PR | MENUNGGU RUN | CI terpasang via web UI 23 Des; run pertama merah (pytest), diperbaiki — lihat catatan CI |
+| 2 | CI hijau | Workflow GitHub Actions hijau di head PR | PASS (PR #132) | Head da94c9c CI 4/4 hijau 23 Des, merge 4496d163 ke branch basis; PR perbaikan berikutnya wajib hijau lagi sebelum merge |
 | 3 | Tes penuh | `python3 -m unittest discover -s tests` 0 gagal | PASS lokal | Angka di bawah |
-| 4 | Keamanan/pindai rahasia | `scripts/cek_rahasia.py` 0 temuan; bind loopback; token tidak ke browser | PASS | 0 temuan; tes UI/server |
+| 4 | Keamanan/pindai rahasia | `scripts/cek_rahasia.py` 0 temuan; bind loopback bawaan; LAN opt-in wajib token; token MCP tidak ke browser | PASS | 0 temuan; tes UI/server |
 | 5 | Backup+restore drill | Backup state uji, restore, hash+isi cocok; backup rusak ditolak | PASS | Drill CLI + tes otomatis |
 | 6 | Rollback tertulis+teruji sebisanya | Prosedur kode+state tertulis; rollback state teruji | PASS sebisanya | Drill restore --force; rollback kode = revert commit (belum dieksekusi di remote) |
 | 7 | Health check | `/api/health` nyata menjawab + field degradasi | PASS | Skrip uji + langkah CI |
@@ -25,7 +25,7 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 
 ## Bukti drill (diperbarui saat commit ini dibuat)
 
-- Tes penuh lokal: 150/150 lolos (`python3 -m unittest discover -s tests`): 112 webapp + 16 tes lama basis terkonversi unittest + 7 audit tombol + 6 bridge model besar manual + penyesuaian. Pindai rahasia 0 temuan.
+- Tes penuh lokal: 166/166 lolos 23 Des malam (`python3 -m unittest discover -s tests`, termasuk 16 tes regresi LAN/prefs/label/state-rusak/audit P0-P1). Pindai rahasia 0 temuan. Matriks fitur: `docs/MATRIKS-FITUR.md`.
 - Instal bersih: salinan pohon tanpa state/`__pycache__` di folder
   sementara, tes + `uji_pc_hp.py --cepat` dijalankan dari sana.
 - Backup/restore: `scripts/backup_state.py` atas state uji lokal;
@@ -47,8 +47,10 @@ yang gaya pytest sehingga unittest tidak pernah menjalankannya.
 Perbaikan: ketiganya dikonversi ke unittest stdlib murni (16 tes
 nyata kini jalan, asersi dipertahankan), UI dirapikan + audit
 tombol (docs/AUDIT-TOMBOL.md), bridge model besar tanpa API.
-Tes lokal 150/150. Butir 2 PASS hanya sesudah run Actions di head
-perbaikan terbukti hijau — jangan klaim dari tes lokal.
+Tes lokal 150/150. Run Actions head da94c9c terbukti 4/4 hijau
+23 Des 2026 dan PR #132 ter-merge ke branch basis (4496d163),
+jadi butir 2 PASS untuk PR itu; setiap PR berikutnya dinilai dari
+run head-nya sendiri, bukan dari tes lokal.
 
 ## Prosedur rollback
 

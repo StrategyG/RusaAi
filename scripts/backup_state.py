@@ -48,7 +48,10 @@ def restore(backup_file, state, force=False):
     if not backup_file.is_file():
         raise SystemExit("backup tidak ditemukan: %s" % backup_file)
     sidecar = Path(str(backup_file) + ".sha256")
-    if sidecar.is_file():
+    if not sidecar.is_file():
+        raise SystemExit("sidecar .sha256 tidak ada; restore ditolak "
+                         "(hash tidak bisa diverifikasi)")
+    if True:
         expected = sidecar.read_text(encoding="utf-8").split()[0]
         actual = sha256(backup_file)
         if actual != expected:

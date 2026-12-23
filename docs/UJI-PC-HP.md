@@ -5,7 +5,7 @@ Status sampai dijalankan di mesin target: **NOT VERIFIED**.
 ## PC (Windows/Linux, Python >= 3.10, tanpa GPU, Rp0)
 
 ```bash
-python3 scripts/uji_pc_hp.py
+python3 scripts/uji_pc_hp.py --laporan laporan-uji.json
 ```
 
 Keluarannya melaporkan versi/OS/CPU/RAM, ukuran statis, hasil tes
@@ -20,14 +20,23 @@ Sesudah PASS, jalankan aplikasi (`jalankan-aplikasi.sh` /
 kanan (tugas/sumber/status), upload PDF berteks di Chat Project lalu
 tanya isinya (sitasi halaman), buat jadwal target agent proyek.
 
-## HP nyata
+## HP nyata lewat LAN (opt-in ber-token)
 
-Server sengaja bind `127.0.0.1` saja, jadi HP tidak bisa membuka UI
-PC lewat Wi-Fi — itu batas keamanan yang dinyatakan, bukan bug.
-Uji HP yang sah saat ini: (1) buka UI di browser PC pada lebar
-360/430 px (mode perangkat) untuk audit layout, dan (2) bila Python
-tersedia di HP (mis. Termux), jalankan perintah yang sama di HP dan
-simpan keluarannya. Akses HP-ke-PC dan aplikasi Android native:
-NOT VERIFIED/BLOCKED sampai endpoint + autentikasi ditetapkan
-pemilik. Kirim keluaran skrip + tangkapan layar ke pemilik sebagai
-bukti; jangan kirim token/kredensial apa pun.
+Bawaan server tetap bind `127.0.0.1` saja. Untuk membuka UI dari HP
+di Wi-Fi yang sama, jalankan di PC:
+
+```bash
+python3 -m webapp --lan
+```
+
+Server mencetak URL `http://<IP-LAN-PC>:8765/?token=...`. Buka URL
+itu sekali di browser HP: token ditukar cookie HttpOnly dan URL
+dibersihkan. Tanpa token yang benar semua endpoint menjawab 401.
+Token acak berubah tiap server dimulai (atau tetapkan
+`WEBAPP_LAN_TOKEN`); jangan bagikan URL bertoken, dan hanya pakai
+di Wi-Fi tepercaya — trafik LAN ini HTTP, bukan HTTPS.
+
+Status sampai benar-benar dibuka dari HP target: NOT VERIFIED.
+Aplikasi Android native tetap belum ada. Kirim keluaran skrip uji
+(`--laporan laporan-uji.json`) + tangkapan layar HP sebagai bukti;
+jangan kirim token/kredensial apa pun.

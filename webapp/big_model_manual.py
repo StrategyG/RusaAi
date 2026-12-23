@@ -13,7 +13,7 @@ sengaja manual dan jujur:
   hasil; sitasi terbaca di state).
 - Status per penyedia berasal dari state nyata saja:
   "siap login manual" -> "menunggu jawaban" (sesudah paket dibuat)
-  -> "terhubung terbukti" (hanya sesudah impor nyata tercatat).
+  -> "impor manual terbukti" (hanya sesudah impor nyata tercatat).
   Tanpa impor nyata tidak ada klaim terhubung.
 """
 import hashlib
@@ -37,7 +37,7 @@ PROVIDERS = {
 STATUS_LABELS = {
     "siap_login_manual": "siap login manual",
     "menunggu_jawaban": "menunggu jawaban",
-    "terhubung_terbukti": "terhubung terbukti",
+    "impor_manual_terbukti": "impor manual terbukti",
 }
 
 MAX_TASK_CHARS = 4000
@@ -79,7 +79,7 @@ def _status_of(entry):
     if entry.get("pending_packet"):
         return "menunggu_jawaban"
     if entry.get("last_import"):
-        return "terhubung_terbukti"
+        return "impor_manual_terbukti"
     return "siap_login_manual"
 
 
@@ -118,7 +118,7 @@ def manual_status():
         "note": ("Tanpa API key/kredensial/otomatisasi: salin paket "
                  "teredaksi, login + kirim manual di situs resmi "
                  "penyedia, lalu impor jawabannya di sini. Status "
-                 "'terhubung terbukti' hanya sesudah impor nyata "
+                 "'impor manual terbukti' hanya sesudah impor nyata "
                  "tercatat."),
     }
 

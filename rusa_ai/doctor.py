@@ -3,8 +3,12 @@ import os, socket, subprocess, sys
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+_OPTIONAL = {"dep_mcp", "verity_port", "model_gguf", "git_head"}
+
+
 def _check(name, ok, detail):
-    return {"name": name, "ok": bool(ok), "detail": str(detail)[:200]}
+    return {"name": name, "ok": bool(ok), "detail": str(detail)[:200],
+            "severity": "opsional" if name in _OPTIONAL else "inti"}
 
 def diagnose(workspace=None, audit_path=None, model_path=None, verity_port=8100):
     ws = workspace or os.path.join(PROJECT_ROOT)
@@ -47,7 +51,13 @@ def diagnose(workspace=None, audit_path=None, model_path=None, verity_port=8100)
         checks.append(_check("git_head", h.returncode == 0, (h.stdout or h.stderr).strip()))
     except Exception as e:
         checks.append(_check("git_head", False, repr(e)))
-    return {"workspace": ws, "checks": checks, "ok": all(c["ok"] for c in checks)}
+    core = [c for c in checks if c["severity"] == "inti"]
+    return {"workspace": ws, "checks": checks,
+            "ok": all(c["ok"] for c in checks),
+            "core_ok": all(c["ok"] for c in core),
+            "optional_missing": [c["name"] for c in checks
+                                 if c["severity"] == "opsional"
+                                 and not c["ok"]]}
 
 def main():
     r = diagnose()
