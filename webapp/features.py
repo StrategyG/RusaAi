@@ -224,21 +224,69 @@ def set_skill_enabled(skill_id, enabled):
         return save_state(state)
 
 
-def model_status():
-    """Status model lokal jujur, tanpa memuat/menjalankan model."""
+def _model_candidates():
     raw = os.environ.get("RUSA_MODEL_PATH", "").strip()
-    candidates = []
+    out = []
     if raw:
         p = Path(raw)
-        candidates.append(p if p.is_absolute() else BUNDLE_ROOT / p)
-    candidates.append(Path("/srv/vps_data/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"))
-    found = next((p for p in candidates if p.is_file()), None)
+        out.append(p if p.is_absolute() else BUNDLE_ROOT / p)
+    out.append(BUNDLE_ROOT / "models/qwen2.5-1.5b-instruct-q4_k_m.gguf")
+    out.append(Path("/srv/vps_data/models/qwen2.5-1.5b-instruct-q4_k_m.gguf"))
+    return out
+
+
+_INFERENCE_LOCK = threading.Lock()
+_MODEL_SINGLETON = {"instance": None, "path": None}
+# Pabrik model dapat diganti tes (fake model berlabel tes, bukan bukti pasar).
+model_factory = None
+
+
+def _get_model(path):
+    if _MODEL_SINGLETON["instance"] is None or _MODEL_SINGLETON["path"] != str(path):
+        if model_factory is not None:
+            inst = model_factory(str(path))
+        else:
+            from rusa_ai.local_model import LocalGGUFModel
+            timeout = float(os.environ.get("RUSA_CHAT_TIMEOUT_SEC", "120"))
+            inst = LocalGGUFModel(str(path),
+                                  inference_timeout_sec=max(30.0, min(timeout, 600.0)))
+        _MODEL_SINGLETON.update(instance=inst, path=str(path))
+    return _MODEL_SINGLETON["instance"]
+
+
+def generate_chat_answer(message, fallback):
+    """(jawaban, sumber). Model GGUF bila file+runtime ada; selain itu
+    fallback deterministik jujur. Satu inferensi: lock non-blocking,
+    sibuk/gagal/timeout -> fallback berlabel, tidak pernah klaim model."""
+    found = next((p for p in _model_candidates() if p.is_file()), None)
+    if not found or importlib.util.find_spec("llama_cpp") is None:
+        return fallback, "demo_deterministik"
+    if not _INFERENCE_LOCK.acquire(blocking=False):
+        return fallback + "\n\n(Model lokal sibuk: satu inferensi berjalan; jawaban demo deterministik.)", "demo_deterministik_sibuk"
+    try:
+        text = _get_model(found).generate(
+            "Jawab dalam bahasa Indonesia, ringkas dan jujur.\n\n" + message,
+            max_tokens=256, temperature=0.1)
+        text = (text or "").strip()
+        if not text:
+            raise ValueError("model mengembalikan teks kosong")
+        return text, "model_gguf_lokal"
+    except Exception as e:
+        _MODEL_SINGLETON.update(instance=None, path=None)
+        return fallback + "\n\n(Model lokal gagal: %s; jawaban demo deterministik.)" % type(e).__name__, "demo_deterministik_gagal_model"
+    finally:
+        _INFERENCE_LOCK.release()
+
+
+def model_status():
+    """Status model lokal jujur, tanpa memuat/menjalankan model."""
+    found = next((p for p in _model_candidates() if p.is_file()), None)
     runtime = importlib.util.find_spec("llama_cpp") is not None
     if found and runtime:
-        return {"status": "TERSEDIA_BELUM_TERUJI_DI_UI", "ok": False,
-                "detail": "file model GGUF dan runtime llama_cpp ditemukan, "
-                          "tetapi generate dari UI chat belum diaktifkan/teruji; "
-                          "jawaban chat tetap deterministik"}
+        return {"status": "TERSEDIA", "ok": True,
+                "detail": "model GGUF lokal terhubung ke chat; jawaban "
+                          "berlabel sumber model_gguf_lokal, fallback demo "
+                          "jujur bila model sibuk/gagal"}
     missing = []
     if not found:
         missing.append("file model GGUF tidak ditemukan")
