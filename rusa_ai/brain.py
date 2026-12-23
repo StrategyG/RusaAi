@@ -14,11 +14,21 @@ class RusaBrain:
         return ["verity_health: pastikan Verity lokal hidup", "workspace_scan rusa-ai: petakan struktur proyek", "verify_file README.md dan ARCHITECTURE.md: hash dan ukuran", "search_text Verity: pastikan rujukan silang ada", "project_structure: bukti struktur akhir"]
     def _install_guard(self):
         orig = self.client.call
+        seen = {}  # replay/idempotency: panggilan identik tidak dieksekusi ulang
         async def guarded(name, args=None, _orig=orig):
-            args = args or {}; dec = self.policy.evaluate(name, args)
-            self.audit.record("tool_call", tool=name, decision=dec["decision"], rule_id=dec["rule_id"], args=args)
-            if dec["decision"] == "DENY": raise PermissionError(f"Policy DENY {dec['rule_id']}: {dec['reason']}")
+            if args is None: args = {}
+            dec = self.policy.evaluate(name, args)
+            self.audit.record("tool_call", tool=name if isinstance(name, str) else None,
+                              decision=dec["decision"], rule_id=dec["rule_id"], args=args)
+            # G4: hanya ALLOW yang boleh jalan; DENY dan REQUIRE_APPROVAL berhenti.
+            if dec["decision"] != "ALLOW":
+                raise PermissionError(f"Policy {dec['decision']} {dec['rule_id']}")
+            import hashlib, json as _json
+            key = hashlib.sha256(_json.dumps([name, args], sort_keys=True, default=str).encode()).hexdigest()
+            if key in seen:
+                return seen[key]
             res = await _orig(name, args)
+            seen[key] = res
             self.audit.record("tool_result", tool=name, decision=dec["decision"], rule_id=dec["rule_id"], result=res)
             return res
         self.client.call = guarded
@@ -37,6 +47,12 @@ class RusaBrain:
                 if hasattr(model, 'close'):
                     model.close()
 
+    def hybrid_finish(self, task, local_draft="", evidence=None, big_model=None, allow_external=False):
+        """Orchestrator lokal + reasoning model besar hanya di finishing."""
+        from .hybrid import HybridOrchestrator
+        return HybridOrchestrator(big_model=big_model, audit=self.audit,
+                                  allow_external=allow_external).finish(
+            task, local_draft=local_draft, evidence=evidence, context=self.context())
     async def run(self, task):
         steps=self.plan(task); await self.client.connect(); self._install_guard()
         try:
