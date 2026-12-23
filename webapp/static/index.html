@@ -137,6 +137,12 @@
 </button>
 <label class="sr-only" for="chat-text">Pesan</label>
 <textarea id="chat-text" rows="1" maxlength="2000" placeholder="Tanya RusaAi"></textarea>
+<label class="sr-only" for="chat-mode">Mode</label>
+<select id="chat-mode" aria-label="Mode">
+<option value="otomatis" selected>Otomatis</option>
+<option value="routing">Routing saja</option>
+<option value="policy">Policy saja</option>
+</select>
 <div class="reasoning-box-wrap">
 <button id="btn-reasoning" type="button" class="reasoning-box" aria-haspopup="menu" aria-expanded="false" aria-controls="reasoning-menu" aria-label="Pilih tingkat reasoning model besar" title="Pilih tingkat reasoning model besar">
 <span class="rb-label">Model reasoning</span> <span id="reasoning-active" class="rb-active">Lokal saja</span>
@@ -174,14 +180,6 @@
 </div>
 <button id="btn-stop" type="button" class="send stop" aria-label="Berhenti menunggu jawaban" hidden>Berhenti</button>
 <button id="btn-send" type="button" class="primary send" aria-label="Kirim pesan" disabled title="Isi pesan dulu untuk mengaktifkan Kirim">Kirim</button>
-</div>
-<div class="composer-row">
-<label class="sr-only" for="chat-mode">Mode</label>
-<select id="chat-mode" aria-label="Mode">
-<option value="otomatis" selected>Otomatis</option>
-<option value="routing">Routing saja</option>
-<option value="policy">Policy saja</option>
-</select>
 </div>
 <details class="composer-note">
 <summary>Tentang mode &amp; model</summary>
