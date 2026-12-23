@@ -19,9 +19,9 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 | 9 | Dokumentasi jalan | README instal→jalan→uji + tautan payung StrategyG | PASS | README.md, README-APLIKASI.md |
 | 10 | Lisensi dinyatakan apa adanya | Lisensi final diputuskan pemilik | PASS | Apache-2.0 ter-merge ke basis (PR #135, c2fc987): LICENSE + NOTICE + metadata; cakupan hanya repo ini, Mode Flow/Verity BI terpisah tidak ikut; draf legal penjualan belum final |
 | 11 | Uji PC i5/HP nyata | `scripts/uji_pc_hp.py` PASS di mesin target + audit visual | NOT VERIFIED | Ambang tertulis `docs/AMBANG-UJI-PC-HP.md`; laporan dinilai mesin oleh `scripts/nilai_laporan_uji.py` (fixture tes PASS/FAIL, bukan bukti mesin target); menunggu user menjalankan di PC/HP |
-| 12 | VPS Mode Flow + endpoint MCP | Endpoint+auth terbukti probe TERHUBUNG | NOT VERIFIED | Belum ada endpoint; degradasi partial_or_blocked |
+| 12 | VPS Mode Flow + endpoint MCP | Endpoint+auth terbukti probe TERHUBUNG | NOT VERIFIED | Belum ada endpoint; degradasi partial_or_blocked. Rancangan v1 disepakati (Gemini Neon 24 Des): satu operasi indeks PDF besar bersitasi dalam antrean, sandbox per pengguna, kuota halaman/menit, syarat berhenti tertulis; dibangun hanya sesudah sinyal kemauan membayar |
 | 13 | Model besar reasoning | Jalur manual tanpa API terbukti satu putaran nyata user (ChatGPT/Claude/Gemini) | NOT VERIFIED | Bridge manual terbangun+teruji fixture; belum ada impor nyata; jalur env/API tetap BLOCKED_NEEDS_BIG_MODEL |
-| 14 | Merge + publikasi | Perintah eksplisit pemilik | BLOCKED | PR #136 draft penggantian pohon ke main; `scripts/cek_pra_merge_main.py` menolak merge bila gerbang belum PASS (fixture tes); menunggu uji PC/HP PASS + persetujuan eksplisit |
+| 14 | Merge + publikasi | Perintah eksplisit pemilik | BLOCKED | PR #136 draft penggantian pohon ke main; `scripts/cek_pra_merge_main.py` menolak merge bila gerbang belum PASS (fixture tes); syarat tambahan Gemini Neon 24 Des: instal bersih, upgrade dari versi lama, rollback teruji, perbandingan perilaku lama vs baru, sitasi palsu bridge ditolak, backup-restore terverifikasi; menunggu uji PC/HP PASS + persetujuan eksplisit |
 
 ## Bukti drill (diperbarui saat commit ini dibuat)
 
@@ -76,3 +76,10 @@ Jangan rollback dengan menghapus state pengguna tanpa backup.
 Merge PR, lisensi final, penyedia+key model besar, VPS Mode
 Flow/endpoint MCP, uji PC i5/HP nyata, publikasi. Tanpa itu label
 jujur tertinggi: pilot lokal siap uji, belum production-ready.
+
+- Modul Gemini Neon terintegrasi 24 Des 2026 (analisis + coding,
+  `docs/ANALISIS-GEMINI-NEON-RUSAAI-2026-12-24.md`): kunci
+  antar-proses, dukungan klaim sitasi, token LAN rotasi/TTL, analisis
+  lampiran teks — pustaka + 33 tes baru lulus sandbox Muse.
+  Pemasangan ke jalur hidup server/UI dan bukti Windows/HP nyata
+  tetap NOT VERIFIED.
