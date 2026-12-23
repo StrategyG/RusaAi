@@ -9,7 +9,7 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 | # | Butir gerbang | Kriteria PASS | Status | Bukti |
 |---|---|---|---|---|
 | 1 | Instal bersih clone segar | Pohon segar, Python >=3.10 stdlib, tes+health jalan tanpa state lama | PASS (staging bersih lokal) | Drill salinan bersih di bawah; clone GitHub segar di mesin target NOT VERIFIED |
-| 2 | CI hijau | Workflow GitHub Actions hijau di head PR + push branch basis/main | PASS head PR #133; trigger push diperbaiki PR ini, NOT VERIFIED sampai run push basis/main nyata | PR #133 ter-merge 15245012 (tes 166/166, CI head 4/4) tetapi CI merge commit basis tidak terpicu: trigger lama hanya feat/**/fix/**/integrasi-**. Kini branches mencakup main + StrategyG/RusaAi + pull_request (YAML valid, tes regresi); bukti run push menunggu sesudah merge PR ini |
+| 2 | CI hijau | Workflow GitHub Actions hijau di head PR + push branch basis/main | PASS | Workflow terpasang di basis 17a53a2; run CI push basis 51371569508 completed/success dan run push merge commit basis dafa7a6 (PR #137) juga success; CI head PR #136 4/4. Run push main belum ada karena main belum berubah |
 | 3 | Tes penuh | `python3 -m unittest discover -s tests` 0 gagal | PASS lokal | Angka di bawah |
 | 4 | Keamanan/pindai rahasia | `scripts/cek_rahasia.py` 0 temuan; bind loopback bawaan; LAN opt-in wajib token; token MCP tidak ke browser | PASS | 0 temuan; tes UI/server |
 | 5 | Backup+restore drill | Backup state uji, restore, hash+isi cocok; backup rusak ditolak | PASS | Drill CLI + tes otomatis |
@@ -17,16 +17,16 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 | 7 | Health check | `/api/health` nyata menjawab + field degradasi | PASS | Skrip uji + langkah CI |
 | 8 | Degradasi jujur MCP/model/VPS mati | Tanpa endpoint: NOT VERIFIED/BLOCKED_NEEDS_BIG_MODEL, chat lokal tetap jalan, tidak hijau palsu | PASS | Health drill + tes |
 | 9 | Dokumentasi jalan | README instal→jalan→uji + tautan payung StrategyG | PASS | README.md, README-APLIKASI.md |
-| 10 | Lisensi dinyatakan apa adanya | Lisensi final diputuskan pemilik | BLOCKED | `LICENSE-NOTE.md`: belum diputuskan; belum boleh dijual |
-| 11 | Uji PC i5/HP nyata | `scripts/uji_pc_hp.py` PASS di mesin target + audit visual | NOT VERIFIED | Menunggu user menjalankan di PC/HP |
+| 10 | Lisensi dinyatakan apa adanya | Lisensi final diputuskan pemilik | PASS | Apache-2.0 ter-merge ke basis (PR #135, c2fc987): LICENSE + NOTICE + metadata; cakupan hanya repo ini, Mode Flow/Verity BI terpisah tidak ikut; draf legal penjualan belum final |
+| 11 | Uji PC i5/HP nyata | `scripts/uji_pc_hp.py` PASS di mesin target + audit visual | NOT VERIFIED | Ambang tertulis `docs/AMBANG-UJI-PC-HP.md`; laporan dinilai mesin oleh `scripts/nilai_laporan_uji.py` (fixture tes PASS/FAIL, bukan bukti mesin target); menunggu user menjalankan di PC/HP |
 | 12 | VPS Mode Flow + endpoint MCP | Endpoint+auth terbukti probe TERHUBUNG | NOT VERIFIED | Belum ada endpoint; degradasi partial_or_blocked |
 | 13 | Model besar reasoning | Jalur manual tanpa API terbukti satu putaran nyata user (ChatGPT/Claude/Gemini) | NOT VERIFIED | Bridge manual terbangun+teruji fixture; belum ada impor nyata; jalur env/API tetap BLOCKED_NEEDS_BIG_MODEL |
-| 14 | Merge + publikasi | Perintah eksplisit pemilik | BLOCKED | PR draft; menunggu keputusan |
+| 14 | Merge + publikasi | Perintah eksplisit pemilik | BLOCKED | PR #136 draft penggantian pohon ke main; `scripts/cek_pra_merge_main.py` menolak merge bila gerbang belum PASS (fixture tes); menunggu uji PC/HP PASS + persetujuan eksplisit |
 
 ## Bukti drill (diperbarui saat commit ini dibuat)
 
 - Soak PROXY VM 23 Des malam (`scripts/soak_proxy_vm.py --rounds 200`, laporan `docs/SOAK-PROXY-VM-2026-12-23.json`): 1.672 request chat/task/jadwal/template/project dalam 13,94 dtk, 0 error, latensi semua p50 7,0 ms p95 14,53 ms, RSS 23,99→27,73 MB; backup di tengah jalan lalu mutasi penanda, restore, server jalan lagi: hitungan state sama persis (workers 3, tasks 50, schedules 0, templates 5, projects 10) dan penanda hilang. Label jujur: proxy VM pengembang, BUKAN bukti PC i5/HP target (butir 11 tetap NOT VERIFIED).
-- Tes penuh lokal: 166/166 lolos 23 Des malam (PR #133, basis 15245012); tes PR ini 170/170 lolos (166 + 4 regresi CI trigger/launcher/soak/formulir). Pindai rahasia 0 temuan. Matriks fitur: `docs/MATRIKS-FITUR.md`.
+- Tes penuh lokal: 195/195 pada basis dafa7a6 (PR #137); PR harness/checklist pra-merge menambah 10 tes fixture gerbang (205 total, dihitung ulang saat PR dibuat). Pindai rahasia 0 temuan. Matriks fitur: `docs/MATRIKS-FITUR.md`. Pembagian tugas Gemini Neon/Muse/user: `docs/PEMBAGIAN-TUGAS-GEMINI-NEON-CLAUDE-RUSAAI-2026-12-23.md`.
 - Instal bersih: salinan pohon tanpa state/`__pycache__` di folder
   sementara, tes + `uji_pc_hp.py --cepat` dijalankan dari sana.
 - Backup/restore: `scripts/backup_state.py` atas state uji lokal;
