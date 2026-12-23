@@ -715,11 +715,14 @@ class Handler(BaseHTTPRequestHandler):
                     data.get("provider", ""),
                     data.get("task", data.get("message", "")),
                     local_draft=data.get("local_draft", ""),
-                    reasoning_level=data.get("reasoning_level")))
+                    reasoning_level=data.get("reasoning_level"),
+                    project_id=data.get("project_id")))
             elif path == "/api/big-model/manual/import":
                 self._json(200, big_manual_mod.import_answer(
                     data.get("provider", ""), data.get("model", ""),
-                    data.get("answer", data.get("text", ""))))
+                    data.get("answer", data.get("text", "")),
+                    project_id=data.get("project_id"),
+                    task_id=data.get("task_id")))
             elif path == "/api/plugins/toggle":
                 enabled = data.get("enabled")
                 if not isinstance(enabled, bool):

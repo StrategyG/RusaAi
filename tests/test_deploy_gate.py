@@ -172,7 +172,12 @@ class DeployGateTest(unittest.TestCase):
         self.assertEqual(mine[0]["run"]["status"], "PASS")
         ev = mine[0]["run"]["evidence"]
         self.assertEqual(ev["target_type"], "agent_proyek")
-        self.assertIn("panduan.pdf, halaman 2", ev["sources"])
+        # Sitasi bukti membawa nama+halaman DAN source_id kanonis
+        # [src-..., halaman N] agar bisa divalidasi mesin.
+        self.assertTrue(any(
+            s.startswith("panduan.pdf, halaman 2 [src-")
+            and s.endswith(", halaman 2]") for s in ev["sources"]),
+            ev["sources"])
         self.assertEqual(calls, [])  # langsung ke agent, bukan chat/processor
         # Tick ulang slot sama: tidak menggandakan eksekusi/pesan agent.
         sched.tick_schedules(factory, now=slot + 40)

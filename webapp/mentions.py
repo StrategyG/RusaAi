@@ -11,7 +11,8 @@ bisa dipanggil di proyeknya. Audit panggilan tercatat di state.
 import os
 import time
 
-from .features import load_state, plugin_enabled, public_skills, save_state
+from .features import (load_state, plugin_enabled, public_skills,
+                       save_state, state_locked)
 from .remote_mcp import (ENV_STUDIO_TOKEN, ENV_STUDIO_URL, ENV_VERITY_TOKEN,
                          ENV_VERITY_URL, RemoteMcpClient, RemoteMcpError,
                          probe_remote)
@@ -28,6 +29,8 @@ def catalog(query="", project_id=None):
     groups = {"agent": [], "plugin": [], "skill": []}
     orch = state.get("orchestrator") or {}
     for w in orch.get("workers") or []:
+        if not isinstance(w, dict) or not w.get("id"):
+            continue
         if w.get("archived"):
             continue
         groups["agent"].append({
@@ -69,6 +72,7 @@ def catalog(query="", project_id=None):
                     "terhubung/nonaktif akan BLOCKED beralasan"}
 
 
+@state_locked
 def _audit(entry):
     state = load_state()
     log = state.setdefault("mention_audit", [])
@@ -111,11 +115,18 @@ def _call_worker(wid, message, processor):
                   "status": task.get("state"),
                   "detail": "tugas tercatat di task engine: "
                             + str(task.get("id"))}
-        if processor and task.get("state") in ("queued", "running"):
+        if processor and task.get("state") == "queued":
+            result["detail"] += ("; antre transparan (%s), naik dan "
+                                 "bisa diproses saat syarat terpenuhi"
+                                 % task.get("waiting_for"))
+        elif processor and task.get("state") == "running":
             processed = workers_mod.process_task(task["id"], processor)
             result["status"] = (processed.get("task") or {}).get(
                 "state", result["status"])
-            result["detail"] += "; diproses, handoff menunggu QC terpisah"
+            result["detail"] += ("; antre inferensi transparan"
+                                 if processed.get("inference_queued")
+                                 else "; diproses, handoff menunggu "
+                                      "QC terpisah")
     except Exception as e:
         result = {"kind": "agent", "id": wid, "status": "BLOCKED",
                   "detail": str(e)[:200]}

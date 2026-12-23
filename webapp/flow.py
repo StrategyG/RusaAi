@@ -19,7 +19,8 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from .features import load_state, plugin_enabled, save_state
+from .features import (load_state, plugin_enabled, save_state,
+                       state_lock, state_locked)
 from .remote_mcp import (ENV_STUDIO_TOKEN, ENV_STUDIO_URL, ENV_VERITY_TOKEN,
                          ENV_VERITY_URL, endpoint_display, probe_remote)
 
@@ -32,6 +33,7 @@ def flow_mode(state=None):
     return mode if mode in FLOW_MODES else "lokal"
 
 
+@state_locked
 def set_flow_mode(mode):
     if mode not in FLOW_MODES:
         raise ValueError("Mode Flow tidak valid (lokal/flow)")
@@ -99,11 +101,12 @@ def flow_status(probe=True):
     if mode == "flow" and not both_ok:
         degradation = "partial_or_blocked"
     if probe:  # simpan ringkasan probe terakhir untuk label chat
-        state = load_state()
-        state["flow_last_probe"] = {"at": int(time.time()),
-                                    "vps_status": vps_status,
-                                    "both_ok": both_ok}
-        save_state(state)
+        with state_lock():
+            state = load_state()
+            state["flow_last_probe"] = {"at": int(time.time()),
+                                        "vps_status": vps_status,
+                                        "both_ok": both_ok}
+            save_state(state)
     counts = _local_counts(load_state())
     return {
         "ok": True,
