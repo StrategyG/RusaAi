@@ -130,3 +130,33 @@ Ambang keputusan bagian 4 tidak berubah. Penajaman cara mengukur:
   Pujian, minat, dan "nanti saya kabari" bernilai nol dalam ambang.
 - Hanya tiga bukti yang dihitung: pembayaran diterima, deposit
   diterima, janji tertulis bertanggal. Di luar itu bukan sinyal.
+
+## 6. Segmen + eksperimen kelayakan (24 Des 2026, pendapat kedua ChatGPT)
+
+Dokumen: `docs/PENDAPAT-KEDUA-CHATGPT-KELAYAKAN-RUSAAI-2026-12-24.md`.
+Vonis: LANJUT BERSYARAT sebagai eksperimen, belum bisnis tervalidasi.
+Pilot lokal lanjut bersyarat, OSS Apache-2.0 lanjut terbatas (bukan
+moat), Mode Flow TUNDA sampai pilot berbayar membentur batas lokal.
+
+Pembeli pertama: **konsultan teknis / QA / compliance / analis
+independen** yang membaca banyak PDF dan wajib menunjukkan bukti.
+Yang dijual hasil kerja spesifik: **tabel bukti lintas PDF** (klaim,
+dokumen sumber, halaman, dukungan isi) dari dokumen peserta di PC
+peserta — bukan orchestrator AI generik. Sasaran wawancara bagian 2
+dipersempit ke segmen ini untuk eksperimen pertama; segmen umum
+(UMKM/kreator/freelancer) ditunda sampai vertikal ini terbukti/gugur.
+
+Eksperimen 14 hari, 5 penguji segmen sama, ambang ditulis sebelum uji:
+cold install mandiri 4/5 <=15 menit; bridge model besar mandiri 4/5;
+audit sitasi 100 klaim — dokumen benar 100%, halaman >=98%, dukungan
+isi >=95%, klaim penting tanpa bukti 0; pakai ulang 3/5 pada dua hari
+berbeda; bayar pilot 2/5.
+
+Aturan uang menajamkan bagian 4-5: **deposit bukan revenue dan bukan
+retensi.** Deposit tetap bukti komitmen awal, tetapi sinyal bayar
+eksperimen adalah pilot 30 hari berbayar 2/5, dan retensi hanya
+terbukti oleh pembayaran perpanjangan yang sadar sesudah pilot.
+Klaim penting tanpa bukti >0 pada audit sitasi = berhenti menjual
+tabel bukti sampai diperbaiki dan audit diulang (citation laundering).
+Local-first bukan privacy-first: paket konteks bridge dikirim manual
+ke penyedia pilihan peserta; nyatakan batas itu di penawaran.
