@@ -14,3 +14,13 @@ MEMORY.md
 INSTRUCTIONS.md
 storage/
 accounts.json
+# Rahasia + state pengguna (jangan pernah commit)
+*.pem
+*.key
+*.p12
+id_rsa*
+credentials*.json
+*token*.txt
+.rusaai-webapp/
+rusaai-state-backup-*.json
+rusaai-state-backup-*.json.sha256

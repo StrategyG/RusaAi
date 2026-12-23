@@ -1,0 +1,46 @@
+name: CI RusaAi
+on:
+  pull_request:
+  push:
+    branches: ["feat/**", "fix/**", "integrasi-**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Pindai rahasia
+        run: python3 scripts/cek_rahasia.py .
+      - name: Tes penuh (perintah sama dengan lokal)
+        env:
+          WEBAPP_SCHEDULER: "0"
+        run: python3 -m unittest discover -s tests -v
+      - name: Health check nyata + degradasi jujur
+        env:
+          WEBAPP_SCHEDULER: "0"
+          WEBAPP_STATE_FILE: /tmp/rusaai-ci-state.json
+        run: |
+          python3 -m webapp --port 18765 --no-browser &
+          SRV=$!
+          trap "kill $SRV" EXIT
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:18765/api/health -o /tmp/health.json && break
+            sleep 1
+          done
+          python3 - <<'PY'
+          import json
+          h = json.load(open("/tmp/health.json"))
+          assert h["app_version"], h
+          assert h["big_model"]["status"] == "BLOCKED_NEEDS_BIG_MODEL", h["big_model"]
+          assert h["remote_ok"] is False  # tanpa endpoint MCP: jujur, bukan hijau palsu
+          print("health OK, degradasi jujur:", h["deployment"]["verity_mcp"]["status"])
+          PY

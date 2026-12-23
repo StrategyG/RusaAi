@@ -1,0 +1,11 @@
+# Contoh konfigurasi endpoint MCP remote (VPS) — TANPA nilai rahasia.
+# Salin nama variabelnya ke environment mesin lokal Anda; jangan isi
+# token asli ke file ini dan jangan commit file berisi token.
+# Endpoint VPS belum ditetapkan: kosong = status NOT VERIFIED.
+# Non-loopback wajib https; http hanya untuk uji loopback lokal.
+RUSAAI_VERITY_MCP_URL=
+RUSAAI_VERITY_MCP_TOKEN=
+RUSAAI_STUDIO_MCP_URL=
+RUSAAI_STUDIO_MCP_TOKEN=
+# Opsional: timeout probe/call MCP remote dalam detik (1-30, default 5).
+RUSAAI_MCP_TIMEOUT_SEC=5

@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>RusaAi — Chat Orchestrator, Worker, Plugin, Skill, Dashboard</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">R</div>
+    <div class="brand-text">
+      <h1>RusaAi</h1>
+      <p class="sub">Chat orchestrator lokal · worker sub-chat · MCP terpisah di VPS · Rp0</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="bundle-version" class="version">memuat…</span>
+    <button id="btn-settings" type="button" class="icon-btn" aria-label="Pengaturan lokal" aria-expanded="false" aria-controls="settings-panel" title="Pengaturan lokal">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>
+    </button>
+    <button id="btn-refresh" type="button" class="icon-btn" aria-label="Muat ulang status" title="Muat ulang status">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+  </div>
+</header>
+<section id="settings-panel" class="settings-panel" hidden aria-labelledby="h-settings">
+  <h2 id="h-settings">Pengaturan lokal</h2>
+  <p class="hint">Semua tersimpan hanya di browser/mesin ini. Tingkat reasoning diatur dari kotak model di kolom chat.</p>
+  <div class="row">
+    <label>Kepadatan <select id="set-density" aria-label="Kepadatan tampilan"><option value="nyaman">Nyaman</option><option value="padat">Padat</option></select></label>
+    <label>Gerak <select id="set-motion" aria-label="Gerak tampilan"><option value="halus">Halus</option><option value="kurangi">Kurangi</option></select></label>
+    <span class="note">Bahasa: Indonesia · Mode &amp; reasoning bawaan diatur di tab Mode Flow / kotak model.</span>
+  </div>
+  <div class="row">
+    <button id="btn-clear-history" type="button">Hapus riwayat chat lokal</button>
+    <button id="btn-clear-feedback" type="button">Hapus suka/tidak suka lokal</button>
+    <button id="btn-close-settings" type="button">Tutup</button>
+  </div>
+  <p class="note" id="settings-note" aria-live="polite"></p>
+</section>
+
+<nav class="tabs" role="tablist" aria-label="Bagian aplikasi">
+  <button type="button" role="tab" data-tab="chat" aria-selected="true">Chat</button>
+  <button type="button" role="tab" data-tab="dashboard" aria-selected="false">Dashboard</button>
+  <button type="button" role="tab" data-tab="plugin" aria-selected="false">Plugin MCP</button>
+  <button type="button" role="tab" data-tab="skill" aria-selected="false">Skill</button>
+  <button type="button" role="tab" data-tab="flow" aria-selected="false">Mode Flow</button>
+  <button type="button" role="tab" data-tab="template" aria-selected="false">Template</button>
+  <button type="button" role="tab" data-tab="proyek" aria-selected="false">Proyek</button>
+  <button type="button" role="tab" data-tab="schedule" aria-selected="false">Terjadwal</button>
+  <button type="button" role="tab" data-tab="menu" aria-selected="false">Menu</button>
+</nav>
+
+<main>
+<section id="tab-chat" class="chat-layout" aria-labelledby="h-chat">
+  <div id="sidebar-scrim" class="scrim" hidden></div>
+  <aside id="chat-sidebar" class="chat-side" aria-label="Riwayat percakapan dan status">
+    <div class="side-head">
+      <h2 id="h-chat">Orchestrator</h2>
+      <button id="btn-new-chat" type="button" class="primary small">Baru</button>
+    </div>
+    <p class="note">Chat utama menerima perintah, memecah tugas, menugaskan ke worker, mengumpulkan handoff, lalu melaporkan.</p>
+    <label class="sr-only" for="history-search">Cari riwayat percakapan</label>
+    <input id="history-search" type="search" maxlength="100" placeholder="Cari riwayat…" autocomplete="off">
+    <ul id="chat-history" class="history"></ul>
+    <p class="note">Riwayat orchestrator hanya di localStorage browser ini.</p>
+    <div class="side-head worker-head">
+      <h2>Worker</h2>
+      <button id="btn-new-worker" type="button" class="primary small">+ Worker</button>
+    </div>
+    <p class="note" id="wip-note">WIP maks 3 worker aktif; inferensi lokal maks 1 bersamaan, selebihnya antre transparan. Status tugas dari task engine backend lokal. Worker = sub-chat lokal deterministik, bukan agent eksternal.</p>
+    <ul id="worker-list" class="worker-list"></ul>
+    <form id="worker-form" class="worker-form" hidden>
+      <label for="worker-name">Nama worker</label>
+      <input id="worker-name" type="text" maxlength="64" placeholder="mis. Riset">
+      <label for="worker-role">Peran</label>
+      <input id="worker-role" type="text" maxlength="32" placeholder="produsen / qc / marketing / …">
+      <label for="worker-charter">Charter singkat</label>
+      <textarea id="worker-charter" rows="2" maxlength="500" placeholder="Tanggung jawab dan batas worker ini"></textarea>
+      <button type="submit" id="btn-worker-save" class="primary small">Buat worker</button>
+      <p class="note" id="worker-form-note" aria-live="polite"></p>
+    </form>
+    <div class="status-list" id="chat-status" aria-label="Status komponen">
+      <span class="status" id="pill-rusaai"><span class="dot"></span><span class="st-text">RusaAi lokal: …</span></span>
+      <span class="status" id="pill-verity"><span class="dot"></span><span class="st-text">Verity MCP: …</span></span>
+      <span class="status" id="pill-studio"><span class="dot"></span><span class="st-text">Studio MCP: …</span></span>
+      <span class="status" id="pill-model"><span class="dot"></span><span class="st-text">Model lokal: …</span></span>
+      <span class="status" id="pill-flow"><span class="dot"></span><span class="st-text">Mode Flow (premium RusaAi): …</span></span>
+      <span class="status" id="pill-big"><span class="dot"></span><span class="st-text">Reasoning model besar: …</span></span>
+    </div>
+  </aside>
+
+  <div class="chat-main">
+    <div class="chat-toolbar">
+      <button id="btn-sidebar" type="button" class="icon-btn" aria-label="Buka/tutup sidebar percakapan" aria-expanded="true" aria-controls="chat-sidebar">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+      <button id="btn-orchestrator" type="button" class="pil-orch" aria-label="Kembali ke chat Orchestrator">Orchestrator</button>
+      <span class="toolbar-note" id="toolbar-note">routing + policy nyata · bukan model bahasa</span>
+      <button id="btn-right-panel" type="button" class="icon-btn" aria-label="Buka/tutup panel kanan tugas, sumber, status" aria-expanded="false" aria-controls="right-panel" title="Panel kanan: tugas · sumber · status"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+    </div>
+    <div class="assign-panel" id="assign-panel">
+      <label class="sr-only" for="assign-worker">Worker tujuan</label>
+      <select id="assign-worker" aria-label="Worker tujuan"></select>
+      <label class="sr-only" for="assign-task">Tugas untuk worker</label>
+      <input id="assign-task" type="text" maxlength="2000" placeholder="Tugas untuk worker terpilih…">
+      <button id="btn-assign" type="button" class="primary small" disabled aria-describedby="assign-reason">Tugaskan</button>
+      <span class="note assign-reason" id="assign-reason" aria-live="polite">Isi tugas dulu untuk mengaktifkan Tugaskan.</span>
+    </div>
+    <p class="note assign-note">Atau dari chat orchestrator: <code>tugaskan Produksi: cek health komponen</code>. Handoff produksi wajib QC worker terpisah + bukti sebelum lolos.</p>
+    <div id="worker-view" class="worker-view" hidden></div>
+    <div id="chat-messages" class="messages" aria-live="polite"></div>
+    <div class="composer">
+      <div id="plus-menu" class="plus-menu" hidden role="menu" aria-label="Menu lampiran dan mode">
+        <button type="button" data-plus="camera">Kamera<span>foto lokal, belum dianalisis model</span></button>
+        <button type="button" data-plus="photo">Foto<span>gambar lokal, belum dianalisis model</span></button>
+        <button type="button" data-plus="file">File<span>lampiran lokal, hanya nama yang dicatat</span></button>
+        <button type="button" data-plus="plugin">Plugin MCP<span>layanan terpisah di VPS</span></button>
+        <button type="button" data-plus="think">Berpikir lebih keras<span id="plus-think-note">reasoning model besar</span></button>
+      </div>
+      <input id="attach-input" type="file" hidden>
+      <div id="attach-chip" class="attach-chip" hidden>
+        <img id="attach-preview" alt="Pratinjau lampiran lokal" hidden>
+        <span id="attach-name"></span>
+        <button id="btn-attach-remove" type="button" aria-label="Lepas lampiran">Lepas</button>
+      </div>
+      <p id="attach-error" class="attach-error" role="alert" hidden></p>
+      <div id="mention-chips" class="row" aria-label="Mention terpilih"></div>
+      <div id="mention-picker" class="plus-menu" hidden role="listbox" aria-label="Pemilih mention"></div>
+      <p id="processing-note" class="processing-note" aria-live="polite" hidden>Memproses di server lokal…</p>
+      <div class="composer-pill">
+        <button id="btn-plus" type="button" class="icon-btn plus-btn" aria-label="Buka menu lampiran" aria-expanded="false" aria-controls="plus-menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <label class="sr-only" for="chat-text">Pesan</label>
+        <textarea id="chat-text" rows="1" maxlength="2000" placeholder="Tanya RusaAi"></textarea>
+        <div class="reasoning-box-wrap">
+          <button id="btn-reasoning" type="button" class="reasoning-box" aria-haspopup="menu" aria-expanded="false" aria-controls="reasoning-menu" aria-label="Pilih tingkat reasoning model besar" title="Pilih tingkat reasoning model besar">
+            <span class="rb-label">Model reasoning</span> <span id="reasoning-active" class="rb-active">Lokal saja</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="reasoning-menu" class="reasoning-menu" hidden role="menu" aria-label="Tingkat reasoning">
+            <button type="button" role="menuitemradio" aria-checked="true" data-reasoning-level="lokal">Lokal saja<span>data tetap lokal · routing + policy deterministik, Rp0</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-reasoning-level="standar">Reasoning standar<span data-level-note>paket teredaksi dikirim ke finishing model besar, tanpa akses tool · maks 1.024 token</span></button>
+            <button type="button" role="menuitemradio" aria-checked="false" data-reasoning-level="lebih_besar">Reasoning lebih besar<span data-level-note>paket teredaksi dikirim ke finishing model besar, tanpa akses tool · maks 4.096 token</span></button>
+            <p class="reasoning-note" id="reasoning-note">Jalur env/API: BLOCKED_NEEDS_BIG_MODEL. Tanpa API di bawah: salin paket teredaksi, login + kirim manual di situs resmi, impor jawabannya.</p>
+            <div class="big-manual" role="group" aria-label="Model besar tanpa API, manual">
+              <p class="big-manual-title">Model besar tanpa API (manual)</p>
+              <p class="reasoning-note">Tanpa API key/kredensial/otomatisasi; “terhubung terbukti” hanya sesudah jawaban benar-benar diimpor.</p>
+              <button type="button" data-big-provider="chatgpt" aria-pressed="true">ChatGPT<span data-big-status>siap login manual</span></button>
+              <button type="button" data-big-provider="claude" aria-pressed="false">Claude<span data-big-status>siap login manual</span></button>
+              <button type="button" data-big-provider="gemini" aria-pressed="false">Gemini<span data-big-status>siap login manual</span></button>
+              <button type="button" id="btn-big-copy" disabled title="Isi pesan di kolom chat dulu; pesan itu jadi tugas paket teredaksi">Salin paket teredaksi<span>dari pesan di kolom chat</span></button>
+              <textarea id="big-packet-text" rows="4" readonly hidden aria-label="Paket teredaksi siap salin manual"></textarea>
+              <button type="button" id="btn-big-open" disabled title="Menunggu status penyedia dari server lokal">Buka penyedia di tab baru<span>login + kirim manual di situs resminya</span></button>
+              <button type="button" id="btn-big-import-toggle" aria-expanded="false" aria-controls="big-import-form">Impor jawaban<span>tempel jawaban penyedia + nama modelnya</span></button>
+              <div id="big-import-form" class="big-import-form" hidden>
+                <label for="big-import-model">Nama model (yang tampil di penyedia)</label>
+                <input id="big-import-model" type="text" maxlength="128" autocomplete="off" placeholder="nama model di situs penyedia">
+                <label for="big-import-answer">Jawaban penyedia</label>
+                <textarea id="big-import-answer" rows="4" maxlength="20000" placeholder="Tempel jawaban penyedia di sini"></textarea>
+                <button type="button" id="btn-big-import" disabled title="Isi nama model dan jawaban dulu">Simpan impor bersitasi</button>
+              </div>
+              <p class="reasoning-note" id="big-manual-note" aria-live="polite">Memuat status penyedia dari server lokal…</p>
+            </div>
+          </div>
+        </div>
+        <button id="btn-stop" type="button" class="send stop" aria-label="Berhenti menunggu jawaban" hidden>Berhenti</button>
+        <button id="btn-send" type="button" class="primary send" aria-label="Kirim pesan" disabled title="Isi pesan dulu untuk mengaktifkan Kirim">Kirim</button>
+      </div>
+      <div class="composer-row">
+        <label class="sr-only" for="chat-mode">Mode</label>
+        <select id="chat-mode" aria-label="Mode">
+          <option value="otomatis" selected>Otomatis</option>
+          <option value="routing">Routing saja</option>
+          <option value="policy">Policy saja</option>
+        </select>
+      </div>
+      <details class="composer-note">
+        <summary>Tentang mode &amp; model</summary>
+        <p id="big-model-note">Otomatis = routing + policy. Model besar hanya untuk tugas kompleks/keyakinan lokal rendah, paket teredaksi, tidak mengeksekusi tool. Tanpa env/API status jalur env BLOCKED_NEEDS_BIG_MODEL, chat lokal tetap jalan; tanpa API lewat kotak Model reasoning: salin paket teredaksi ke ChatGPT/Claude/Gemini (login + kirim manual), impor jawaban bersitasi penyedia + model + waktu. Jawaban adalah jawaban deterministik RusaAi dari routing + policy nyata, bukan model bahasa, selama model lokal belum terhubung/teruji. Enter kirim, Shift+Enter baris baru.</p>
+      </details>
+    </div>
+  </div>
+  <aside id="right-panel" class="right-panel" aria-label="Panel kanan: tugas, sumber, status" hidden>
+    <div class="side-head"><h2>Panel kanan</h2><button id="btn-right-refresh" type="button" class="primary small">Muat ulang</button></div>
+    <h3>Tugas</h3><ul id="rp-tasks" class="rp-list"><li>Memuat…</li></ul>
+    <h3>Sumber proyek</h3><ul id="rp-sources" class="rp-list"><li>Memuat…</li></ul>
+    <h3>Status</h3><ul id="rp-status" class="rp-list"><li>Memuat…</li></ul>
+    <p class="note">Panel opsional web: tugas task engine, sumber Chat Project (PDF terindeks lokal bersitasi halaman), status komponen jujur. Di layar kecil panel tampil sebagai laci kanan.</p>
+  </aside>
+</section>
+
+<section id="tab-plugin" hidden aria-labelledby="h-plugin">
+  <div class="section-head">
+    <h2 id="h-plugin">Plugin MCP (layanan terpisah di VPS)</h2>
+    <p class="hint">MCP terpisah dari RusaAi — UI ini hanya klien koneksi MCP eksternal, bukan server MCP tertanam.</p>
+    <details class="more"><summary>Detail arsitektur plugin</summary>
+      <p>Verity MCP dan Zero-Cost Studio MCP adalah layanan/repo terpisah yang berjalan di VPS. Panel ini daftar koneksi MCP eksternal (endpoint+token dari environment variable, status probe, aktif/nonaktif). RusaAi tetap jalan lokal walau MCP mati (degradasi partial_or_blocked). Saklar nonaktif berarti koneksi tidak di-probe dan tidak dipanggil; pilihan tersimpan lokal di mesin ini.</p>
+    </details>
+  </div>
+  <div class="grid cards" id="plugin-list"></div>
+</section>
+
+<section id="tab-skill" hidden aria-labelledby="h-skill">
+  <div class="section-head">
+    <h2 id="h-skill">Skill lokal</h2>
+    <p class="hint">Skill nyata dari folder skill di mesin ini. Saklar adalah preferensi lokal RusaAi dan belum tentu mengubah perilaku Muse/agent lain.</p>
+  </div>
+  <div class="search-row">
+    <label class="sr-only" for="skill-search">Cari skill</label>
+    <input id="skill-search" type="search" maxlength="100" placeholder="Cari skill — mis. dokumen, routing, verifikasi" autocomplete="off">
+    <p class="note" id="skill-count" aria-live="polite"></p>
+  </div>
+  <div class="grid cards" id="skill-list"></div>
+  <article class="panel" id="skill-detail" hidden>
+    <div class="row"><h3 id="skill-detail-name"></h3>
+    <button id="btn-skill-close" type="button">Tutup detail skill</button></div>
+    <pre id="skill-detail-body" class="skill-body"></pre>
+  </article>
+</section>
+
+<div id="tab-dashboard" hidden>
+  <section aria-labelledby="h-status">
+    <div class="section-head">
+      <h2 id="h-status">Status komponen</h2>
+      <p class="hint"><b>RusaAi lokal</b>; <b>Verity MCP + Zero-Cost Studio MCP remote di VPS</b>. Tanpa endpoint terkonfigurasi statusnya <b>NOT VERIFIED</b>. Kartu “lokal (uji)” adalah fallback offline, bukan deployment final.</p>
+    </div>
+    <div class="grid cards">
+      <article class="card" id="card-rusaai">
+        <header><h3>RusaAi</h3><span class="badge" data-badge>…</span></header>
+        <p class="role">Otak lokal: routing T0–T4, policy, diagnosis instalasi.</p>
+        <ul class="checks" data-checks></ul>
+      </article>
+      <article class="card" id="card-studio-remote">
+        <header><h3>Zero-Cost Studio MCP — remote VPS</h3><span class="badge" data-badge>…</span></header>
+        <p class="role">Deployment final di VPS; probe initialize + tools/list.</p>
+        <ul class="checks" data-checks></ul>
+      </article>
+      <article class="card" id="card-studio">
+        <header><h3>Zero-Cost Studio — lokal (uji)</h3><span class="badge" data-badge>…</span></header>
+        <p class="role">Fallback in-process untuk uji offline. Bukan eksekusi MCP remote.</p>
+        <ul class="checks" data-checks></ul>
+      </article>
+      <article class="card" id="card-verity-remote">
+        <header><h3>Verity MCP — remote VPS</h3><span class="badge" data-badge>…</span></header>
+        <p class="role">Deployment final di VPS; probe initialize + tools/list.</p>
+        <ul class="checks" data-checks></ul>
+      </article>
+      <article class="card" id="card-verity">
+        <header><h3>Verity — lokal (uji)</h3><span class="badge" data-badge>…</span></header>
+        <p class="role">Fallback <code>verity_mcp/</code> read-only tersandbox. Bukan Verity MCP remote final.</p>
+        <ul class="checks" data-checks></ul>
+        <p class="note" id="verity-pin-note"></p>
+      </article>
+    </div>
+  </section>
+
+  <section class="grid two">
+    <article class="panel" aria-labelledby="h-route">
+      <h2 id="h-route">Uji routing RusaAi</h2>
+      <p class="hint">Keputusan tier T0–T4 dari <code>route_task</code> nyata. Router hanya memutuskan, tidak mengeksekusi.</p>
+      <label for="route-task">Tugas</label>
+      <textarea id="route-task" rows="3" maxlength="2000" placeholder="mis. analisis arsitektur routing keamanan">cek health komponen</textarea>
+      <label for="route-tool">Tool (opsional)</label>
+      <select id="route-tool">
+        <option value="">— tanpa tool —</option>
+        <option value="verity_health" selected>verity_health</option>
+        <option value="verity_hash">verity_hash</option>
+        <option value="verify_file">verify_file</option>
+        <option value="workspace_scan">workspace_scan</option>
+        <option value="search_text">search_text</option>
+        <option value="project_structure">project_structure</option>
+        <option value="recent_files">recent_files</option>
+        <option value="shell_exec">shell_exec (tool asing)</option>
+      </select>
+      <button id="btn-route" type="button" class="primary block">Putuskan rute</button>
+      <div class="result" id="route-result" aria-live="polite"></div>
+    </article>
+
+    <article class="panel" aria-labelledby="h-policy">
+      <h2 id="h-policy">Evaluasi policy — lokal (uji) / remote VPS</h2>
+      <p class="hint">Lokal menjalankan <code>policy_evaluate</code> in-process. Remote memanggil <code>tools/call policy_evaluate</code> ke Studio MCP di VPS; tanpa konfigurasi hasilnya NOT VERIFIED. Tidak ada aksi eksternal/publish.</p>
+      <label for="policy-tool">Aksi / tool</label>
+      <select id="policy-tool">
+        <option value="verity_health" selected>verity_health</option>
+        <option value="verify_file">verify_file</option>
+        <option value="verity_hash">verity_hash</option>
+        <option value="workspace_scan">workspace_scan</option>
+        <option value="search_text">search_text</option>
+        <option value="shell_exec">shell_exec (tool asing)</option>
+        <option value="publish_canva">publish_canva (di luar allowlist)</option>
+      </select>
+      <label for="policy-path">Path argumen (opsional)</label>
+      <input id="policy-path" type="text" maxlength="512" placeholder="mis. README.md">
+      <label for="policy-query">Query (opsional, search_text)</label>
+      <input id="policy-query" type="text" maxlength="200" placeholder="mis. routing">
+      <div class="row">
+        <button id="btn-policy" type="button" class="primary">Policy — lokal (uji)</button>
+        <button id="btn-policy-remote" type="button">Policy — remote VPS</button>
+      </div>
+      <div class="result" id="policy-result" aria-live="polite"></div>
+    </article>
+  </section>
+
+  <section class="grid two">
+    <article class="panel" aria-labelledby="h-manifest">
+      <h2 id="h-manifest">Manifest &amp; biaya</h2>
+      <p class="hint">Verifikasi <code>MANIFEST.sha256</code>, laporan biaya, eval 120 — <b>lokal (uji)</b>.</p>
+      <div class="row">
+        <button id="btn-manifest" type="button">Verifikasi manifest</button>
+        <button id="btn-cost" type="button">Laporan biaya</button>
+        <button id="btn-eval" type="button">Eval 120 kasus</button>
+      </div>
+      <div class="result" id="manifest-result" aria-live="polite"></div>
+    </article>
+
+    <article class="panel" aria-labelledby="h-info">
+      <h2 id="h-info">Versi &amp; batasan</h2>
+      <ul class="checks" id="info-list"></ul>
+      <p class="note">Pemakaian lokal/pilot terkontrol — bukan klaim layak jual atau production-ready. Endpoint/autentikasi MCP VPS belum ditetapkan dan VPS belum terverifikasi hidup; status remote NOT VERIFIED sampai probe berhasil. Verity BI penuh ter-pin tertulis dan tidak ter-embed.</p>
+    </article>
+  </section>
+</div>
+
+<section id="tab-menu" hidden aria-labelledby="h-menu">
+  <div class="section-head"><h2 id="h-menu">Menu</h2>
+  <p class="hint">Panel nyata RusaAi; kartu belum terhubung berlabel jujur.</p></div>
+  <div class="menu-grid">
+    <button type="button" class="menu-card" data-go="template"><b>Pustaka</b><span>Template lokal berkategori</span></button>
+    <button type="button" class="menu-card" data-go="proyek"><b>Proyek</b><span>Chat Project + upload sumber lokal</span></button>
+    <button type="button" class="menu-card" data-go="worker"><b>Worker</b><span>Sub-chat worker, WIP maks 3</span></button>
+    <button type="button" class="menu-card" data-go="schedule"><b>Terjadwal</b><span>Jadwal pengerjaan lokal Asia/Jakarta</span></button>
+    <button type="button" class="menu-card" data-go="plugin"><b>Plugin MCP</b><span>Layanan terpisah di VPS</span></button>
+    <button type="button" class="menu-card" data-go="skill"><b>Skill / Sesuaikan</b><span>Preferensi lokal</span></button>
+    <button type="button" class="menu-card" data-go="flow"><b>Mode Flow</b><span>Premium RusaAi — VPS sendiri, status jujur</span></button>
+    <button type="button" class="menu-card" data-go="dashboard"><b>Dashboard</b><span>Status, routing, policy</span></button>
+  </div>
+</section>
+<section id="tab-proyek" hidden aria-labelledby="h-proyek">
+  <div class="section-head"><h2 id="h-proyek">Proyek — Chat Project</h2>
+  <p class="hint">Proyek punya instruksi + sumber terupload; banyak chat di dalamnya memakai sumber yang sama, terisolasi dari chat umum dan antarproyek. Jawaban dari indeks lokal dan menyebut sumber; tidak ditemukan = dijawab jujur. Sumber tersimpan lokal; di Mode Flow berada di VPS Mode Flow sendiri bila terhubung (saat ini NOT VERIFIED).</p></div>
+  <form id="project-form" class="panel">
+    <h3 id="project-form-title">Buat proyek</h3>
+    <label for="prj-name">Nama proyek</label><input id="prj-name" type="text" maxlength="120">
+    <label for="prj-instructions">Instruksi proyek</label>
+    <textarea id="prj-instructions" rows="3" maxlength="2000" placeholder="mis. Jawab ringkas, selalu sebut sumber"></textarea>
+    <button type="submit" id="btn-project-save" class="primary block">Simpan proyek</button>
+    <button type="button" id="btn-prj-cancel-edit" hidden>Batal ubah</button>
+    <p class="note" id="project-note" aria-live="polite"></p>
+  </form>
+  <div class="grid cards" id="project-list"></div>
+  <article class="panel" id="project-detail" hidden>
+    <div class="row"><h3 id="project-detail-name"></h3>
+    <button id="btn-project-close" type="button">Tutup proyek</button></div>
+    <p class="note" id="project-detail-instructions"></p>
+    <h3>Sumber proyek</h3>
+    <p class="note">Upload .txt/.md/.csv/.json + .pdf berteks (terindeks lokal, sitasi halaman; PDF pindaian/terenkripsi jujur belum terindeks), .docx (tersimpan, belum terindeks), gambar .png/.jpg/.webp maks 512 KB (pratinjau, belum dianalisis model). File lain maks 1 MB. Isi upload tidak dieksekusi.</p>
+    <div class="row">
+      <button id="btn-source-upload" type="button" class="primary">Upload sumber</button>
+      <input id="source-input" type="file" accept=".txt,.md,.csv,.json,.pdf,.docx,.png,.jpg,.jpeg,.webp" hidden>
+    </div>
+    <div id="source-list"></div>
+    <h3>Agent AI proyek</h3>
+    <p class="note">Buat agent sesuai kebutuhan pengembangan proyek. Usulan RusaAi berlabel usulan dan tidak dibuat sebelum Anda setujui. Agent hanya memakai sumber yang diizinkan; gerbang biaya/publish/eksternal selalu berlaku; WIP maks 3, QC terpisah.</p>
+    <label for="agent-need">Kebutuhan agent (bahasa bebas)</label>
+    <input id="agent-need" type="text" maxlength="1000" placeholder="mis. agent QC yang memeriksa sumber proyek">
+    <div class="row">
+      <button id="btn-agent-suggest" type="button">Usulkan agent</button>
+      <button id="btn-agent-new" type="button" class="primary">Buat Agent</button>
+    </div>
+    <form id="agent-form" hidden>
+      <label for="agent-name">Nama agent</label><input id="agent-name" type="text" maxlength="120">
+      <label for="agent-role">Peran</label><input id="agent-role" type="text" maxlength="64">
+      <label for="agent-charter">Charter / tujuan</label>
+      <textarea id="agent-charter" rows="3" maxlength="2000"></textarea>
+      <label for="agent-sources">Sumber yang boleh dipakai (Ctrl-klik untuk banyak)</label>
+      <select id="agent-sources" multiple size="4" aria-label="Sumber yang boleh dipakai agent"></select>
+      <label for="agent-skills">Skill terpilih (pisah koma)</label>
+      <input id="agent-skills" type="text" maxlength="500">
+      <label for="agent-plugins">Plugin MCP terpilih</label>
+      <select id="agent-plugins" multiple size="2" aria-label="Plugin MCP agent">
+        <option value="verity_mcp">Verity MCP (terpisah, VPS)</option>
+        <option value="zero_cost_studio_mcp">Zero-Cost Studio MCP (terpisah, VPS)</option>
+      </select>
+      <label for="agent-reasoning">Tingkat reasoning</label>
+      <select id="agent-reasoning"><option value="lokal">Lokal saja</option><option value="standar">Reasoning standar</option><option value="lebih_besar">Reasoning lebih besar</option></select>
+      <label for="agent-permission">Batas izin</label>
+      <select id="agent-permission"><option value="baca_saja">Baca saja</option><option value="tulis_lokal">Tulis lokal</option></select>
+      <p class="note">Jadwal autonomus opsional dibuat terpisah di halaman Terjadwal dan tetap tunduk gerbang persetujuan.</p>
+      <button type="submit" id="btn-agent-save" class="primary block">Setujui &amp; buat agent</button>
+      <p class="note" id="agent-form-note" aria-live="polite"></p>
+    </form>
+    <div id="agent-list"></div>
+    <h3>Chat dalam proyek</h3>
+    <div class="row">
+      <input id="project-chat-title" type="text" maxlength="120" placeholder="Judul chat baru">
+      <button id="btn-project-chat-new" type="button">Chat baru</button>
+    </div>
+    <div class="row" id="project-chat-list"></div>
+    <p class="note">Integrasi antar chat proyek: tulis <code>keputusan: ...</code> di chat mana pun untuk mencatat keputusan proyek; chat lain bisa merujuknya dengan sitasi chat asal. Hanya di dalam proyek ini.</p>
+    <div class="row">
+      <input id="project-search" type="search" maxlength="200" placeholder="Cari lintas chat proyek ini…">
+      <button id="btn-project-search" type="button">Cari</button>
+      <button id="btn-project-summary" type="button">Ringkasan proyek</button>
+    </div>
+    <div id="project-integration" class="note" aria-live="polite"></div>
+    <div id="project-messages" class="messages" aria-live="polite"></div>
+    <div id="project-mention-chips" class="row" aria-label="Mention terpilih proyek"></div>
+    <div id="project-mention-picker" class="plus-menu" hidden role="listbox" aria-label="Pemilih mention proyek"></div>
+    <div class="composer-pill">
+      <label class="sr-only" for="project-chat-text">Tanya sumber proyek</label>
+      <textarea id="project-chat-text" rows="1" maxlength="2000" placeholder="Tanya dari sumber proyek…"></textarea>
+      <button id="btn-project-send" type="button" class="primary send" disabled title="Isi pertanyaan dulu untuk mengaktifkan Kirim">Kirim</button>
+    </div>
+  </article>
+</section>
+<section id="tab-template" hidden aria-labelledby="h-template">
+  <div class="section-head"><h2 id="h-template">Template</h2>
+  <p class="hint">Pustaka template lokal berkategori Tugas, Worker, Jadwal, Proyek, Prompt. Memakai template hanya <b>mengisi composer/form</b> — tidak menjalankan apa pun dan tidak melewati gerbang biaya/publish/persetujuan. Variabel <code>{{...}}</code> ditandai untuk Anda isi.</p></div>
+  <div class="search-row">
+    <label class="sr-only" for="template-search">Cari template</label>
+    <input id="template-search" type="search" maxlength="100" placeholder="Cari template…" autocomplete="off">
+    <label class="sr-only" for="template-category">Filter kategori</label>
+    <select id="template-category" aria-label="Filter kategori template">
+      <option value="">Semua kategori</option><option value="tugas">Tugas</option>
+      <option value="worker">Worker</option><option value="jadwal">Jadwal</option>
+      <option value="proyek">Proyek</option><option value="prompt">Prompt</option><option value="agent">Agent</option>
+    </select>
+    <p class="note" id="template-note" aria-live="polite"></p>
+  </div>
+  <div class="grid cards" id="template-list"></div>
+  <article class="panel" id="template-preview" hidden>
+    <div class="row"><h3 id="template-preview-name"></h3>
+    <button id="btn-template-close" type="button">Tutup pratinjau</button></div>
+    <pre id="template-preview-body" class="skill-body"></pre>
+    <p class="note" id="template-preview-vars"></p>
+  </article>
+  <form id="template-form" class="panel">
+    <h3 id="template-form-title">Buat template sendiri</h3>
+    <label for="tpl-name">Nama</label><input id="tpl-name" type="text" maxlength="120">
+    <label for="tpl-category">Kategori</label>
+    <select id="tpl-category"><option value="tugas">Tugas</option><option value="worker">Worker</option><option value="jadwal">Jadwal</option><option value="proyek">Proyek</option><option value="prompt">Prompt</option><option value="agent">Agent</option></select>
+    <label for="tpl-description">Deskripsi</label><input id="tpl-description" type="text" maxlength="400">
+    <label for="tpl-body">Isi (variabel mis. {{produk}})</label>
+    <textarea id="tpl-body" rows="4" maxlength="4000"></textarea>
+    <button type="submit" id="btn-template-save" class="primary block">Simpan template</button>
+    <button type="button" id="btn-tpl-cancel-edit" hidden>Batal ubah</button>
+  </form>
+  <div class="panel">
+    <h3>Simpan dari yang ada · Impor/Ekspor</h3>
+    <div class="row">
+      <select id="tpl-from-schedule" aria-label="Jadwal sumber template"></select>
+      <button id="btn-tpl-from-schedule" type="button">Simpan jadwal jadi template</button>
+    </div>
+    <div class="row">
+      <select id="tpl-from-worker" aria-label="Worker sumber template"></select>
+      <button id="btn-tpl-from-worker" type="button">Simpan worker jadi template</button>
+    </div>
+    <div class="row">
+      <button id="btn-tpl-export" type="button">Ekspor template (JSON)</button>
+      <button id="btn-tpl-import" type="button">Impor template (JSON)</button>
+      <input id="tpl-import-input" type="file" accept="application/json,.json" hidden>
+    </div>
+    <p class="note">Impor divalidasi skema + batas 64 KB; file tidak sah ditolak dengan pesan jelas. Ekspor hanya template pengguna, tanpa secret.</p>
+  </div>
+</section>
+<section id="tab-flow" hidden aria-labelledby="h-flow">
+  <div class="section-head"><h2 id="h-flow">Mode Flow — fitur premium RusaAi</h2>
+  <p class="hint"><b>Mode Flow adalah fitur premium RusaAi, bukan Google Flow.</b> Mode <b>Lokal</b>: semua di PC ini. <b>Mode Flow</b>: RusaAi memiliki <b>VPS sendiri</b> — Verity MCP + Zero-Cost Studio MCP + worker berat + jadwal autonomus berjalan di VPS Mode Flow, RusaAi lokal tetap orchestrator/klien lewat gateway backend lokal (token tidak pernah ke browser). VPS Mode Flow nyata <b>belum terverifikasi hidup</b>; tanpa endpoint terkonfigurasi statusnya NOT VERIFIED dan premium tidak diklaim aktif. Aplikasi tidak membeli VPS/biaya apa pun.</p></div>
+  <div class="panel">
+    <div class="segmented" role="radiogroup" aria-label="Pilih mode Lokal atau Mode Flow">
+      <button type="button" role="radio" aria-checked="true" data-flow-mode="lokal">Lokal<span>semua di PC ini</span></button>
+      <button type="button" role="radio" aria-checked="false" data-flow-mode="flow">Mode Flow<span>premium · VPS sendiri</span></button>
+    </div>
+    <p class="note" id="flow-detail" aria-live="polite">Memuat status Mode Flow…</p>
+    <div class="row"><button id="btn-flow-refresh" type="button">Probe ulang VPS Mode Flow</button></div>
+  </div>
+  <div class="grid cards" id="flow-cards"></div>
+  <article class="panel"><h3>Beban worker &amp; jadwal VPS Mode Flow</h3>
+  <ul class="checks" id="flow-load"></ul></article>
+</section>
+<section id="tab-schedule" hidden aria-labelledby="h-schedule">
+  <div class="section-head"><h2 id="h-schedule">Jadwal pengerjaan</h2>
+  <p class="hint">Zona waktu <b>Asia/Jakarta (WIB)</b>. Jadwal <b>autonomus</b> tanpa klik Anda, hanya saat backend lokal hidup, tidak berjalan saat PC mati; terlewat di-catch-up sekali. Gagal dicoba ulang maks 2x. Tugas biaya/publish/eksternal berhenti menunggu persetujuan Anda. Target agent proyek dieksekusi langsung ke agent itu (isolasi sumbernya tetap), bukan lewat chat.</p></div>
+  <form id="schedule-form" class="panel">
+    <label for="schedule-name">Nama jadwal</label>
+    <input id="schedule-name" type="text" maxlength="120" placeholder="mis. Cek health pagi">
+    <label for="schedule-task">Tugas / perintah</label>
+    <input id="schedule-task" type="text" maxlength="2000" placeholder="mis. cek health komponen">
+    <label for="schedule-worker">Tujuan (orchestrator / worker / agent proyek langsung)</label>
+    <select id="schedule-worker"><option value="orchestrator">Orchestrator</option></select>
+    <label for="schedule-start">Tanggal + jam mulai (Asia/Jakarta)</label>
+    <input id="schedule-start" type="datetime-local">
+    <label for="schedule-pattern">Pola</label>
+    <select id="schedule-pattern">
+      <option value="sekali">Sekali</option>
+      <option value="harian">Harian</option>
+      <option value="mingguan">Mingguan</option>
+    </select>
+    <label for="schedule-reasoning">Tingkat reasoning</label>
+    <select id="schedule-reasoning">
+      <option value="lokal">Lokal saja — data tetap lokal</option>
+      <option value="standar">Reasoning standar — paket teredaksi, maks 1.024 token</option>
+      <option value="lebih_besar">Reasoning lebih besar — paket teredaksi, maks 4.096 token</option>
+    </select>
+    <div class="switch-row"><span>Aktif</span>
+      <input id="schedule-enabled" type="checkbox" checked aria-label="Jadwal aktif"></div>
+    <button type="submit" class="primary block" id="btn-schedule-save">Buat jadwal</button>
+    <button type="button" id="btn-schedule-cancel-edit" hidden>Batal ubah</button>
+    <p class="note" id="schedule-form-note" aria-live="polite"></p>
+  </form>
+  <div class="grid cards" id="schedule-list"></div>
+  <h3>Riwayat eksekusi</h3>
+  <div id="schedule-runs"></div>
+</section>
+</main>
+
+
+<nav class="bottom-nav" aria-label="Navigasi utama">
+  <button type="button" data-nav="chat" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></svg><span>Orchestrator</span></button>
+  <button type="button" data-nav="worker"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 15.2c2.6.2 4.7 1.9 5.4 4.8"/></svg><span>Worker</span></button>
+  <button type="button" data-nav="skill"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M4 4h13a3 3 0 0 1 3 3v13H7a3 3 0 0 0-3 3"/></svg><span>Pustaka</span></button>
+  <button type="button" data-nav="menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="7" cy="7" r="2.4"/><circle cx="17" cy="7" r="2.4"/><circle cx="7" cy="17" r="2.4"/><circle cx="17" cy="17" r="2.4"/></svg><span>Menu</span></button>
+</nav>
+<footer><p>Lokal di 127.0.0.1 · tanpa aset eksternal · kredensial tidak ditampilkan · Ctrl+C untuk berhenti</p></footer>
+<script src="/static/app.js" defer></script>
+</body>
+</html>
