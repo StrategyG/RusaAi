@@ -279,10 +279,11 @@ def generate_chat_answer(message, fallback, evidence=None):
         if not text:
             raise ValueError("model mengembalikan teks kosong")
         if gerbang["decision"] == "VERIFY":
-            text += ("\n\n[MTVA VERIFY — bukti sedang (skor %.2f), "
-                     "kepercayaan Bayesian %.2f, peluang terima Monte Carlo "
-                     "%.0f%%. Wajib cek sumber resmi.]"
-                     % (gerbang["evidence"]["score"],
+            text += ("\n\n[MTVA VERIFY — belum terverifikasi (risiko %s, "
+                     "skor bukti %.2f, kepercayaan Bayesian %.2f, peluang "
+                     "terima Monte Carlo %.0f%%). Wajib cek sumber resmi.]"
+                     % (gerbang.get("risiko", "sedang"),
+                        gerbang["evidence"]["score"],
                         gerbang["trust_bayesian"],
                         gerbang["monte_carlo_acceptance"] * 100))
         return text, "model_gguf_lokal"

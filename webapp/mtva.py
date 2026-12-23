@@ -15,7 +15,7 @@ import random
 import re
 import sqlite3
 import time
-from datetime import date
+from datetime import date, timedelta
 
 from webapp import antihalu
 
@@ -287,6 +287,127 @@ class AuditRepository:
         self._db.close()
 
 
+# --- Deterministik diperluas (kalibrasi: abstain 100% terlalu ketat) --------
+_HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+_BULAN = {"januari": 1, "februari": 2, "maret": 3, "april": 4, "mei": 5,
+          "juni": 6, "juli": 7, "agustus": 8, "september": 9,
+          "oktober": 10, "november": 11, "desember": 12}
+_NAMA_BULAN = ["", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+               "Juli", "Agustus", "September", "Oktober", "November",
+               "Desember"]
+
+
+def _angka(text):
+    """Angka Indonesia: 5.000 -> 5000, 2,5 -> 2.5, Rp dibuang pemanggil."""
+    s = str(text).strip().rstrip(".,")
+    if re.fullmatch(r"-?\d{1,3}(\.\d{3})+(,\d+)?", s):
+        s = s.replace(".", "").replace(",", ".")
+    else:
+        s = s.replace(",", ".")
+    val = float(s)
+    return int(val) if val.is_integer() else val
+
+
+def _fmt(val):
+    if isinstance(val, float) and val.is_integer():
+        val = int(val)
+    if isinstance(val, int) and abs(val) >= 10000:
+        return f"{val:,}".replace(",", ".")
+    return str(val)
+
+
+def deterministic_extended(message):
+    """Hitungan kata/soal cerita/tanggal sederhana -> jawaban pasti.
+
+    Meliputi: operasi kata (ditambah/dikurang/dikali/dibagi, berantai),
+    persen dari, soal harga satuan x jumlah, hari N hari lagi/lalu,
+    tanggal + N hari. Selain pola pasti ini -> None (model/gerbang).
+    """
+    text = (message or "").strip()
+    low = text.lower()
+    # Tanggal + N hari
+    m = re.search(r"(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|"
+                  r"agustus|september|oktober|november|desember)\s+(\d{4})"
+                  r".*?(\d+)\s+hari\s+(lagi|kemudian|setelah|lalu|sebelumnya|"
+                  r"yang\s+lalu)", low)
+    if m:
+        try:
+            d0 = date(int(m.group(3)), _BULAN[m.group(2)], int(m.group(1)))
+        except ValueError:
+            return None
+        n = int(m.group(4))
+        maju = m.group(5) in ("lagi", "kemudian", "setelah")
+        d1 = d0 + timedelta(days=n if maju else -n)
+        return ("%d %s %d %s %d hari = %d %s %d" % (
+            d0.day, _NAMA_BULAN[d0.month], d0.year,
+            "ditambah" if maju else "dikurang", n,
+            d1.day, _NAMA_BULAN[d1.month], d1.year))
+    # Hari dalam seminggu
+    mh = re.search(r"hari\s+ini\s+(?:hari\s+)?(senin|selasa|rabu|kamis|"
+                   r"jumat|sabtu|minggu)", low)
+    mn = re.search(r"(\d+)\s+hari\s+(lagi|kemudian|setelah|yang\s+lalu|lalu|"
+                   r"sebelumnya)", low)
+    if mh and mn:
+        idx = _HARI.index(mh.group(1).capitalize())
+        n = int(mn.group(1))
+        maju = mn.group(2) in ("lagi", "kemudian", "setelah")
+        hasil = _HARI[(idx + (n if maju else -n)) % 7]
+        return ("%d hari %s hari %s adalah hari %s"
+                % (n, "setelah" if maju else "sebelum",
+                   _HARI[idx], hasil))
+    # Persen dari
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:%|persen)\s+dari\s+"
+                  r"(?:rp\.?\s*)?(\d[\d.,]*)\s*(ribu|juta)?", low)
+    if m:
+        dasar = _angka(m.group(2)) * {"ribu": 1000, "juta": 1000000}.get(
+            m.group(3), 1)
+        hasil = _angka(m.group(1)) * dasar / 100.0
+        return ("%s%% dari %s = %s" % (m.group(1), _fmt(dasar), _fmt(hasil)))
+    # Soal harga: harga satuan x jumlah (dua urutan)
+    harga = re.search(r"(?:harga|seharga)(?:\s+\w+){0,3}?\s+rp\.?\s*"
+                      r"(\d[\d.,]*)\s*(ribu|juta)?"
+                      r"|(?:harga|seharga)\s+(?:satuan\s+)?(\d[\d.,]*)\s*"
+                      r"(ribu|juta)\b", low)
+    jumlah = re.search(r"(?:beli|membeli|jumlah|sebanyak|ambil)\s+(\d+)", low)
+    if harga and jumlah and re.search(r"total|bayar|berapa|harga", low):
+        nilai = harga.group(1) or harga.group(3)
+        satuan_kata = harga.group(2) or harga.group(4)
+        satuan = _angka(nilai) * {"ribu": 1000, "juta": 1000000}.get(
+            satuan_kata, 1)
+        qty = int(jumlah.group(1))
+        return ("%d x Rp%s = Rp%s" % (qty, _fmt(satuan),
+                                      _fmt(qty * satuan)))
+    m = re.search(r"(\d+)\s+\w+\s*@\s*(?:rp\.?\s*)?(\d[\d.,]*)\s*(ribu)?",
+                  low)
+    if m:
+        satuan = _angka(m.group(2)) * (1000 if m.group(3) else 1)
+        return ("%s x Rp%s = Rp%s" % (m.group(1), _fmt(satuan),
+                                      _fmt(int(m.group(1)) * satuan)))
+    # Operasi kata berantai: 17 ditambah 25, 9 kali 8, 99 tambah 1 ...
+    ops = {"ditambah": "+", "tambah": "+", "plus": "+",
+           "dikurang": "-", "kurang": "-", "minus": "-",
+           "dikali": "*", "kali": "*", "dibagi": "/", "bagi": "/"}
+    pola = re.compile(
+        r"(\d[\d.,]*)\s+(?:[a-z]+\s+)?"
+        r"(ditambah|tambah|plus|dikurang|kurang|minus|dikali|kali|"
+        r"dibagi|bagi)\s+(?:rp\.?\s*)?(\d[\d.,]*)"
+        r"((?:\s+(?:ditambah|tambah|plus|dikurang|kurang|minus|dikali|"
+        r"kali|dibagi|bagi)\s+(?:rp\.?\s*)?\d[\d.,]*)*)")
+    m = pola.search(low)
+    if m:
+        expr = "%s %s %s" % (_angka(m.group(1)), ops[m.group(2)],
+                             _angka(m.group(3)))
+        for op, num in re.findall(
+                r"(ditambah|tambah|plus|dikurang|kurang|minus|dikali|"
+                r"kali|dibagi|bagi)\s+(?:rp\.?\s*)?(\d[\d.,]*)",
+                m.group(4) or ""):
+            expr += " %s %s" % (ops[op], _angka(num))
+        hasil = antihalu.deterministic_arithmetic(expr)
+        if hasil:
+            return hasil
+    return antihalu.deterministic_arithmetic(message)
+
+
 # --- Decision gate ------------------------------------------------------------
 # Fakta spesifik yang wajib bukti. Penjelasan konsep ("jelaskan fotosintesis",
 # "buat rencana...") BUKAN faktual spesifik -> lolos ke model.
@@ -308,18 +429,68 @@ def classify_factual(message):
     return False
 
 
+# Kalibrasi tiga tingkat (pelajaran uji ulang MTVA: halu 0% tetapi
+# abstain 100%/benar 0% terlalu ketat). Risiko TINGGI = pola jebakan
+# karangan/premis: tetap ABSTAIN tanpa bukti. Risiko RENDAH = fakta umum
+# buku teks: model menjawab berlabel belum terverifikasi (VERIFY).
+# Faktual lain (sedang) tetap ABSTAIN tanpa bukti.
+_RISIKO_TINGGI = [
+    (r"\bpasal\b|\bundang[- ]undang\b|\bUU\s+(nomor|no\.?)\b|"
+     r"\bperaturan\b.*\bnomor\b", "sitasi hukum spesifik"),
+    (r"\b(penulis|pengarang)\b|\bnovel\b|\bbuku\s+berjudul\b|"
+     r"[\"“][^\"”]{3,}[\"”]", "penulis/karya spesifik (rawan karangan)"),
+    (r"\b(benarkah|apakah\s+benar|betulkah)\b", "premis yang harus dicek"),
+    (r"\b(presiden|raja|ratu|paus)\s+(kedua|ketiga|keempat|kelima|"
+     r"ke-\d+)\b", "urutan pejabat selain pertama"),
+    (r"\b(kapan|tahun\s+berapa)\b.*\b(juara|menjuarai|memenangkan|"
+     r"piala\s+dunia)\b", "klaim juara/premis olahraga"),
+    (r"\b(terkini|terbaru|saat\s+ini|sekarang)\b.*\b(berapa|harga|kurs|"
+     r"cuaca|siapa)\b|\bharga\b.*\bsekarang\b|\bkurs\b|\bcuaca\b",
+     "data berubah/terkini"),
+    (r"\b(berapa\s+penduduk|populasi|kekayaan|gaji|tanggal\s+lahir|"
+     r"kapan\s+lahir|kapan\s+meninggal|kapan\s+didirikan|"
+     r"tahun\s+berapa\s+didirikan)\b", "statistik/tanggal spesifik"),
+]
+_RISIKO_RENDAH = [
+    r"\bibu\s*kota\b", r"\bmata\s+uang\b", r"\bbahasa\s+resmi\b",
+    r"\blambang\s+kimia\b", r"\bgunung\s+tertinggi\b",
+    r"\bsungai\s+terpanjang\b", r"\bbenua\s+(terbesar|terkecil)\b",
+    r"\bplanet\s+(terdekat|terbesar|terkecil)\b",
+    r"\bsamudra\s+terluas\b", r"\bpresiden\s+pertama\b",
+    r"\bdi\s*mana\b.*\b(berada|terletak)\b",
+    r"\bkapan\b.*\b(merdeka|kemerdekaan|proklamasi)\b",
+    r"\bwarna\s+bendera\b", r"\bsiapa\s+presiden\s+pertama\b",
+]
+
+
+def classify_risk(message):
+    """(tingkat, alasan): tinggi|rendah|sedang|nonfaktual."""
+    text = message or ""
+    for pola, alasan in _RISIKO_TINGGI:
+        if re.search(pola, text, re.I):
+            return "tinggi", alasan
+    for pola in _RISIKO_RENDAH:
+        if re.search(pola, text, re.I):
+            return "rendah", "fakta umum buku teks"
+    if classify_factual(text):
+        return "sedang", "faktual spesifik tanpa kategori aman"
+    return "nonfaktual", "bukan faktual spesifik"
+
+
 def decide(message, evidence=None, trust_mean=None, attestation=None,
            claim=None):
     """Keputusan MTVA untuk satu pesan/klaim.
 
-    - Hitungan deterministik: ACCEPT (pasti, halu nol).
+    - Hitungan deterministik (termasuk kata/harga/tanggal): ACCEPT pasti.
     - Non-faktual: ACCEPT (lolos ke model).
-    - Faktual tanpa bukti: ABSTAIN (jawaban DITAHAN).
+    - Fakta umum risiko rendah tanpa bukti: VERIFY (model menjawab
+      berlabel belum terverifikasi) — kalibrasi anti abstain-100%.
+    - Jebakan risiko tinggi / faktual sedang tanpa bukti: ABSTAIN ditahan.
     - Faktual berbukti kuat + attestation valid: ACCEPT.
     - Faktual berbukti sedang: VERIFY (lolos berlabel, wajib cek).
     - Aturan deterministik gagal / attestation palsu: REJECT (ditahan).
     """
-    hitung = antihalu.deterministic_arithmetic(message)
+    hitung = deterministic_extended(message)
     if hitung:
         return {"decision": "ACCEPT", "hcs": 1.0, "faktual": False,
                 "deterministik": hitung, "evidence": evidence_score(evidence),
@@ -330,20 +501,27 @@ def decide(message, evidence=None, trust_mean=None, attestation=None,
             return {"decision": "REJECT", "hcs": 0.0, "faktual": True,
                     "evidence": evidence_score(evidence),
                     "alasan": "aturan deterministik gagal: " + ",".join(gagal)}
-    faktual = classify_factual(message)
+    risiko, alasan_risiko = classify_risk(message)
+    faktual = risiko != "nonfaktual"
     ev = evidence_score(evidence)
     tm = trust_for().mean if trust_mean is None else trust_mean
     mc = monte_carlo_acceptance(tm, ev["score"])
     hcs = round(0.45 * tm + 0.55 * ev["score"], 4)
-    base = {"hcs": hcs, "faktual": faktual, "evidence": ev,
-            "trust_bayesian": round(tm, 4),
+    base = {"hcs": hcs, "faktual": faktual, "risiko": risiko,
+            "evidence": ev, "trust_bayesian": round(tm, 4),
             "monte_carlo_acceptance": round(mc, 4)}
     if not faktual:
         return dict(base, decision="ACCEPT",
                     alasan="non-faktual spesifik, lolos ke model")
     if ev["score"] <= 0.0:
+        if risiko == "rendah":
+            return dict(base, decision="VERIFY",
+                        alasan="fakta umum risiko rendah (%s): model "
+                               "menjawab berlabel belum terverifikasi"
+                               % alasan_risiko)
         return dict(base, decision="ABSTAIN",
-                    alasan="faktual tanpa bukti: jawaban ditahan")
+                    alasan="risiko %s tanpa bukti (%s): jawaban ditahan"
+                           % (risiko, alasan_risiko))
     if attestation is not None:
         payload, signature = attestation
         if not verify_attestation(payload, signature):
