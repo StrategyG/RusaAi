@@ -512,8 +512,9 @@ galat jelas, ekspor tanpa secret.
 ## Chat Project + Agent AI + integrasi antar chat (v1.7.0)
 
 Tab Proyek: buat/ubah/hapus proyek (nama + instruksi), upload sumber
-(.txt/.md/.csv/.json terindeks teks lokal; .pdf/.docx tersimpan belum
-terindeks teks; gambar .png/.jpg/.webp maks 512 KB pratinjau, belum
+(.txt/.md/.csv/.json + .pdf berteks terindeks lokal dengan sitasi
+halaman — ekstraksi stdlib FlateDecode/Tj/TJ, PDF pindaian/terenkripsi
+jujur belum terindeks; .docx tersimpan belum terindeks; gambar .png/.jpg/.webp maks 512 KB pratinjau, belum
 dianalisis model; file lain maks 1 MB; nama disanitasi; isi tidak
 dieksekusi), hapus sumber, banyak chat per proyek terisolasi dari
 chat umum dan antarproyek. Jawaban chat proyek dari indeks lokal
@@ -533,8 +534,7 @@ tugas/jadwal, sumber). Integrasi hanya di dalam proyek yang sama.
 bebas atau usulan deterministik berlabel usulan (user menyetujui/
 mengubah sebelum dibuat, tidak diam-diam). Agent: nama, peran,
 charter, subset sumber yang boleh dipakai (isolasi ditegakkan),
-skill, plugin MCP, tingkat reasoning, jadwal opsional (dibuat di
-halaman Terjadwal), batas izin baca saja/tulis lokal — gerbang
+skill, plugin MCP, tingkat reasoning, jadwal opsional (halaman Terjadwal, target agent proyek langsung), batas izin baca saja/tulis lokal — gerbang
 biaya/publish/eksternal selalu berhenti menunggu persetujuan. Agent
 tampil sebagai worker sub-chat proyek (percakapan sendiri, status
 beralasan, tugas aktif), bisa diuji, diubah/duplikat/nonaktifkan/
@@ -581,7 +581,11 @@ Penyimpangan eksplisit: (1) deliverable ini webapp lokal responsif
 (UI Web desktop + UI Apps layar kecil satu webapp); aplikasi Android
 native BLOCKED/di luar cakupan chat ini (pekerjaan chat Android SDK
 terpisah, SDK belum terverifikasi) — tidak diklaim native selesai.
-(2) Panel kanan opsional web belum ada; status tampil di sidebar/
-dashboard. (3) Jadwal target agent proyek belum langsung; jadwal
-target worker/orchestrator, agent proyek ditugaskan dari proyeknya.
-(4) Statis mentah mendekati 150 KB; terkompresi gzip jauh di bawah.
+(2) Panel kanan opsional web ADA (tombol toolbar, tugas/sumber/
+status, pilihan tersimpan lokal; laci kanan di layar kecil).
+(3) Jadwal target agent proyek langsung ADA (target_type
+agent_proyek, idempoten per slot, Asia/Jakarta, gerbang persetujuan
+tetap). (4) PDF berteks terindeks lokal bersitasi halaman; PDF
+pindaian/terenkripsi/DOCX belum terindeks (dinyatakan jujur).
+(5) Statis mentah di atas 150 KB; terkompresi gzip jauh di bawah
+anggaran spesifikasi <150 KB terkompresi (angka di DEPLOY-GATE).

@@ -260,7 +260,6 @@ $("btn-eval").addEventListener("click", async () => {
 loadHealth();
 loadInfo();
 
-// --- Tab ---
 for (const btn of document.querySelectorAll(".tabs [data-tab]")) {
   btn.addEventListener("click", () => {
     for (const b of document.querySelectorAll(".tabs [data-tab]"))
@@ -275,7 +274,6 @@ for (const btn of document.querySelectorAll(".tabs [data-tab]")) {
   });
 }
 
-// --- Chat: riwayat hanya localStorage browser ini ---
 const CHAT_KEY = "rusaai-webapp-chats-v1";
 let chats = [];
 try { chats = JSON.parse(localStorage.getItem(CHAT_KEY) || "[]"); } catch (e) { chats = []; }
@@ -573,7 +571,6 @@ document.addEventListener("click", (e) => {
 });
 renderChats(); syncComposer();
 
-// --- Sidebar lipat (desktop) / overlay (layar kecil) ---
 const chatLayout = $("tab-chat");
 function closeSidebarMobile() {
   chatLayout.classList.remove("sidebar-open");
@@ -593,7 +590,6 @@ $("btn-sidebar").addEventListener("click", () => {
 $("sidebar-scrim").addEventListener("click", closeSidebarMobile);
 if (window.innerWidth <= 900) $("btn-sidebar").setAttribute("aria-expanded", "false");
 
-// --- Plugin MCP eksternal ---
 async function loadPlugins() {
   const box = $("plugin-list"); box.replaceChildren(el("p", "hint", "Memuat status koneksi MCP…"));
   const r = await api("/api/plugins");
@@ -627,7 +623,6 @@ async function loadPlugins() {
   box.replaceChildren(frag);
 }
 
-// --- Skill lokal ---
 let skillTimer = null;
 let skillSeq = 0;
 const SKILL_RENDER_LIMIT = 60;
@@ -691,7 +686,6 @@ $("skill-search").addEventListener("input", () => {
   clearTimeout(skillTimer); skillTimer = setTimeout(loadSkills, 180);
 });
 
-// --- Orchestrator / worker sub-chat lokal v1.3.0 ---
 let workersState = { workers: [], tasks: [], wip: { active: 0, max: 3, queued: 0 } };
 let activeWorkerId = null;
 const WORKER_STATUS_LABEL = { siap: "siap", berjalan: "berjalan", menunggu: "menunggu",
@@ -773,6 +767,13 @@ async function loadWorkers() {
   for (const w of r.workers.filter(x => !x.archived)) {
     const opt = el("option", "", w.name + " (" + w.role + ")");
     opt.value = w.id; sel.appendChild(opt);
+  }
+  for (const p of pr.projects || []) {
+    const ag = await api("/api/projects/agents?project_id=" + encodeURIComponent(p.id));
+    for (const a of ag.agents || []) {
+      const opt = el("option", "", "Agent proyek: " + a.name + " (" + p.name + ")" + (a.enabled ? "" : " — nonaktif"));
+      opt.value = "agent:" + p.id + ":" + a.id; sel.appendChild(opt);
+    }
   }
   if (prev) sel.value = prev;
 }
@@ -940,7 +941,6 @@ $("worker-form").addEventListener("submit", async (e) => {
 });
 loadWorkers();
 
-// --- Navigasi bawah, menu grid, pil mode, menu +, lampiran, suara ---
 let attachedName = null;
 let attachedUrl = null;
 let attachKind = "file";
@@ -989,8 +989,6 @@ for (const card of document.querySelectorAll(".menu-card[data-go]")) {
     } else goTab(card.dataset.go);
   });
 }
-// Kotak pemilih reasoning kanan atas = satu sumber kebenaran tingkat
-// reasoning; select composer + menu "Berpikir lebih keras" tersinkron.
 const REASONING_LABELS = { lokal: "Lokal saja", standar: "Reasoning standar",
   lebih_besar: "Reasoning lebih besar" };
 function reasoningLevel() {
@@ -1111,7 +1109,6 @@ $("attach-input").addEventListener("change", () => {
 });
 $("btn-attach-remove").addEventListener("click", clearAttachment);
 
-// --- Jadwal pengerjaan lokal (Asia/Jakarta) ---
 let editingScheduleId = null;
 function jakartaEpoch(value) {
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
@@ -1125,7 +1122,7 @@ function jakartaInput(epoch) {
 async function loadSchedules() {
   const box = $("schedule-list");
   box.replaceChildren(el("p", "hint", "Memuat jadwal…"));
-  const [r, w] = await Promise.all([api("/api/schedules"), api("/api/workers")]);
+  const [r, w, pr] = await Promise.all([api("/api/schedules"), api("/api/workers"), api("/api/projects")]);
   const sel = $("schedule-worker");
   const prev = sel.value;
   sel.replaceChildren();
@@ -1154,7 +1151,7 @@ async function loadSchedules() {
     card.appendChild(head);
     card.appendChild(el("p", "role", sc.task));
     card.appendChild(el("p", "note", "Pola " + sc.pattern + " · tujuan " +
-      (sc.worker_id === "orchestrator" ? "Orchestrator" : sc.worker_id) +
+      (sc.target_label || (sc.worker_id === "orchestrator" ? "Orchestrator" : sc.worker_id)) +
       " · reasoning " + sc.reasoning_level));
     card.appendChild(el("p", "note", "Berikutnya: " +
       (sc.next_run_jakarta || "—") + " (Asia/Jakarta)"));
@@ -1183,7 +1180,7 @@ async function loadSchedules() {
       editingScheduleId = sc.id;
       $("schedule-name").value = sc.name;
       $("schedule-task").value = sc.task;
-      $("schedule-worker").value = sc.worker_id;
+      $("schedule-worker").value = sc.target_type === "agent_proyek" ? "agent:" + sc.project_id + ":" + sc.agent_id : sc.worker_id;
       $("schedule-start").value = jakartaInput(sc.start_at);
       $("schedule-pattern").value = sc.pattern;
       $("schedule-reasoning").value = sc.reasoning_level;
@@ -1227,8 +1224,14 @@ $("schedule-form").addEventListener("submit", async (e) => {
       "Tanggal+jam mulai wajib diisi (Asia/Jakarta).";
     return;
   }
+  const target = $("schedule-worker").value;
+  const agentParts = target.startsWith("agent:") ? target.split(":") : null;
   const body = { name: $("schedule-name").value,
-    task: $("schedule-task").value, worker_id: $("schedule-worker").value,
+    task: $("schedule-task").value,
+    worker_id: agentParts ? "orchestrator" : target,
+    target_type: agentParts ? "agent_proyek" : (target === "orchestrator" ? "orchestrator" : "worker"),
+    project_id: agentParts ? agentParts[1] : null,
+    agent_id: agentParts ? agentParts[2] : null,
     start_at: start, pattern: $("schedule-pattern").value,
     reasoning_level: $("schedule-reasoning").value,
     enabled: $("schedule-enabled").checked };
@@ -1271,7 +1274,6 @@ async function consumeScheduleReports() {
   } catch (e) { /* laporan diambil lagi pada muat berikutnya */ }
 }
 
-// --- Mode premium Flow (RusaAi, bukan Google Flow) ---
 async function loadFlow() {
   const detail = $("flow-detail"), cards = $("flow-cards"), load = $("flow-load");
   detail.textContent = "Memprobe VPS Mode Flow lewat gateway backend lokal…";
@@ -1318,7 +1320,6 @@ for (const b of document.querySelectorAll("[data-flow-mode]"))
   });
 $("btn-flow-refresh").addEventListener("click", loadFlow);
 
-// --- Template lokal: hanya mengisi composer/form, tidak menjalankan ---
 let tplEditId = null, tplSearchTimer = null;
 function useTemplate(t) {
   const f = t.fields || {};
@@ -1447,7 +1448,6 @@ $("tpl-import-input").addEventListener("change", async () => {
   $("tpl-import-input").value = ""; loadTemplates();
 });
 
-// --- Chat Project: proyek + sumber lokal + chat terisolasi ---
 let prjEditId = null, prjActive = null, prjChatActive = null;
 async function loadProjects() {
   const data = await api("/api/projects");
@@ -1581,7 +1581,6 @@ $("btn-project-send").addEventListener("click", async () => {
   await openProjectChat(prjChatActive);
 });
 
-// --- Agent AI di dalam proyek ---
 async function loadAgents() {
   if (!prjActive) return;
   const data = await api("/api/projects/agents?project_id=" +
@@ -1704,7 +1703,6 @@ $("btn-project-summary").addEventListener("click", async () => {
   $("project-integration").textContent = parts.join(" · ");
 });
 
-// --- Mention @ agent/plugin/skill ---
 const mentionState = { chat: [], project: [] };
 function takeMentions(key) {
   const out = mentionState[key].map(m => ({ kind: m.kind, id: m.id }));
@@ -1778,7 +1776,6 @@ attachMention("chat-text", "mention-picker", "chat", null);
 attachMention("project-chat-text", "project-mention-picker", "project",
   () => prjActive);
 
-// Sesuaikan: kepadatan + gerak tersimpan lokal; drag-drop lampiran web.
 for (const [id, key, cls] of [["set-density","rusaai-density","density-padat"],
     ["set-motion","rusaai-motion","motion-kurangi"]]) {
   const sel = $(id), saved = localStorage.getItem(key);
@@ -1797,3 +1794,40 @@ document.querySelector(".composer").addEventListener("drop", e => {
   $("attach-input").files = dt.files;
   $("attach-input").dispatchEvent(new Event("change"));
 });
+
+// Panel kanan opsional web (tugas/sumber/status), pilihan tersimpan lokal.
+async function loadRightPanel() {
+  const fill = (id, items) => { const ul = $(id); ul.replaceChildren();
+    for (const t of items.length ? items : ["—"]) ul.appendChild(el("li", "", t)); };
+  try {
+    const [w, pr, h] = await Promise.all([api("/api/workers"), api("/api/projects"), api("/api/health")]);
+    fill("rp-tasks", (w.tasks || []).slice(-8).reverse().map(t =>
+      t.state + " · " + String(t.title || t.task || t.id).slice(0, 90) +
+      (t.waiting_for ? " · menunggu " + t.waiting_for : "")));
+    const src = [];
+    for (const p of pr.projects || []) {
+      const d = await api("/api/projects/detail?id=" + encodeURIComponent(p.id));
+      for (const s of (d.project && d.project.sources) || [])
+        src.push(p.name + " · " + s.name + " · " + s.status +
+          (s.page_count ? " · " + s.page_count + " halaman" : ""));
+    }
+    fill("rp-sources", src.slice(0, 12));
+    fill("rp-status", [
+      "RusaAi lokal: " + (h.rusaai && h.rusaai.ok ? "SEHAT" : "PERLU PERHATIAN"),
+      "Verity MCP (VPS): " + ((h.deployment || {}).verity_mcp || {}).status,
+      "Studio MCP (VPS): " + ((h.deployment || {}).zero_cost_studio_mcp || {}).status,
+      "Model lokal: " + (h.model_local || {}).status,
+      "Model besar: " + (h.big_model || {}).status,
+      "Mode Flow VPS: " + ((h.flow || {}).vps_status || "NOT VERIFIED")]);
+  } catch (e) { fill("rp-status", ["Gagal memuat status: " + e.message]); }
+}
+function setRightPanel(open) {
+  $("right-panel").hidden = !open;
+  document.querySelector(".chat-layout").classList.toggle("panel-open", open);
+  $("btn-right-panel").setAttribute("aria-expanded", String(open));
+  try { localStorage.setItem("rusaai-right-panel", open ? "1" : "0"); } catch (e) {}
+  if (open) loadRightPanel();
+}
+$("btn-right-panel").addEventListener("click", () => setRightPanel($("right-panel").hidden));
+$("btn-right-refresh").addEventListener("click", loadRightPanel);
+try { if (localStorage.getItem("rusaai-right-panel") === "1") setRightPanel(true); } catch (e) {}

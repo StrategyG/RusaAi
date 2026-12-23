@@ -18,6 +18,7 @@ import base64
 import re
 import secrets
 import time
+import zlib
 
 from .features import big_model_status, load_state, save_state
 
@@ -50,8 +51,11 @@ def _public_source(s):
         out["note"] = "gambar tersimpan lokal; belum dianalisis model"
     elif s.get("text"):
         out["excerpt"] = s["text"][:400]
+        if s.get("pages"):
+            out["page_count"] = len(s["pages"])
+            out["note"] = "PDF terindeks lokal (ekstraksi teks stdlib); sitasi menyebut halaman"
     else:
-        out["note"] = "tersimpan, belum terindeks teks"
+        out["note"] = s.get("note") or "tersimpan, belum terindeks teks"
     return out
 
 
@@ -143,6 +147,91 @@ def _sanitize_name(name):
     return name[:120] or "sumber"
 
 
+def _pdf_unescape(raw):
+    out, i = bytearray(), 0
+    while i < len(raw):
+        c = raw[i]
+        if c == 0x5C and i + 1 < len(raw):  # backslash
+            n = raw[i + 1:i + 2]
+            simple = {b"n": b"\n", b"r": b"\r", b"t": b"\t",
+                      b"(": b"(", b")": b")", b"\\": b"\\"}
+            if n in simple:
+                out += simple[n]; i += 2; continue
+            m = re.match(rb"[0-7]{1,3}", raw[i + 1:])
+            if m:
+                out.append(int(m.group(0), 8) & 0xFF)
+                i += 1 + len(m.group(0)); continue
+            i += 2; continue
+        out.append(c); i += 1
+    return bytes(out)
+
+
+def _pdf_decode_text(raw):
+    if raw[:2] in (b"\xfe\xff", b"\xff\xfe"):
+        return raw.decode("utf-16", errors="replace")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1", errors="replace")
+
+
+def extract_pdf_pages(raw):
+    """Ekstraksi teks PDF lokal stdlib saja (tanpa layanan/dependensi).
+
+    Mendukung stream tanpa kompresi dan FlateDecode, operator Tj/TJ/'/"
+    dan string hex. PDF hasil pindai (gambar), terenkripsi, atau font
+    tanpa peta teks mengembalikan [] — pemanggil melabeli jujur belum
+    terindeks, tidak mengarang isi.
+    """
+    if not raw.startswith(b"%PDF-"):
+        raise ValueError("file .pdf tidak diawali header %PDF-; ditolak")
+    if b"/Encrypt" in raw:
+        return []
+    pages = []
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.S):
+        data = m.group(1)
+        header = raw[max(0, m.start() - 400):m.start()]
+        if b"/FlateDecode" in header:
+            try:
+                data = zlib.decompress(data)
+            except zlib.error:
+                try:
+                    data = zlib.decompressobj(-zlib.MAX_WBITS).decompress(data)
+                except zlib.error:
+                    continue
+        if b"BT" not in data and b"Tj" not in data and b"TJ" not in data:
+            continue
+        parts = []
+        # String literal (...) Tj / ' / " dan array [...] TJ, string hex <..> Tj
+        token_re = re.compile(
+            rb"\((?:\\.|[^\\()])*\)\s*(?:Tj|'|\")"
+            rb"|\[(?:[^\[\]]|\\.)*\]\s*TJ"
+            rb"|<([0-9A-Fa-f\s]+)>\s*Tj"
+            rb"|(-?\d+(?:\.\d+)?)\s+(?:Td|TD|T\*)")
+        for t in token_re.finditer(data):
+            tok = t.group(0)
+            if tok.rstrip().endswith((b"Td", b"TD", b"T*")):
+                parts.append("\n"); continue
+            if t.group(1) is not None:
+                hexs = re.sub(rb"\s+", b"", t.group(1))
+                if len(hexs) % 2:
+                    hexs += b"0"
+                try:
+                    parts.append(_pdf_decode_text(bytes.fromhex(hexs.decode())))
+                except ValueError:
+                    continue
+                continue
+            for lit in re.finditer(rb"\((?:\\.|[^\\()])*\)", tok):
+                parts.append(_pdf_decode_text(_pdf_unescape(lit.group(0)[1:-1])))
+            parts.append(" ")
+        text = re.sub(r"[ \t]+", " ", "".join(parts))
+        text = "\n".join(line.strip() for line in text.splitlines())
+        text = re.sub(r"\n{3,}", "\n\n", text).strip()
+        if text:
+            pages.append(text)
+    return pages
+
+
 def upload_source(pid, filename, content_b64):
     state = load_state()
     p = _find(state, pid)
@@ -176,6 +265,19 @@ def upload_source(pid, filename, content_b64):
                 "jpeg": "image/jpeg", "webp": "image/webp"}[ext[1:]]
         source.update(kind="gambar", status="tersimpan lokal",
                       data_url="data:%s;base64,%s" % (mime, content_b64))
+    elif ext == ".pdf":
+        pages = extract_pdf_pages(raw)
+        if pages:
+            text = "\n\n".join(pages)
+            source.update(kind="pdf", status="terindeks lokal",
+                          text=text[:MAX_TEXT_STORE],
+                          pages=[pg[:MAX_TEXT_STORE] for pg in pages])
+        else:
+            source.update(kind="pdf",
+                          status="tersimpan, belum terindeks teks",
+                          note="PDF tanpa teks terekstrak lokal (pindaian/"
+                               "terenkripsi/font tanpa peta teks); isi "
+                               "tidak dikarang")
     else:
         source.update(kind="dokumen", status="tersimpan, belum terindeks teks")
     p.setdefault("sources", []).append(source)
@@ -234,24 +336,30 @@ def _search(p, question):
              if len(w) > 2 and w not in _STOP]
     hits = []
     for s in p.get("sources") or []:
-        text = s.get("text") or ""
-        if not text:
-            continue
-        for chunk in re.split(r"\n\s*\n|(?<=[.!?])\s+", text):
-            chunk = " ".join(chunk.split())
-            if not chunk:
+        units = [(i + 1, pg) for i, pg in enumerate(s.get("pages") or [])] \
+            or [(None, s.get("text") or "")]
+        for page, text in units:
+            if not text:
                 continue
-            low = chunk.casefold()
-            score = sum(low.count(w) for w in words)
-            if score:
-                hits.append((score, s["name"], chunk[:500]))
+            for chunk in re.split(r"\n\s*\n|(?<=[.!?])\s+", text):
+                chunk = " ".join(chunk.split())
+                if not chunk:
+                    continue
+                low = chunk.casefold()
+                score = sum(low.count(w) for w in words)
+                if score:
+                    hits.append((score, s["name"], chunk[:500], page))
     hits.sort(key=lambda h: -h[0])
     seen, out = set(), []
-    for score, name, chunk in hits:
-        if chunk in seen:
+    for score, name, chunk, page in hits:
+        if (name, page, chunk) in seen:
             continue
-        seen.add(chunk)
-        out.append({"source": name, "snippet": chunk, "score": score})
+        seen.add((name, page, chunk))
+        hit = {"source": name, "snippet": chunk, "score": score}
+        if page:
+            hit["page"] = page
+            hit["citation"] = "%s, halaman %d" % (name, page)
+        out.append(hit)
         if len(out) >= 3:
             break
     return out
@@ -312,7 +420,8 @@ def project_chat(pid, chat_id, message, reasoning_level="lokal"):
                 lines.append("- [sitasi chat \u201c%s\u201d (%s)] %s"
                              % (h["chat_title"], h["chat_id"], h["snippet"]))
             else:
-                lines.append("- [%s] %s" % (h["source"], h["snippet"]))
+                lines.append("- [%s] %s" % (h.get("citation") or h["source"],
+                                            h["snippet"]))
         answer = "\n".join(lines)
     else:
         answer = ("Tidak ditemukan di sumber proyek \u201c%s\u201d untuk "
@@ -532,7 +641,7 @@ def list_agents(pid):
             "terpisah), handoff wajib bukti/versi/pemilik"}
 
 
-def assign_agent(pid, aid, task):
+def assign_agent(pid, aid, task, idempotency_key=None):
     if not isinstance(task, str) or not task.strip() or len(task) > 2000:
         raise ValueError("tugas agent wajib teks maks 2000 karakter")
     state = load_state()
@@ -542,6 +651,13 @@ def assign_agent(pid, aid, task):
     a = _find_agent(p, aid)
     if a is None:
         raise ValueError("agent tidak ditemukan")
+    if idempotency_key and a.get("last_idempotency_key") == idempotency_key \
+            and a.get("last_handoff"):
+        return {"ok": True, "status": a.get("status") or "menunggu_qc",
+                "deduplicated": True,
+                "answer": a["last_handoff"].get("result", ""),
+                "hits": [], "handoff": a["last_handoff"],
+                "agent": _public_agent(a)}
     if not a.get("enabled", True):
         a["status"] = "nonaktif"
         a["status_reason"] = "agent nonaktif; penugasan ditolak"
@@ -568,8 +684,8 @@ def assign_agent(pid, aid, task):
                          if s["id"] in allowed]
     hits = _search(scoped, task)
     if hits:
-        result = "\n".join("- [%s] %s" % (h["source"], h["snippet"])
-                           for h in hits)
+        result = "\n".join("- [%s] %s" % (h.get("citation") or h["source"],
+                                           h["snippet"]) for h in hits)
         answer = ("Hasil agent %s untuk tugas: %s\n%s"
                   % (a["name"], task, result))
     else:
@@ -578,7 +694,10 @@ def assign_agent(pid, aid, task):
                   "lain tidak dipakai." % a["name"])
     from . import __version__ as app_version
     handoff = {"task": task, "result": answer,
-               "evidence": [{"source": h["source"], "snippet": h["snippet"]}
+               "evidence": [{"source": h["source"], "snippet": h["snippet"],
+                             **({"page": h["page"],
+                                 "citation": h["citation"]}
+                                if h.get("page") else {})}
                             for h in hits],
                "version": app_version, "owner": a["name"],
                "qc": "menunggu QC terpisah; produsen tidak meloloskan "
@@ -594,6 +713,8 @@ def assign_agent(pid, aid, task):
                           "sources": [h["source"] for h in hits]})
     a["messages"] = a["messages"][-100:]
     a["last_handoff"] = handoff
+    if idempotency_key:
+        a["last_idempotency_key"] = idempotency_key
     save_state(state)
     return {"ok": True, "status": "menunggu_qc", "answer": answer,
             "hits": hits, "handoff": handoff,
@@ -693,7 +814,7 @@ def project_summary(pid):
     if p is None:
         raise ValueError("proyek tidak ditemukan")
     schedules = [s for s in state.get("schedules") or []
-                 if p["name"].casefold() in
+                 if s.get("project_id") == pid or p["name"].casefold() in
                  (str(s.get("name", "")) + " " + str(s.get("task", ""))).casefold()]
     last_results = []
     for c in p.get("chats") or []:

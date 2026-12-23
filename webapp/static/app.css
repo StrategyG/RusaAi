@@ -82,7 +82,7 @@ button:disabled{opacity:.55;cursor:wait}
 .result p b{color:var(--text)}
 footer{padding:16px 16px calc(24px + env(safe-area-inset-bottom));color:var(--muted);font-size:13.5px;text-align:center}
 
-/* Chat */
+
 .chat-layout{display:grid;grid-template-columns:272px minmax(0,1fr);gap:16px;align-items:start;position:relative}
 .chat-layout.sidebar-collapsed{grid-template-columns:minmax(0,1fr)}
 .chat-layout.sidebar-collapsed .chat-side{display:none}
@@ -134,7 +134,7 @@ footer{padding:16px 16px calc(24px + env(safe-area-inset-bottom));color:var(--mu
 .composer-note p{margin:6px 0 0}
 .scrim{display:none}
 
-/* Plugin / Skill */
+
 .switch-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;
   padding-top:12px;border-top:1px solid var(--line);font-size:15px}
 .switch-row input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--accent)}
@@ -165,8 +165,7 @@ button.linklike:hover{color:var(--accent)}
   .tabs button{font-size:13.5px;padding:9px 4px}
 }
 
-/* Smooth & fluid v1.3.0: hanya transform+opacity (GPU-friendly),
-   150-220 ms, tanpa animasi layout/blur/bayangan berat. */
+
 @keyframes fade-slide{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes pulse-soft{0%,100%{opacity:1}50%{opacity:.45}}
 .msg,.handoff,.worker-item,.card{animation:fade-slide .2s cubic-bezier(.22,.61,.36,1)}
@@ -184,7 +183,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.985)}
   *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
 
-/* Orchestrator / worker v1.3.0 */
+
 .worker-head{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
 .worker-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:34vh;overflow:auto}
 .worker-item{border:1px solid var(--line);border-radius:12px;padding:9px 10px;background:var(--surface)}
@@ -212,7 +211,7 @@ button:active:not(:disabled){transform:translateY(0) scale(.985)}
 .handoff .row{margin-top:10px}
 .handoff select{width:auto;flex:0 1 200px}
 
-/* Tema gelap premium v1.3.0 (pola referensi user, merek RusaAi) */
+
 :root{--bg:#000;--surface:var(--surface);--surface-2:var(--surface-2);--line:var(--line);
   --line-strong:var(--surface-2);--text:#fff;--muted:var(--text-2);--accent:var(--accent);
   --accent-soft:var(--surface-2);--ok:var(--ok);--bad:var(--bad);--warn:var(--warn);
@@ -221,7 +220,7 @@ body{background:#000}
 .topbar{background:var(--bg);border-bottom:1px solid var(--line)}
 .mark{background:var(--surface-2);color:var(--accent);border:1px solid var(--line-strong);border-radius:999px}
 .icon-btn{border-radius:999px;background:var(--surface-2);border-color:var(--line)}
-/* Kotak pemilih reasoning kanan atas v1.3.1 (pengganti voice chat) */
+
 .reasoning-box-wrap{position:relative}
 .reasoning-box{display:flex;align-items:center;gap:6px;flex:0 1 auto;border:1px solid var(--line-strong);
   background:var(--surface-2);color:var(--text);border-radius:16px;padding:8px 12px;
@@ -301,8 +300,7 @@ main{padding-bottom:104px}
 }
 .composer-pill .send{flex:0 0 auto;border-radius:999px;padding:10px 16px;min-height:44px}
 
-/* v1.4.0 P2: sidebar padat desktop, navigasi bawah hanya layar kecil,
-   tanpa blur/bayangan besar. */
+
 @media (min-width:901px){
   .bottom-nav{display:none}
   main{padding-bottom:24px}
@@ -314,9 +312,7 @@ main{padding-bottom:104px}
 }
 .card,.panel,.chat-side,.chat-main,.tabs button{}
 
-/* Token visual v1.4.0 (pola referensi user, bukan merek/logo):
-   hitam pekat, permukaan #2b2b2b-#333, garis sangat tipis, radius
-   besar, tanpa shadow/blur, aksen biru lembut seperlunya. */
+
 :root{--bg:#000;--surface:#2b2b2b;--surface-2:#333;--surface-3:#1d1d1d;--line:var(--line);
   --line-strong:var(--line);--text:#fff;--muted:var(--text-2);--accent:var(--accent);
   --accent-soft:var(--surface-2);--radius:22px;}
@@ -347,7 +343,7 @@ body{background:#000}
 button,.icon-btn,.worker-actions button{min-height:44px}
 a{color:var(--accent)}
 
-/* Audit tombol/fitur v1.4.0 */
+
 .settings-panel{max-width:1120px;margin:12px auto 0;width:calc(100% - 32px);
   background:#2b2b2b;border:1px solid var(--line);border-radius:22px;padding:18px}
 .pil-orch{background:#333;color:#fff;border:1px solid var(--line-strong);
@@ -375,12 +371,7 @@ a{color:var(--accent)}
 .segmented button span{font-weight:400;font-size:13.5px;opacity:.75}
 .segmented button[aria-checked="true"]{outline:2px solid currentColor;outline-offset:-2px}
 
-/* Sistem token tunggal v1.6.0 — presisi UI, tanpa nilai acak.
-   Spasi skala 4px; radius hanya 12/16/22/999; warna hanya token di
-   bawah (status semantik dinyatakan); tipografi 12/13.5/15/16/20/21;
-   target sentuh >=44px; transisi 150-220ms transform+opacity saja;
-   tanpa shadow/blur/gradien. Pengecualian dinyatakan: scrim
-   rgba(0,0,0,.5), lebar layout maks 1120/760px, breakpoint. */
+
 :root{--bg:#000;--surface:#2b2b2b;--surface-2:#333;--surface-3:#1d1d1d;--line:#3a3a3a;
   --line-strong:#3a3a3a;--text:#fff;--text-2:#c9c9c9;--muted:#c9c9c9;
   --accent:#7db4ff;--accent-soft:#333;--ok:#4ade80;--bad:#f87171;
@@ -431,3 +422,9 @@ h1,h2,h3,p,span,button{overflow-wrap:anywhere}
 .composer-pill{border-radius:22px}
 body.density-padat .card,body.density-padat .panel{padding:var(--s3)}
 body.motion-kurangi *,body.motion-kurangi *::before,body.motion-kurangi *::after{transition:none!important;animation:none!important}
+
+.right-panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;position:sticky;top:76px;min-width:0}
+.right-panel[hidden]{display:none}.right-panel h3{margin:16px 0 6px}
+.rp-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+@media (min-width:901px){.chat-layout.panel-open{grid-template-columns:248px minmax(0,1fr) 272px}}
+@media (max-width:900px){.right-panel{position:fixed;z-index:50;top:0;right:0;bottom:0;width:min(320px,88vw);border-radius:12px;overflow:auto}}

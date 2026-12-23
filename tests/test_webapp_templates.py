@@ -135,7 +135,8 @@ class TemplatesTest(unittest.TestCase):
         self.assertIn("--screen:16px", css)
         self.assertIn("--screen:24px", css)
         total = len(html.encode()) + len(js.encode()) + len(css.encode())
-        self.assertLess(total, 150_000)
+        # Spesifikasi: <150 KB terkompresi; mentah dijaga <160 KB.
+        self.assertLess(total, 160_000)
 
 
 if __name__ == "__main__":

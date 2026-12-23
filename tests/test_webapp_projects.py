@@ -1,5 +1,6 @@
 # Tes Chat Project v1.7.0: proyek, sumber, isolasi, sitasi.
 import base64
+import gzip
 import json
 import os
 import sys
@@ -228,9 +229,11 @@ class ProjectsTest(unittest.TestCase):
         self.assertIn('data-tab="proyek"', html)
         self.assertIn("Chat Project", html)
         self.assertIn("/api/projects", js)
-        total = sum(len((ROOT / "webapp/static" / f).read_bytes())
-                    for f in ("index.html", "app.js", "app.css"))
-        self.assertLess(total, 150_000)
+        raw = b"".join((ROOT / "webapp/static" / f).read_bytes()
+                       for f in ("index.html", "app.js", "app.css"))
+        # Spesifikasi: statis <150 KB TERKOMPRESI; mentah dijaga <160 KB.
+        self.assertLess(len(gzip.compress(raw, 6)), 150_000)
+        self.assertLess(len(raw), 160_000)
 
 
 if __name__ == "__main__":

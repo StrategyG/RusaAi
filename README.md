@@ -72,3 +72,26 @@ terverifikasi disk. Tes: `tests/test_studio_bridge.py`.
 ## Hybrid Reasoning (orchestrator lokal + model besar finishing)
 
 RusaAi bekerja di lokal (routing T0-T4, policy, audit, SOUL/memori, tool deterministik). Reasoning berat hanya dikerjakan model AI besar di tahap finishing berdasarkan kebutuhan: tugas sederhana tetap lokal, tugas kompleks/keyakinan lokal rendah dieskalasi sekali dengan paket ter-redaksi. Model besar tidak mengeksekusi tool dan tidak menerima rahasia. Tanpa model besar terkonfigurasi statusnya `BLOCKED_NEEDS_BIG_MODEL` dengan paket siap serah. Adapter HTTP opt-in: `allow_external=True` + env `RUSA_BIG_MODEL_URL`/`RUSA_BIG_MODEL` (kunci hanya dari env sesaat, tidak disimpan). Lihat `docs/HYBRID.md`.
+
+## Integrasi payung StrategyG + gerbang layak deploy
+
+RusaAi adalah orchestrator lokal dalam payung StrategyG; Verity MCP
+dan Zero-Cost Studio MCP adalah layanan/repo terpisah di VPS (UI hanya
+klien lewat gateway backend lokal, token tidak ke browser). Mode Flow
+(premium): VPS sendiri untuk kedua MCP + worker berat + jadwal —
+belum terverifikasi hidup, status jujur NOT VERIFIED.
+
+Instal → jalan → uji (Python >= 3.10, tanpa GPU, Rp0, stdlib):
+
+```bash
+python3 -m unittest discover -s tests   # tes penuh
+python3 scripts/cek_rahasia.py .        # pindai rahasia: 0 temuan
+python3 scripts/uji_pc_hp.py            # uji satu perintah mesin target
+./jalankan-aplikasi.sh                  # UI lokal 127.0.0.1
+```
+
+Gerbang layak deploy, backup/restore, rollback, health, degradasi
+jujur: `docs/DEPLOY-GATE.md`. Uji PC i5/HP nyata: `docs/UJI-PC-HP.md`.
+Keamanan: `SECURITY.md`. Kontribusi/branch/PR: `CONTRIBUTING.md`.
+Lisensi repo belum diputuskan pemilik (`LICENSE-NOTE.md`) — belum
+boleh dijual/dipublikasikan sebagai produk berlisensi.

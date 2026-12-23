@@ -1,5 +1,8 @@
 """Mesin jadwal pengerjaan lokal RusaAi (v1.5.0).
 
+Target jadwal: orchestrator, worker, atau agent proyek langsung
+(target_type="agent_proyek" + project_id + agent_id; eksekusi lewat
+projects.assign_agent, bukan lewat chat, isolasi sumber agent tetap).
 Jadwal hanya berjalan saat aplikasi/backend lokal hidup; tidak ada
 klaim berjalan saat PC mati. Jadwal bersifat AUTONOMUS: saat waktunya tiba RusaAi sendiri
 memulai tugas ke worker/orchestrator tanpa klik user, memantau
@@ -111,6 +114,25 @@ def _validate(data, partial=False):
         if level not in REASONING:
             raise ValueError("reasoning_level tidak valid")
         out["reasoning_level"] = level
+    if not partial or "target_type" in data or "project_id" in data \
+            or "agent_id" in data:
+        ttype = data.get("target_type") or (
+            "agent_proyek" if data.get("agent_id") else
+            "orchestrator" if (data.get("worker_id") or "orchestrator")
+            == "orchestrator" else "worker")
+        if ttype not in ("orchestrator", "worker", "agent_proyek"):
+            raise ValueError("target_type harus orchestrator/worker/agent_proyek")
+        out["target_type"] = ttype
+        for key in ("project_id", "agent_id"):
+            val = data.get(key)
+            if val is not None and (not isinstance(val, str) or len(val) > 64):
+                raise ValueError(key + " tidak valid")
+            out[key] = val or None
+        if ttype == "agent_proyek" and not (out["project_id"]
+                                            and out["agent_id"]):
+            raise ValueError("jadwal agent proyek wajib project_id + agent_id")
+        if ttype != "agent_proyek":
+            out["project_id"] = out["agent_id"] = None
     if "enabled" in data:
         if not isinstance(data["enabled"], bool):
             raise ValueError("enabled wajib boolean")
@@ -152,12 +174,30 @@ def schedules_payload():
                 "reports": state.get("orchestrator_reports", [])[-50:]}
 
 
+def _resolve_agent_target(state, fields):
+    """Validasi agent proyek ada; kembalikan label target jujur."""
+    if fields.get("target_type") != "agent_proyek":
+        return "Orchestrator" if fields.get("target_type") == "orchestrator" \
+            else "Worker " + str(fields.get("worker_id"))
+    project = next((x for x in state.get("projects") or []
+                    if x.get("id") == fields.get("project_id")), None)
+    if project is None:
+        raise ValueError("proyek target jadwal tidak ditemukan")
+    agent = next((x for x in project.get("agents") or []
+                  if x.get("id") == fields.get("agent_id")), None)
+    if agent is None:
+        raise ValueError("agent proyek target jadwal tidak ditemukan "
+                         "di proyek itu (isolasi antarproyek)")
+    return "Agent proyek %s (%s)" % (agent["name"], project["name"])
+
+
 def create_schedule(data, now=None):
     now = _now() if now is None else int(now)
     fields = _validate(data)
     with _LOCK:
         state = load_state()
         schedules, _ = _schedules(state)
+        fields["target_label"] = _resolve_agent_target(state, fields)
         schedule = {"id": _id("j"), **fields,
                     "enabled": fields.get("enabled", True),
                     "created_at": now, "last_run_at": None,
@@ -176,6 +216,8 @@ def update_schedule(schedule_id, data, now=None):
         schedule = _find(state, schedule_id)
         if schedule is None:
             raise ValueError("jadwal tidak ditemukan")
+        merged = {**schedule, **fields}
+        fields["target_label"] = _resolve_agent_target(state, merged)
         schedule.update(fields)
         schedule["next_run_at"] = _next_for(schedule, now)
         save_state(state)
@@ -265,7 +307,36 @@ def _execute(schedule, slot_at, processor_factory, manual=False, attempt=0, catc
             return {"ok": False, "run": run, "schedule": _public(current)}
     processor = processor_factory(schedule["reasoning_level"])
     try:
-        if schedule["worker_id"] == "orchestrator":
+        if schedule.get("target_type") == "agent_proyek":
+            from . import projects as projects_mod
+            result = projects_mod.assign_agent(
+                schedule["project_id"], schedule["agent_id"],
+                schedule["task"],
+                idempotency_key="jadwal:" + slot_key +
+                (":manual:" + uuid.uuid4().hex[:8] if manual else ""))
+            handoff = result.get("handoff") or {}
+            evidence = {"target_type": "agent_proyek",
+                        "project_id": schedule["project_id"],
+                        "agent_id": schedule["agent_id"],
+                        "target_label": schedule.get("target_label"),
+                        "agent_status": result.get("status"),
+                        "deduplicated": bool(result.get("deduplicated")),
+                        "sources": [e.get("citation") or e.get("source")
+                                    for e in handoff.get("evidence") or []],
+                        "qc": handoff.get("qc"),
+                        "source": "agent proyek langsung (bukan chat)"}
+            if result.get("ok"):
+                status = "PASS"
+                reason = ("dijalankan agent proyek langsung; hasil "
+                          "menunggu QC terpisah")
+            elif result.get("status") in (
+                    "BLOCKED_MENUNGGU_PERSETUJUAN", "DITOLAK_NONAKTIF"):
+                status = "BLOCKED"
+                reason = result.get("detail") or result["status"]
+            else:
+                status = "FAIL"
+                reason = result.get("detail") or "agent proyek gagal"
+        elif schedule["worker_id"] == "orchestrator":
             result = processor(schedule["task"])
             meta = result.get("meta") or {}
             evidence = {"tier": meta.get("tier"),
