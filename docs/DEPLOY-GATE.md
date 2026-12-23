@@ -9,7 +9,7 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 | # | Butir gerbang | Kriteria PASS | Status | Bukti |
 |---|---|---|---|---|
 | 1 | Instal bersih clone segar | Pohon segar, Python >=3.10 stdlib, tes+health jalan tanpa state lama | PASS (staging bersih lokal) | Drill salinan bersih di bawah; clone GitHub segar di mesin target NOT VERIFIED |
-| 2 | CI hijau | Workflow GitHub Actions hijau di head PR | PASS (PR #132) | Head da94c9c CI 4/4 hijau 23 Des, merge 4496d163 ke branch basis; PR perbaikan berikutnya wajib hijau lagi sebelum merge |
+| 2 | CI hijau | Workflow GitHub Actions hijau di head PR + push branch basis/main | PASS head PR #133; trigger push diperbaiki PR ini, NOT VERIFIED sampai run push basis/main nyata | PR #133 ter-merge 15245012 (tes 166/166, CI head 4/4) tetapi CI merge commit basis tidak terpicu: trigger lama hanya feat/**/fix/**/integrasi-**. Kini branches mencakup main + StrategyG/RusaAi + pull_request (YAML valid, tes regresi); bukti run push menunggu sesudah merge PR ini |
 | 3 | Tes penuh | `python3 -m unittest discover -s tests` 0 gagal | PASS lokal | Angka di bawah |
 | 4 | Keamanan/pindai rahasia | `scripts/cek_rahasia.py` 0 temuan; bind loopback bawaan; LAN opt-in wajib token; token MCP tidak ke browser | PASS | 0 temuan; tes UI/server |
 | 5 | Backup+restore drill | Backup state uji, restore, hash+isi cocok; backup rusak ditolak | PASS | Drill CLI + tes otomatis |
@@ -25,7 +25,8 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 
 ## Bukti drill (diperbarui saat commit ini dibuat)
 
-- Tes penuh lokal: 166/166 lolos 23 Des malam (`python3 -m unittest discover -s tests`, termasuk 16 tes regresi LAN/prefs/label/state-rusak/audit P0-P1). Pindai rahasia 0 temuan. Matriks fitur: `docs/MATRIKS-FITUR.md`.
+- Soak PROXY VM 23 Des malam (`scripts/soak_proxy_vm.py --rounds 200`, laporan `docs/SOAK-PROXY-VM-2026-12-23.json`): 1.672 request chat/task/jadwal/template/project dalam 13,94 dtk, 0 error, latensi semua p50 7,0 ms p95 14,53 ms, RSS 23,99→27,73 MB; backup di tengah jalan lalu mutasi penanda, restore, server jalan lagi: hitungan state sama persis (workers 3, tasks 50, schedules 0, templates 5, projects 10) dan penanda hilang. Label jujur: proxy VM pengembang, BUKAN bukti PC i5/HP target (butir 11 tetap NOT VERIFIED).
+- Tes penuh lokal: 166/166 lolos 23 Des malam (PR #133, basis 15245012); tes PR ini 170/170 lolos (166 + 4 regresi CI trigger/launcher/soak/formulir). Pindai rahasia 0 temuan. Matriks fitur: `docs/MATRIKS-FITUR.md`.
 - Instal bersih: salinan pohon tanpa state/`__pycache__` di folder
   sementara, tes + `uji_pc_hp.py --cepat` dijalankan dari sana.
 - Backup/restore: `scripts/backup_state.py` atas state uji lokal;
@@ -51,6 +52,14 @@ Tes lokal 150/150. Run Actions head da94c9c terbukti 4/4 hijau
 23 Des 2026 dan PR #132 ter-merge ke branch basis (4496d163),
 jadi butir 2 PASS untuk PR itu; setiap PR berikutnya dinilai dari
 run head-nya sendiri, bukan dari tes lokal.
+PR #133 ter-merge ke branch basis sebagai 15245012 dengan CI head
+4/4, tetapi merge commit itu tidak memicu CI karena trigger push
+lama tidak mencakup `StrategyG/RusaAi` (juga tidak `main`). PR ini
+menambah keduanya; salinan persis workflow ada di
+`docs/ci-workflow.yml` bila push `.github/workflows/` ditolak scope
+token (pasang lewat web UI pemilik, satu langkah: salin isi file itu
+ke `.github/workflows/ci.yml` di branch basis). Status trigger push
+basis/main: NOT VERIFIED sampai run nyata sesudah merge terlihat.
 
 ## Prosedur rollback
 

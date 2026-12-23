@@ -1,0 +1,73 @@
+{
+  "label": "PROXY VM pengembang — BUKAN bukti PC i5/HP target",
+  "python": "3.12.3",
+  "os": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+  "rounds": 200,
+  "total_requests": 1672,
+  "duration_sec": 13.94,
+  "errors": 0,
+  "error_detail": [],
+  "latency_ms": {
+    "cek": {
+      "n": 12,
+      "p50": 2.99,
+      "p95": 39.34,
+      "max": 39.34
+    },
+    "chat": {
+      "n": 200,
+      "p50": 6.54,
+      "p95": 10.65,
+      "max": 29.83
+    },
+    "jadwal": {
+      "n": 400,
+      "p50": 7.83,
+      "p95": 14.57,
+      "max": 53.22
+    },
+    "project": {
+      "n": 260,
+      "p50": 3.32,
+      "p95": 12.29,
+      "max": 25.1
+    },
+    "task": {
+      "n": 400,
+      "p50": 8.41,
+      "p95": 16.15,
+      "max": 47.97
+    },
+    "template": {
+      "n": 400,
+      "p50": 7.72,
+      "p95": 14.92,
+      "max": 60.75
+    }
+  },
+  "latency_all_ms": {
+    "p50": 7.0,
+    "p95": 14.53,
+    "mean": 7.86
+  },
+  "rss_mb_awal": 23.99,
+  "rss_mb_puncak": 27.73,
+  "backup_restore_tengah_jalan": {
+    "ok": true,
+    "counts_sebelum": {
+      "workers": 3,
+      "tasks": 50,
+      "schedules": 0,
+      "templates": 5,
+      "projects": 10
+    },
+    "counts_sesudah_restore": {
+      "workers": 3,
+      "tasks": 50,
+      "schedules": 0,
+      "templates": 5,
+      "projects": 10
+    }
+  },
+  "pass": true
+}
