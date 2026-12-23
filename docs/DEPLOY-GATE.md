@@ -9,7 +9,7 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 | # | Butir gerbang | Kriteria PASS | Status | Bukti |
 |---|---|---|---|---|
 | 1 | Instal bersih clone segar | Pohon segar, Python >=3.10 stdlib, tes+health jalan tanpa state lama | PASS (staging bersih lokal) | Drill salinan bersih di bawah; clone GitHub segar di mesin target NOT VERIFIED |
-| 2 | CI hijau | Workflow GitHub Actions hijau di head PR | BLOCKED | Lihat catatan CI di bawah |
+| 2 | CI hijau | Workflow GitHub Actions hijau di head PR | MENUNGGU RUN | CI terpasang via web UI 23 Des; run pertama merah (pytest), diperbaiki — lihat catatan CI |
 | 3 | Tes penuh | `python3 -m unittest discover -s tests` 0 gagal | PASS lokal | Angka di bawah |
 | 4 | Keamanan/pindai rahasia | `scripts/cek_rahasia.py` 0 temuan; bind loopback; token tidak ke browser | PASS | 0 temuan; tes UI/server |
 | 5 | Backup+restore drill | Backup state uji, restore, hash+isi cocok; backup rusak ditolak | PASS | Drill CLI + tes otomatis |
@@ -20,12 +20,12 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 | 10 | Lisensi dinyatakan apa adanya | Lisensi final diputuskan pemilik | BLOCKED | `LICENSE-NOTE.md`: belum diputuskan; belum boleh dijual |
 | 11 | Uji PC i5/HP nyata | `scripts/uji_pc_hp.py` PASS di mesin target + audit visual | NOT VERIFIED | Menunggu user menjalankan di PC/HP |
 | 12 | VPS Mode Flow + endpoint MCP | Endpoint+auth terbukti probe TERHUBUNG | NOT VERIFIED | Belum ada endpoint; degradasi partial_or_blocked |
-| 13 | Model besar reasoning | Penyedia+key terkonfigurasi, finishing teruji | BLOCKED | BLOCKED_NEEDS_BIG_MODEL |
+| 13 | Model besar reasoning | Jalur manual tanpa API terbukti satu putaran nyata user (ChatGPT/Claude/Gemini) | NOT VERIFIED | Bridge manual terbangun+teruji fixture; belum ada impor nyata; jalur env/API tetap BLOCKED_NEEDS_BIG_MODEL |
 | 14 | Merge + publikasi | Perintah eksplisit pemilik | BLOCKED | PR draft; menunggu keputusan |
 
 ## Bukti drill (diperbarui saat commit ini dibuat)
 
-- Tes penuh lokal: 112/112 lolos (`python3 -m unittest discover -s tests`), naik dari baseline 105; 7 tes baru celah deploy.
+- Tes penuh lokal: 150/150 lolos (`python3 -m unittest discover -s tests`): 112 webapp + 16 tes lama basis terkonversi unittest + 7 audit tombol + 6 bridge model besar manual + penyesuaian. Pindai rahasia 0 temuan.
 - Instal bersih: salinan pohon tanpa state/`__pycache__` di folder
   sementara, tes + `uji_pc_hp.py --cepat` dijalankan dari sana.
 - Backup/restore: `scripts/backup_state.py` atas state uji lokal;
@@ -39,17 +39,16 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 
 ## Catatan CI
 
-Workflow CI (salinan terverifikasi: `docs/ci-workflow.yml`, YAML
-valid, perintah tes/health terbukti jalan lokal persis) menjalankan
-pindai rahasia, tes penuh Python 3.10+3.12, dan health check, tanpa
-secret. Pemasangan ke `.github/workflows/ci.yml` lewat PAT scope
-`repo` ditolak GitHub (HTTP 404 pada create-tree, 23 Des 2026) —
-butir 2 BLOCKED sampai dipasang lewat jalur sah persis ini: buka
-repo StrategyG/RusaAi di web UI sesi pemilik → branch
-feat/rusaai-webapp-v1.7.0 → Add file → Create new file →
-`.github/workflows/ci.yml` → tempel isi `docs/ci-workflow.yml` →
-commit ke branch itu (atau token ber-scope `workflow`). Sesudah itu
-run Actions harus hijau; jangan klaim CI hijau dari tes lokal.
+Workflow CI terpasang ke `.github/workflows/ci.yml` lewat web UI
+sesi pemilik 23 Des 2026 (commit 05a96c9). Run pertama MERAH
+4/4: `ModuleNotFoundError: pytest` pada 3 file tes lama basis
+(test_audit_integrity, test_local_model_cpu, test_soul_accounts)
+yang gaya pytest sehingga unittest tidak pernah menjalankannya.
+Perbaikan: ketiganya dikonversi ke unittest stdlib murni (16 tes
+nyata kini jalan, asersi dipertahankan), UI dirapikan + audit
+tombol (docs/AUDIT-TOMBOL.md), bridge model besar tanpa API.
+Tes lokal 150/150. Butir 2 PASS hanya sesudah run Actions di head
+perbaikan terbukti hijau — jangan klaim dari tes lokal.
 
 ## Prosedur rollback
 

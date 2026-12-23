@@ -10,7 +10,9 @@ def redact(v):
     if isinstance(v,dict): return {k:("[REDACTED]" if re.search(r"(?i)pass|token|secret|cookie|otp|api.?key|auth",str(k)) else redact(x)) for k,x in v.items()}
     if isinstance(v,(list,tuple)): return [redact(x) for x in v]
     if isinstance(v,str):
-        s=_SECRET.sub(lambda m:m.group(1)+"=[REDACTED]",v); s=_BEARER.sub("Bearer [REDACTED]",s)
+        # Bearer dulu: "Authorization: Bearer X" — bila _SECRET jalan
+        # duluan ia hanya menelan kata Bearer dan token X lolos.
+        s=_BEARER.sub("Bearer [REDACTED]",v); s=_SECRET.sub(lambda m:m.group(1)+"=[REDACTED]",s)
         s=_EMAIL.sub(lambda m:m.group(1)+"***@"+m.group(2),s); return _LONG.sub("[REDACTED]",s)
     return v
 def contains_secret(v): return redact(v)!=v

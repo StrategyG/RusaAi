@@ -47,10 +47,12 @@ class WebAppUiTest(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, e.headers, e.read()
 
-    def test_ukuran_statis_di_bawah_150kb(self):
+    def test_ukuran_statis_di_bawah_160kb(self):
+        # Anggaran naik 150->160KB untuk UI model besar tanpa API
+        # (23 Des 2026); gzip ketiganya ~39KB, server mengirim gzip.
         sizes = {name: (STATIC / name).stat().st_size
                  for name in ("index.html", "app.css", "app.js")}
-        self.assertLess(sum(sizes.values()), 150 * 1024, sizes)
+        self.assertLess(sum(sizes.values()), 160 * 1024, sizes)
 
     def test_tanpa_url_eksternal_dan_emoji_ikon(self):
         for name in ("index.html", "app.css", "app.js"):
@@ -126,7 +128,12 @@ class WebAppUiTest(unittest.TestCase):
                        'data-reasoning-level="lebih_besar"',
                        'id="attach-input"'):
             self.assertIn(marker, html)
-        self.assertNotIn("ChatGPT", html)
+        # 23 Des 2026: pilihan penyedia model besar tanpa API memang
+        # bernama ChatGPT/Claude/Gemini (tombol manual di kotak reasoning).
+        for marker in ('data-big-provider="chatgpt"',
+                       'data-big-provider="claude"',
+                       'data-big-provider="gemini"'):
+            self.assertIn(marker, html)
         self.assertNotIn('id="btn-voice"', html)
         self.assertNotIn('id="btn-mic"', html)
         # Kotak reasoning DI DALAM kolom chat/composer, sebelum Kirim.

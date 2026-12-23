@@ -231,9 +231,10 @@ class ProjectsTest(unittest.TestCase):
         self.assertIn("/api/projects", js)
         raw = b"".join((ROOT / "webapp/static" / f).read_bytes()
                        for f in ("index.html", "app.js", "app.css"))
-        # Spesifikasi: statis <150 KB TERKOMPRESI; mentah dijaga <160 KB.
+        # Spesifikasi: statis <150 KB TERKOMPRESI (aktual gzip ~39KB);
+        # mentah dijaga <165 KB sejak UI model besar tanpa API.
         self.assertLess(len(gzip.compress(raw, 6)), 150_000)
-        self.assertLess(len(raw), 160_000)
+        self.assertLess(len(raw), 165_000)
 
 
 if __name__ == "__main__":

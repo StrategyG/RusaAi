@@ -51,6 +51,7 @@ from . import flow as flow_mod  # noqa: E402
 from . import templates as templates_mod  # noqa: E402
 from . import projects as projects_mod  # noqa: E402
 from . import mentions as mentions_mod  # noqa: E402
+from . import big_model_manual as big_manual_mod  # noqa: E402
 from .features import (  # noqa: E402
     MODES, REASONING_LEVELS, big_model_status, compose_answer,
     infer_tool, load_state,
@@ -247,6 +248,7 @@ def app_health():
                       ("verity_mcp", "zero_cost_studio_mcp", "studio_bridge")}
     out["model_local"] = model_status()
     out["big_model"] = big_model_status()
+    out["big_model_manual"] = big_manual_mod.manual_status()
     out["deployment"] = {
         "mode": "RusaAi lokal; Verity MCP + Zero-Cost Studio MCP remote (VPS)",
         "rusaai": {"location": "lokal", "source": "lokal",
@@ -581,7 +583,12 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/prefs":
                 self._json(200, {"ok": True, "prefs": load_state()})
             elif path == "/api/big-model":
-                self._json(200, {"ok": True, "big_model": big_model_status()})
+                self._json(200, {"ok": True, "big_model": big_model_status(),
+                                 "big_model_manual":
+                                     big_manual_mod.manual_status()})
+            elif path == "/api/big-model/manual":
+                self._json(200, {"ok": True,
+                                 **big_manual_mod.manual_status()})
             elif path == "/api/model":
                 self._json(200, {"ok": True, "model_local": model_status()})
             elif path == "/api/manifest":
@@ -605,9 +612,21 @@ class Handler(BaseHTTPRequestHandler):
                 templates_mod.MAX_IMPORT_BYTES + 1024
                 if path == "/api/templates/import"
                 else 1500000 if path == "/api/projects/sources"
+                else 65536 if path == "/api/big-model/manual/import"
+                else 32768 if path == "/api/big-model/manual/packet"
                 else MAX_BODY)
             if path == "/api/chat":
                 self._json(200, chat_payload(data))
+            elif path == "/api/big-model/manual/packet":
+                self._json(200, big_manual_mod.create_packet(
+                    data.get("provider", ""),
+                    data.get("task", data.get("message", "")),
+                    local_draft=data.get("local_draft", ""),
+                    reasoning_level=data.get("reasoning_level")))
+            elif path == "/api/big-model/manual/import":
+                self._json(200, big_manual_mod.import_answer(
+                    data.get("provider", ""), data.get("model", ""),
+                    data.get("answer", data.get("text", ""))))
             elif path == "/api/plugins/toggle":
                 enabled = data.get("enabled")
                 if not isinstance(enabled, bool):

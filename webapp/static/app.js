@@ -13,6 +13,7 @@ function post(path, body, signal) {
 }
 function el(tag, cls, text) {
   const n = document.createElement(tag);
+  if (tag === "button") n.type = "button";
   if (cls) n.className = cls;
   if (text !== undefined) n.textContent = text;
   return n;
@@ -73,8 +74,13 @@ async function loadHealth() {
       (flowLbl.degradation ? " · " + flowLbl.degradation : ""),
       flowLbl.premium_active ? "ok" : "warn");
     setPill("pill-model", "Model lokal: " + modelStatus, stateOf(modelStatus));
+    const manualProviders = (h.big_model_manual && h.big_model_manual.providers) || [];
+    if (manualProviders.length) bigManualProviders = manualProviders;
+    const manualSel = manualProviders.find((x) => x.id === bigProvider());
     setPill("pill-big", "Reasoning model besar: " + bigStatus +
-      (h.big_model && h.big_model.model ? " (" + h.big_model.model + ")" : ""), stateOf(bigStatus));
+      (h.big_model && h.big_model.model ? " (" + h.big_model.model + ")" : "") +
+      (manualSel ? " · " + manualSel.label + " manual tanpa API: " + manualSel.status_label : ""),
+      manualSel && manualSel.status === "terhubung_terbukti" ? "ok" : stateOf(bigStatus));
 
     const rusaChecks = document.querySelector("#card-rusaai [data-checks]");
     rusaChecks.replaceChildren();
@@ -174,7 +180,10 @@ async function loadInfo() {
   } catch (e) { /* status utama sudah dilaporkan loadHealth */ }
 }
 
-$("btn-refresh").addEventListener("click", () => { loadHealth(); loadInfo(); });
+$("btn-refresh").addEventListener("click", () => {
+  loadHealth(); loadInfo();
+  if (!$("right-panel").hidden) loadRightPanel();
+});
 
 $("btn-route").addEventListener("click", async () => {
   const btn = $("btn-route"); btn.disabled = true;
@@ -225,24 +234,32 @@ $("btn-policy-remote").addEventListener("click", async () => {
 });
 
 $("btn-manifest").addEventListener("click", async () => {
-  const r = await api("/api/manifest");
-  if (r.error && r.checked === undefined)
-    return showResult("manifest-result", "GAGAL", "bad", [["error", r.error]]);
-  showResult("manifest-result", r.ok ? "MANIFEST COCOK" : "MANIFEST TIDAK COCOK",
-    r.ok ? "ok" : "warn",
-    [["sumber", r.source || "lokal (uji)"], ["file terperiksa", r.checked],
-     ["masalah", (r.bad && r.bad.length) ? r.bad.join(", ") : "tidak ada"],
-     ["catatan", r.ok ? "semua hash cocok" :
-       "di bundle pengembangan, file yang berubah belum ter-commit memang tidak cocok — ini dilaporkan apa adanya"],
-     ["biaya", "Rp" + r.cost]]);
+  const btn = $("btn-manifest"); btn.disabled = true;
+  try {
+    const r = await api("/api/manifest");
+    if (r.error && r.checked === undefined)
+      return showResult("manifest-result", "GAGAL", "bad", [["error", r.error]]);
+    showResult("manifest-result", r.ok ? "MANIFEST COCOK" : "MANIFEST TIDAK COCOK",
+      r.ok ? "ok" : "warn",
+      [["sumber", r.source || "lokal (uji)"], ["file terperiksa", r.checked],
+       ["masalah", (r.bad && r.bad.length) ? r.bad.join(", ") : "tidak ada"],
+       ["catatan", r.ok ? "semua hash cocok" :
+         "di bundle pengembangan, file yang berubah belum ter-commit memang tidak cocok — ini dilaporkan apa adanya"],
+       ["biaya", "Rp" + r.cost]]);
+  } catch (e) { showResult("manifest-result", "GAGAL", "bad",
+    [["error", e.message]]); } finally { btn.disabled = false; }
 });
 
 $("btn-cost").addEventListener("click", async () => {
-  const r = await api("/api/cost");
-  showResult("manifest-result", "Rp" + r.cost, "ok",
-    [["sumber", r.source || "lokal (uji)"], ["mata uang", r.currency], ["panggilan keluar", r.external_calls],
-     ["API berbayar", (r.paid_apis || []).length ? r.paid_apis.join(", ") : "tidak ada"],
-     ["catatan", r.note || ""]]);
+  const btn = $("btn-cost"); btn.disabled = true;
+  try {
+    const r = await api("/api/cost");
+    showResult("manifest-result", "Rp" + r.cost, "ok",
+      [["sumber", r.source || "lokal (uji)"], ["mata uang", r.currency], ["panggilan keluar", r.external_calls],
+       ["API berbayar", (r.paid_apis || []).length ? r.paid_apis.join(", ") : "tidak ada"],
+       ["catatan", r.note || ""]]);
+  } catch (e) { showResult("manifest-result", "GAGAL", "bad",
+    [["error", e.message]]); } finally { btn.disabled = false; }
 });
 
 $("btn-eval").addEventListener("click", async () => {
@@ -260,19 +277,27 @@ $("btn-eval").addEventListener("click", async () => {
 loadHealth();
 loadInfo();
 
-for (const btn of document.querySelectorAll(".tabs [data-tab]")) {
-  btn.addEventListener("click", () => {
-    for (const b of document.querySelectorAll(".tabs [data-tab]"))
-      b.setAttribute("aria-selected", String(b === btn));
-    for (const name of ["chat", "dashboard", "plugin", "skill", "menu", "schedule"])
-      $("tab-" + name).hidden = name !== btn.dataset.tab;
-    if (btn.dataset.tab === "plugin") loadPlugins();
-    if (btn.dataset.tab === "flow") loadFlow();
-    if (btn.dataset.tab === "template") loadTemplates();
-    if (btn.dataset.tab === "proyek") loadProjects();
-    if (btn.dataset.tab === "skill") loadSkills();
-  });
+const PANELS = ["chat", "dashboard", "plugin", "skill", "flow", "template",
+                "proyek", "schedule", "menu"];
+function showTab(name) {
+  if (!PANELS.includes(name)) name = "chat";
+  for (const panel of PANELS) $("tab-" + panel).hidden = panel !== name;
+  for (const b of document.querySelectorAll(".tabs [data-tab]"))
+    b.setAttribute("aria-selected", String(b.dataset.tab === name));
+  for (const b of document.querySelectorAll(".bottom-nav [data-nav]")) {
+    if (b.dataset.nav === name) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  if (name === "plugin") loadPlugins();
+  if (name === "flow") loadFlow();
+  if (name === "template") loadTemplates();
+  if (name === "proyek") loadProjects();
+  if (name === "skill") loadSkills();
+  if (name === "schedule") loadSchedules();
+  if (name === "dashboard") { loadHealth(); loadInfo(); }
 }
+for (const btn of document.querySelectorAll(".tabs [data-tab]"))
+  btn.addEventListener("click", () => showTab(btn.dataset.tab));
 
 const CHAT_KEY = "rusaai-webapp-chats-v1";
 let chats = [];
@@ -521,13 +546,17 @@ function syncComposer() {
   ta.style.height = "auto";
   ta.style.height = Math.min(160, ta.scrollHeight) + "px";
   $("btn-send").disabled = !ta.value.trim() || !!chatAbort;
+  $("btn-send").title = chatAbort ? "Menunggu jawaban; pakai Berhenti untuk membatalkan"
+    : ta.value.trim() ? "Kirim pesan" : "Isi pesan dulu untuk mengaktifkan Kirim";
 }
 $("btn-new-chat").addEventListener("click", newChat);
 $("btn-send").addEventListener("click", sendChat);
 $("btn-stop").addEventListener("click", () => { if (chatAbort) chatAbort.abort(); });
 $("chat-text").addEventListener("input", syncComposer);
 $("chat-text").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); }
+  if (e.key === "Enter" && !e.shiftKey && $("mention-picker").hidden) {
+    e.preventDefault(); sendChat();
+  }
 });
 $("history-search").addEventListener("input", renderHistory);
 $("btn-orchestrator").addEventListener("click", () => { goTab("chat"); showOrchestrator(); renderMessages(); });
@@ -768,6 +797,7 @@ async function loadWorkers() {
     const opt = el("option", "", w.name + " (" + w.role + ")");
     opt.value = w.id; sel.appendChild(opt);
   }
+  const pr = await api("/api/projects").catch(() => ({ projects: [] }));
   for (const p of pr.projects || []) {
     const ag = await api("/api/projects/agents?project_id=" + encodeURIComponent(p.id));
     for (const a of ag.agents || []) {
@@ -776,6 +806,7 @@ async function loadWorkers() {
     }
   }
   if (prev) sel.value = prev;
+  syncAssign();
 }
 function showOrchestrator() {
   activeWorkerId = null;
@@ -848,7 +879,11 @@ async function openWorker(id) {
           if (!res.ok) alert(res.error || "QC gagal");
           await loadWorkers(); openWorker(id);
         });
-        row.append(sel, btn); box.appendChild(row);
+        row.append(sel, btn);
+        if (!sel.options.length)
+          row.appendChild(el("span", "note",
+            "Nonaktif: tidak ada worker QC terpisah; buat worker berperan qc dulu."));
+        box.appendChild(row);
       }
       frag.appendChild(box);
     }
@@ -899,28 +934,43 @@ async function assignByName(name, task) {
   }
   await assignAndProcess(w.id, task);
 }
+function syncAssign() {
+  const ready = !!$("assign-task").value.trim() && !!$("assign-worker").value;
+  $("btn-assign").disabled = !ready;
+  $("assign-reason").textContent = ready ? "" :
+    !$("assign-worker").value
+      ? "Pilih worker/agent tujuan dulu untuk mengaktifkan Tugaskan."
+      : "Isi tugas dulu untuk mengaktifkan Tugaskan.";
+}
 $("btn-assign").addEventListener("click", async () => {
   const task = $("assign-task").value.trim();
-  const workerId = $("assign-worker").value;
-  if (!task || !workerId) return;
-  $("assign-task").value = ""; $("btn-assign").disabled = true;
-  const w = workersState.workers.find(x => x.id === workerId);
+  const target = $("assign-worker").value;
+  if (!task || !target) return;
+  const label = $("assign-worker").selectedOptions[0].textContent;
+  $("assign-task").value = ""; syncAssign();
   const c = currentChat();
-  c.messages.push({ role: "user", text: "tugaskan " + (w ? w.name : workerId) + ": " + task });
+  c.messages.push({ role: "user", text: "tugaskan " + label + ": " + task });
   saveChats(); renderHistory();
   if (!activeWorkerId)
-    appendMessage("user", "tugaskan " + (w ? w.name : workerId) + ": " + task, null);
-  await assignAndProcess(workerId, task);
+    appendMessage("user", "tugaskan " + label + ": " + task, null);
+  if (target.startsWith("agent:")) {
+    const [, projectId, agentId] = target.split(":");
+    const r = await post("/api/projects/agents/assign",
+      { project_id: projectId, agent_id: agentId, task });
+    const note = r.ok === false
+      ? "Penugasan agent ditolak (" + (r.status || "gagal") + "): " +
+        (r.detail || r.error || "?")
+      : "Hasil agent " + label + " tercatat, menunggu QC terpisah.";
+    c.messages.push({ role: "assistant", text: note });
+    if (!activeWorkerId) appendMessage("assistant", note, null);
+    saveChats();
+  } else {
+    await assignAndProcess(target, task);
+  }
   if (activeWorkerId) openWorker(activeWorkerId);
 });
-$("assign-task").addEventListener("input", () => {
-  $("btn-assign").disabled = !$("assign-task").value.trim() ||
-    !$("assign-worker").value;
-});
-$("assign-worker").addEventListener("change", () => {
-  $("btn-assign").disabled = !$("assign-task").value.trim() ||
-    !$("assign-worker").value;
-});
+$("assign-task").addEventListener("input", syncAssign);
+$("assign-worker").addEventListener("change", syncAssign);
 $("assign-task").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); $("btn-assign").click(); }
 });
@@ -958,17 +1008,7 @@ function clearAttachment() {
   $("attach-input").value = "";
 }
 function goTab(name) {
-  const btn = document.querySelector('.tabs [data-tab="' + name + '"]');
-  if (btn) btn.click();
-  else for (const n of ["chat", "dashboard", "plugin", "skill", "menu", "schedule", "flow", "template", "proyek"])
-    $("tab-" + n).hidden = n !== name;
-  for (const b of document.querySelectorAll(".bottom-nav [data-nav]"))
-    b.removeAttribute("aria-current");
-  const navName = name === "chat" ? "chat" : name === "skill" ? "skill" :
-    name === "menu" ? "menu" : null;
-  if (name === "schedule") loadSchedules();
-  if (navName) document.querySelector(
-    '.bottom-nav [data-nav="' + navName + '"]').setAttribute("aria-current", "page");
+  showTab(name);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 for (const b of document.querySelectorAll(".bottom-nav [data-nav]")) {
@@ -1000,36 +1040,147 @@ function setReasoningLevel(level) {
   localStorage.setItem("rusaai-reasoning-level", level);
   syncReasoningBox();
 }
+let bigManualProviders = [];
+function bigProvider() {
+  const v = localStorage.getItem("rusaai-big-provider");
+  return ["chatgpt", "claude", "gemini"].includes(v) ? v : "chatgpt";
+}
+function bigProviderInfo(id) {
+  return bigManualProviders.find((x) => x.id === id) || null;
+}
 function syncReasoningBox() {
   const level = reasoningLevel();
   const big = $("pill-big").querySelector(".st-text").textContent;
   const blocked = big.includes("BLOCKED");
   const model = big.match(/\(([^)]+)\)/);
+  const sel = bigProviderInfo(bigProvider());
+  const manualSuffix = sel && sel.status === "terhubung_terbukti"
+    ? " · " + sel.label + " terhubung terbukti (manual)"
+    : sel && sel.status === "menunggu_jawaban"
+    ? " · menunggu jawaban " + sel.label : "";
   $("reasoning-active").textContent = REASONING_LABELS[level] +
-    (level !== "lokal" && blocked ? " · BLOCKED" :
+    (level !== "lokal" && manualSuffix ? manualSuffix :
+     level !== "lokal" && blocked ? " · BLOCKED" :
      level !== "lokal" && model ? " · " + model[1] : "");
   for (const b of document.querySelectorAll("[data-reasoning-level]"))
     b.setAttribute("aria-checked", String(b.dataset.reasoningLevel === level));
   for (const n of document.querySelectorAll("[data-level-note]")) {
     const big2 = n.closest("[data-reasoning-level]").dataset.reasoningLevel === "lebih_besar";
-    n.textContent = "paket teredaksi dikirim ke finishing model besar, tanpa akses tool · " +
-      (blocked ? "belum terhubung · BLOCKED_NEEDS_BIG_MODEL · " :
-      (model ? model[1] + " · " : "")) +
+    n.textContent = "paket teredaksi ke finishing model besar, tanpa akses tool · " +
+      (sel ? sel.label + " manual: " + sel.status_label + " · " :
+       blocked ? "jalur env BLOCKED_NEEDS_BIG_MODEL · " :
+       (model ? model[1] + " · " : "")) +
       "maks " + (big2 ? "4.096" : "1.024") + " token";
   }
-  $("reasoning-note").textContent = blocked
-    ? "Lokal saja: data tetap lokal. Reasoning: paket teredaksi dikirim ke finishing model besar, tanpa akses tool. Model besar belum terhubung — BLOCKED_NEEDS_BIG_MODEL; chat lokal tetap jalan."
-    : "Model besar terkonfigurasi" + (model ? " (" + model[1] + ")" : "") +
-      ". Tingkat menentukan anggaran token finishing; model besar tidak mengeksekusi tool.";
-  $("plus-think-note").textContent = blocked
-    ? "BLOCKED_NEEDS_BIG_MODEL — belum terkonfigurasi"
+  $("reasoning-note").textContent =
+    "Lokal saja: data tetap lokal. Reasoning: paket teredaksi ke finishing model besar, tanpa akses tool. " +
+    (blocked ? "Jalur env/API: BLOCKED_NEEDS_BIG_MODEL. " :
+     "Model besar env terkonfigurasi" + (model ? " (" + model[1] + ")" : "") + ". ") +
+    "Tanpa API: salin paket di bawah, login + kirim manual di situs resmi penyedia, lalu impor jawabannya" +
+    (sel ? " — " + sel.label + ": " + sel.status_label + "." : ".");
+  $("plus-think-note").textContent = sel
+    ? sel.label + " manual: " + sel.status_label
+    : blocked ? "BLOCKED_NEEDS_BIG_MODEL — jalur manual di kotak Model reasoning"
     : "reasoning lebih besar · maks 4.096 token";
 }
+function syncBigManualButtons() {
+  const sel = bigProviderInfo(bigProvider());
+  for (const b of document.querySelectorAll("[data-big-provider]")) {
+    b.setAttribute("aria-pressed", String(b.dataset.bigProvider === bigProvider()));
+    const info = bigProviderInfo(b.dataset.bigProvider), span = b.querySelector("[data-big-status]");
+    if (span) span.textContent = info ? info.status_label +
+      (info.last_import?.citation ? " · " + info.last_import.citation : "") : "memuat status…";
+  }
+  const hasTask = !!$("chat-text").value.trim();
+  $("btn-big-copy").disabled = !hasTask;
+  $("btn-big-copy").title = hasTask ? "Buat paket teredaksi dari pesan kolom chat lalu salin"
+    : "Isi pesan di kolom chat dulu; pesan itu jadi tugas paket teredaksi";
+  $("btn-big-open").disabled = !sel;
+  $("btn-big-open").title = sel ? "Buka situs resmi " + sel.label + " di tab baru; login + kirim manual"
+    : "Menunggu status penyedia dari server lokal";
+  const ready = !!($("big-import-model").value.trim() && $("big-import-answer").value.trim());
+  $("btn-big-import").disabled = !ready;
+  $("btn-big-import").title = ready ? "Simpan jawaban bersitasi penyedia + model + waktu"
+    : "Isi nama model dan jawaban dulu";
+}
+async function loadBigManual() {
+  try {
+    const r = await api("/api/big-model/manual");
+    if (!r.ok || !Array.isArray(r.providers)) throw new Error(r.error || "status tidak tersedia");
+    bigManualProviders = r.providers;
+    const sel = bigProviderInfo(bigProvider());
+    $("big-manual-note").textContent = sel ? sel.label + ": " + sel.status_label +
+      (sel.last_import?.citation ? " · impor terakhir: " + sel.last_import.citation : "") +
+      ". Tanpa API: RusaAi tidak login/mengirim untuk Anda." : "Status penyedia tidak tersedia.";
+  } catch (e) { $("big-manual-note").textContent = "Status penyedia gagal dimuat: " + e.message; }
+  syncBigManualButtons(); syncReasoningBox();
+}
+for (const b of document.querySelectorAll("[data-big-provider]"))
+  b.addEventListener("click", () => {
+    localStorage.setItem("rusaai-big-provider", b.dataset.bigProvider);
+    syncBigManualButtons(); syncReasoningBox(); loadBigManual();
+  });
+$("btn-big-copy").addEventListener("click", async () => {
+  const task = $("chat-text").value.trim();
+  if (!task) return syncBigManualButtons();
+  $("btn-big-copy").disabled = true;
+  try {
+    const r = await post("/api/big-model/manual/packet",
+      { provider: bigProvider(), task, reasoning_level: reasoningLevel() });
+    if (!r.ok) throw new Error(r.error || "paket gagal dibuat");
+    const box = $("big-packet-text"); box.value = r.packet_text; box.hidden = false;
+    let copied = false;
+    try { await navigator.clipboard.writeText(r.packet_text); copied = true; }
+    catch (e) { box.focus(); box.select(); }
+    $("big-manual-note").textContent = "Paket teredaksi " + r.provider.label + " dibuat (" +
+      r.created_at + "); status: " + r.provider.status_label + ". " + (copied
+        ? "Sudah tersalin — buka penyedia, login manual, tempel, kirim sendiri."
+        : "Clipboard gagal; salin manual dari kotak teks paket.");
+    await loadBigManual();
+  } catch (e) { $("big-manual-note").textContent = "Paket gagal: " + e.message; }
+  syncBigManualButtons();
+});
+$("btn-big-open").addEventListener("click", () => {
+  const sel = bigProviderInfo(bigProvider());
+  if (!sel) return syncBigManualButtons();
+  window.open(sel.url, "_blank", "noopener,noreferrer");
+  $("big-manual-note").textContent = "Tab " + sel.label +
+    " dibuka di situs resminya. Login + kirim paket manual di sana; RusaAi tidak mengakses akun Anda.";
+});
+$("btn-big-import-toggle").addEventListener("click", () => {
+  const form = $("big-import-form"); form.hidden = !form.hidden;
+  $("btn-big-import-toggle").setAttribute("aria-expanded", String(!form.hidden));
+  if (!form.hidden) $("big-import-model").focus();
+  syncBigManualButtons();
+});
+$("big-import-model").addEventListener("input", syncBigManualButtons);
+$("big-import-answer").addEventListener("input", syncBigManualButtons);
+$("chat-text").addEventListener("input", syncBigManualButtons);
+$("btn-big-import").addEventListener("click", async () => {
+  $("btn-big-import").disabled = true;
+  try {
+    const r = await post("/api/big-model/manual/import",
+      { provider: bigProvider(), model: $("big-import-model").value.trim(),
+        answer: $("big-import-answer").value });
+    if (!r.ok) throw new Error(r.error || "impor gagal");
+    const text = "Jawaban impor model besar — sitasi: " + r.citation + "\n\n" + r.import.answer +
+      (r.import.reasoning_summary ? "\n\nRingkasan reasoning: " + r.import.reasoning_summary : "");
+    currentChat().messages.push({ role: "assistant", text });
+    appendMessage("assistant", text, null); saveChats(); renderHistory();
+    $("big-import-answer").value = "";
+    $("big-manual-note").textContent = "Impor tersimpan bersitasi: " + r.citation +
+      ". Status " + r.provider.label + ": " + r.provider.status_label + ".";
+    await loadBigManual();
+  } catch (e) { $("big-manual-note").textContent = "Impor gagal: " + e.message; }
+  syncBigManualButtons();
+});
+loadBigManual();
 $("btn-reasoning").addEventListener("click", () => {
   const menu = $("reasoning-menu");
   menu.hidden = !menu.hidden;
   $("btn-reasoning").setAttribute("aria-expanded", String(!menu.hidden));
-  syncReasoningBox();
+  syncReasoningBox(); syncBigManualButtons();
+  if (!menu.hidden) loadBigManual();
 });
 for (const b of document.querySelectorAll("[data-reasoning-level]"))
   b.addEventListener("click", () => {
@@ -1053,8 +1204,10 @@ $("btn-plus").addEventListener("click", () => {
   syncReasoningBox();
 });
 document.addEventListener("click", (e) => {
-  if (!$("plus-menu").hidden && !e.target.closest(".composer"))
+  if (!$("plus-menu").hidden && !e.target.closest(".composer")) {
     $("plus-menu").hidden = true;
+    $("btn-plus").setAttribute("aria-expanded", "false");
+  }
 });
 for (const item of document.querySelectorAll("[data-plus]")) {
   item.addEventListener("click", () => {
@@ -1131,6 +1284,13 @@ async function loadSchedules() {
   for (const worker of (w.workers || []).filter(x => !x.archived)) {
     const opt = el("option", "", "Worker: " + worker.name);
     opt.value = worker.id; sel.appendChild(opt);
+  }
+  for (const p of pr.projects || []) {
+    const ag = await api("/api/projects/agents?project_id=" + encodeURIComponent(p.id));
+    for (const a of ag.agents || []) {
+      const opt = el("option", "", "Agent proyek: " + a.name + " (" + p.name + ")" + (a.enabled ? "" : " — nonaktif"));
+      opt.value = "agent:" + p.id + ":" + a.id; sel.appendChild(opt);
+    }
   }
   if (prev) sel.value = prev;
   box.replaceChildren();
@@ -1564,6 +1724,13 @@ $("btn-project-chat-new").addEventListener("click", async () => {
   if (r.chat) { $("project-chat-title").value = "";
     await openProject(prjActive); openProjectChat(r.chat.id); }
 });
+function syncProjectSend() {
+  const ready = !!$("project-chat-text").value.trim();
+  $("btn-project-send").disabled = !ready;
+  $("btn-project-send").title = ready ? "Kirim ke chat proyek"
+    : "Isi pertanyaan dulu untuk mengaktifkan Kirim";
+}
+$("project-chat-text").addEventListener("input", syncProjectSend);
 $("btn-project-send").addEventListener("click", async () => {
   const text = $("project-chat-text").value.trim();
   if (!text || !prjActive) return;
@@ -1576,7 +1743,7 @@ $("btn-project-send").addEventListener("click", async () => {
     mentions: takeMentions("project"),
     chat_id: prjChatActive, message: text,
     reasoning_level: reasoningLevel() });
-  $("project-chat-text").value = "";
+  $("project-chat-text").value = ""; syncProjectSend();
   if (r.ok === false) { $("project-note").textContent = "Gagal: " + (r.error || "?"); return; }
   await openProjectChat(prjChatActive);
 });

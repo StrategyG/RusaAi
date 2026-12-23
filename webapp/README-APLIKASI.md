@@ -223,6 +223,30 @@ model besar) dan ringkasan reasoning bila ada dari hasil nyata.
 bukan dummy mengaku reasoning. Status bisa dicek di `GET /api/big-model`
 (tanpa nilai kunci).
 
+### Model besar tanpa API (manual ChatGPT/Claude/Gemini)
+
+Keputusan pemilik 23 Des 2026: model besar juga bisa dipakai **tanpa
+API** dari kotak **Model reasoning** di composer. Alurnya manual dan
+jujur — RusaAi tidak login, tidak menyimpan kredensial/cookie/token
+sesi, tidak mengirim otomatis, dan tidak scraping:
+
+1. Pilih penyedia (ChatGPT/Claude/Gemini), tulis tugas di kolom chat,
+   klik **Salin paket teredaksi** (`POST /api/big-model/manual/packet`;
+   paket dari `HybridOrchestrator.build_packet`, ter-redaksi).
+2. Klik **Buka penyedia di tab baru** (hanya situs resmi
+   chatgpt.com/claude.ai/gemini.google.com), login dan kirim paket
+   sendiri di browser Anda.
+3. Klik **Impor jawaban**, tempel jawaban + nama model yang tampil di
+   penyedia (`POST /api/big-model/manual/import`). Impor tersimpan di
+   state lokal bersitasi penyedia + model + waktu dan tercatat di
+   audit log; jawaban tampil di chat dengan sitasinya.
+
+Status per penyedia (`GET /api/big-model/manual`) berasal dari catatan
+lokal nyata: **siap login manual** → **menunggu jawaban** (sesudah
+paket dibuat) → **terhubung terbukti** (hanya sesudah impor nyata
+tercatat). Jalur env/API di atas tetap terpisah dan tetap
+`BLOCKED_NEEDS_BIG_MODEL` bila belum dikonfigurasi.
+
 ## Pembaruan v1.2.1 — UI bersih premium + performa ringan
 
 Desain ulang tampilan tanpa mengubah fitur/label kejujuran v1.2.0:

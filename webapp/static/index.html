@@ -50,6 +50,8 @@
   <button type="button" role="tab" data-tab="flow" aria-selected="false">Mode Flow</button>
   <button type="button" role="tab" data-tab="template" aria-selected="false">Template</button>
   <button type="button" role="tab" data-tab="proyek" aria-selected="false">Proyek</button>
+  <button type="button" role="tab" data-tab="schedule" aria-selected="false">Terjadwal</button>
+  <button type="button" role="tab" data-tab="menu" aria-selected="false">Menu</button>
 </nav>
 
 <main>
@@ -78,7 +80,7 @@
       <input id="worker-role" type="text" maxlength="32" placeholder="produsen / qc / marketing / …">
       <label for="worker-charter">Charter singkat</label>
       <textarea id="worker-charter" rows="2" maxlength="500" placeholder="Tanggung jawab dan batas worker ini"></textarea>
-      <button type="submit" class="primary small">Buat worker</button>
+      <button type="submit" id="btn-worker-save" class="primary small">Buat worker</button>
       <p class="note" id="worker-form-note" aria-live="polite"></p>
     </form>
     <div class="status-list" id="chat-status" aria-label="Status komponen">
@@ -105,7 +107,8 @@
       <select id="assign-worker" aria-label="Worker tujuan"></select>
       <label class="sr-only" for="assign-task">Tugas untuk worker</label>
       <input id="assign-task" type="text" maxlength="2000" placeholder="Tugas untuk worker terpilih…">
-      <button id="btn-assign" type="button" class="primary small" disabled>Tugaskan</button>
+      <button id="btn-assign" type="button" class="primary small" disabled aria-describedby="assign-reason">Tugaskan</button>
+      <span class="note assign-reason" id="assign-reason" aria-live="polite">Isi tugas dulu untuk mengaktifkan Tugaskan.</span>
     </div>
     <p class="note assign-note">Atau dari chat orchestrator: <code>tugaskan Produksi: cek health komponen</code>. Handoff produksi wajib QC worker terpisah + bukti sebelum lolos.</p>
     <div id="worker-view" class="worker-view" hidden></div>
@@ -143,11 +146,30 @@
             <button type="button" role="menuitemradio" aria-checked="true" data-reasoning-level="lokal">Lokal saja<span>data tetap lokal · routing + policy deterministik, Rp0</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-reasoning-level="standar">Reasoning standar<span data-level-note>paket teredaksi dikirim ke finishing model besar, tanpa akses tool · maks 1.024 token</span></button>
             <button type="button" role="menuitemradio" aria-checked="false" data-reasoning-level="lebih_besar">Reasoning lebih besar<span data-level-note>paket teredaksi dikirim ke finishing model besar, tanpa akses tool · maks 4.096 token</span></button>
-            <p class="reasoning-note" id="reasoning-note">Model besar belum terhubung — BLOCKED_NEEDS_BIG_MODEL. Pilihan tersimpan lokal dan berlaku begitu env terkonfigurasi.</p>
+            <p class="reasoning-note" id="reasoning-note">Jalur env/API: BLOCKED_NEEDS_BIG_MODEL. Tanpa API di bawah: salin paket teredaksi, login + kirim manual di situs resmi, impor jawabannya.</p>
+            <div class="big-manual" role="group" aria-label="Model besar tanpa API, manual">
+              <p class="big-manual-title">Model besar tanpa API (manual)</p>
+              <p class="reasoning-note">Tanpa API key/kredensial/otomatisasi; “terhubung terbukti” hanya sesudah jawaban benar-benar diimpor.</p>
+              <button type="button" data-big-provider="chatgpt" aria-pressed="true">ChatGPT<span data-big-status>siap login manual</span></button>
+              <button type="button" data-big-provider="claude" aria-pressed="false">Claude<span data-big-status>siap login manual</span></button>
+              <button type="button" data-big-provider="gemini" aria-pressed="false">Gemini<span data-big-status>siap login manual</span></button>
+              <button type="button" id="btn-big-copy" disabled title="Isi pesan di kolom chat dulu; pesan itu jadi tugas paket teredaksi">Salin paket teredaksi<span>dari pesan di kolom chat</span></button>
+              <textarea id="big-packet-text" rows="4" readonly hidden aria-label="Paket teredaksi siap salin manual"></textarea>
+              <button type="button" id="btn-big-open" disabled title="Menunggu status penyedia dari server lokal">Buka penyedia di tab baru<span>login + kirim manual di situs resminya</span></button>
+              <button type="button" id="btn-big-import-toggle" aria-expanded="false" aria-controls="big-import-form">Impor jawaban<span>tempel jawaban penyedia + nama modelnya</span></button>
+              <div id="big-import-form" class="big-import-form" hidden>
+                <label for="big-import-model">Nama model (yang tampil di penyedia)</label>
+                <input id="big-import-model" type="text" maxlength="128" autocomplete="off" placeholder="nama model di situs penyedia">
+                <label for="big-import-answer">Jawaban penyedia</label>
+                <textarea id="big-import-answer" rows="4" maxlength="20000" placeholder="Tempel jawaban penyedia di sini"></textarea>
+                <button type="button" id="btn-big-import" disabled title="Isi nama model dan jawaban dulu">Simpan impor bersitasi</button>
+              </div>
+              <p class="reasoning-note" id="big-manual-note" aria-live="polite">Memuat status penyedia dari server lokal…</p>
+            </div>
           </div>
         </div>
         <button id="btn-stop" type="button" class="send stop" aria-label="Berhenti menunggu jawaban" hidden>Berhenti</button>
-        <button id="btn-send" type="button" class="primary send" aria-label="Kirim pesan" disabled>Kirim</button>
+        <button id="btn-send" type="button" class="primary send" aria-label="Kirim pesan" disabled title="Isi pesan dulu untuk mengaktifkan Kirim">Kirim</button>
       </div>
       <div class="composer-row">
         <label class="sr-only" for="chat-mode">Mode</label>
@@ -159,7 +181,7 @@
       </div>
       <details class="composer-note">
         <summary>Tentang mode &amp; model</summary>
-        <p id="big-model-note">Otomatis = routing + policy. Model besar hanya untuk tugas kompleks/keyakinan lokal rendah, paket teredaksi, tidak mengeksekusi tool. Tanpa konfigurasi env statusnya BLOCKED_NEEDS_BIG_MODEL dan chat lokal tetap jalan. Jawaban adalah jawaban deterministik RusaAi dari routing + policy nyata, bukan model bahasa, selama model lokal belum terhubung/teruji. Enter kirim, Shift+Enter baris baru.</p>
+        <p id="big-model-note">Otomatis = routing + policy. Model besar hanya untuk tugas kompleks/keyakinan lokal rendah, paket teredaksi, tidak mengeksekusi tool. Tanpa env/API status jalur env BLOCKED_NEEDS_BIG_MODEL, chat lokal tetap jalan; tanpa API lewat kotak Model reasoning: salin paket teredaksi ke ChatGPT/Claude/Gemini (login + kirim manual), impor jawaban bersitasi penyedia + model + waktu. Jawaban adalah jawaban deterministik RusaAi dari routing + policy nyata, bukan model bahasa, selama model lokal belum terhubung/teruji. Enter kirim, Shift+Enter baris baru.</p>
       </details>
     </div>
   </div>
@@ -326,7 +348,7 @@
     <label for="prj-name">Nama proyek</label><input id="prj-name" type="text" maxlength="120">
     <label for="prj-instructions">Instruksi proyek</label>
     <textarea id="prj-instructions" rows="3" maxlength="2000" placeholder="mis. Jawab ringkas, selalu sebut sumber"></textarea>
-    <button type="submit" class="primary block">Simpan proyek</button>
+    <button type="submit" id="btn-project-save" class="primary block">Simpan proyek</button>
     <button type="button" id="btn-prj-cancel-edit" hidden>Batal ubah</button>
     <p class="note" id="project-note" aria-live="polite"></p>
   </form>
@@ -369,7 +391,7 @@
       <label for="agent-permission">Batas izin</label>
       <select id="agent-permission"><option value="baca_saja">Baca saja</option><option value="tulis_lokal">Tulis lokal</option></select>
       <p class="note">Jadwal autonomus opsional dibuat terpisah di halaman Terjadwal dan tetap tunduk gerbang persetujuan.</p>
-      <button type="submit" class="primary block">Setujui &amp; buat agent</button>
+      <button type="submit" id="btn-agent-save" class="primary block">Setujui &amp; buat agent</button>
       <p class="note" id="agent-form-note" aria-live="polite"></p>
     </form>
     <div id="agent-list"></div>
@@ -392,7 +414,7 @@
     <div class="composer-pill">
       <label class="sr-only" for="project-chat-text">Tanya sumber proyek</label>
       <textarea id="project-chat-text" rows="1" maxlength="2000" placeholder="Tanya dari sumber proyek…"></textarea>
-      <button id="btn-project-send" type="button" class="primary send">Kirim</button>
+      <button id="btn-project-send" type="button" class="primary send" disabled title="Isi pertanyaan dulu untuk mengaktifkan Kirim">Kirim</button>
     </div>
   </article>
 </section>
@@ -425,7 +447,7 @@
     <label for="tpl-description">Deskripsi</label><input id="tpl-description" type="text" maxlength="400">
     <label for="tpl-body">Isi (variabel mis. {{produk}})</label>
     <textarea id="tpl-body" rows="4" maxlength="4000"></textarea>
-    <button type="submit" class="primary block">Simpan template</button>
+    <button type="submit" id="btn-template-save" class="primary block">Simpan template</button>
     <button type="button" id="btn-tpl-cancel-edit" hidden>Batal ubah</button>
   </form>
   <div class="panel">
