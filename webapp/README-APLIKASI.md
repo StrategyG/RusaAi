@@ -238,21 +238,39 @@ jujur — RusaAi tidak login, tidak menyimpan kredensial/cookie/token
 sesi, tidak mengirim otomatis, dan tidak scraping:
 
 1. Pilih penyedia (ChatGPT/Claude/Gemini), tulis tugas di kolom chat,
-   klik **Salin paket teredaksi** (`POST /api/big-model/manual/packet`;
-   paket dari `HybridOrchestrator.build_packet`, ter-redaksi).
+   opsional pilih **Konteks proyek paket**, klik **Salin paket
+   teredaksi** (`POST /api/big-model/manual/packet` dengan
+   `project_id` opsional; paket dari `HybridOrchestrator.build_packet`,
+   ter-redaksi). Paket selalu membawa `task_id`; bila `project_id`
+   diberikan, paket konteks memuat `context_version` proyek + daftar
+   sumber (`source_id` + halaman tersedia) dan instruksi format sitasi
+   kanonis `[src-..., halaman N]`. Proyek asing ditolak, bukan
+   diam-diam tanpa konteks.
 2. Klik **Buka penyedia di tab baru** (hanya situs resmi
    chatgpt.com/claude.ai/gemini.google.com), login dan kirim paket
    sendiri di browser Anda.
 3. Klik **Impor jawaban**, tempel jawaban + nama model yang tampil di
-   penyedia (`POST /api/big-model/manual/import`). Impor tersimpan di
-   state lokal bersitasi penyedia + model + waktu dan tercatat di
-   audit log; jawaban tampil di chat dengan sitasinya.
+   penyedia (`POST /api/big-model/manual/import`, `project_id`/
+   `task_id` opsional; konteks efektif adalah proyek paket menunggu).
+   Impor tersimpan di state lokal bersitasi penyedia + model + waktu
+   dan tercatat di audit log; jawaban tampil di chat dengan sitasinya
+   **dan label validasi sitasi sumber**.
+
+Validasi sitasi impor: sitasi `source_id`+halaman pada jawaban
+diparsing lalu dicocokkan ke indeks proyek yang sama. **Terverifikasi
+hanya bila ID sumber ada di proyek itu dan halamannya termasuk
+halaman tersedia** (keseluruhan hanya bila semua sitasi cocok);
+selain itu **tidak terverifikasi** dengan alasan `halaman_salah` /
+`id_tidak_ada` / `proyek_lain` / `tanpa_sitasi` (atau konteks/task
+tidak cocok) — tidak pernah dilabeli terverifikasi di luar syarat
+itu. Tanpa konteks proyek, sitasi tidak dapat diverifikasi.
 
 Status per penyedia (`GET /api/big-model/manual`) berasal dari catatan
 lokal nyata: **siap login manual** → **menunggu jawaban** (sesudah
 paket dibuat) → **impor manual terbukti** (hanya sesudah impor nyata
-tercatat). Jalur env/API di atas tetap terpisah dan tetap
-`BLOCKED_NEEDS_BIG_MODEL` bila belum dikonfigurasi.
+tercatat; itu bukti impor, **bukan** bukti sitasi benar — validasi
+sitasi dilaporkan terpisah). Jalur env/API di atas tetap terpisah dan
+tetap `BLOCKED_NEEDS_BIG_MODEL` bila belum dikonfigurasi.
 
 ## Pembaruan v1.2.1 — UI bersih premium + performa ringan
 

@@ -30,7 +30,7 @@ import time
 import uuid
 
 from . import __version__ as APP_VERSION
-from .features import load_state, save_state
+from .features import load_state, save_state, state_lock
 
 MAX_WIP = 3
 MAX_INFERENCE = 1
@@ -78,7 +78,7 @@ DEFAULT_WORKERS = (
                 "nyata tercatat, tanpa janji hasil."},
 )
 
-_LOCK = threading.Lock()
+# Kunci state bersama antar-thread/proses: features.state_lock.
 _INFERENCE_LOCK = threading.Lock()
 _INFERENCE_ACTIVE = {}   # task_id -> started epoch (maks 1)
 _KNOWN_RUNNING = set()   # tugas running yang dibuat proses ini
@@ -154,10 +154,38 @@ def _recover_running(orch):
     return recovered
 
 
-def _orch(state):
-    orch = state.setdefault("orchestrator", {})
-    orch.setdefault("workers", [])
-    orch.setdefault("tasks", [])
+def _orch(state, promote=False):
+    """Ambil bagian orchestrator; sanitasi tipe rusak, pulihkan restart.
+
+    State JSON sah tetapi bertipe salah (mis. tasks bukan list) tidak
+    boleh membuat API crash: bagian rusak diganti kosong, entri tanpa
+    id dibuang, field hilang diberi bawaan. Isi asli state korup
+    JSON sudah dibackup load_state per-hash.
+    promote=True (payload/assign/startup): sesudah pemulihan restart
+    tugas queued naik mengisi slot WIP yang bebas, bukan tertinggal
+    antre padahal slot kosong.
+    """
+    orch = state.get("orchestrator")
+    if not isinstance(orch, dict):
+        orch = {}
+        state["orchestrator"] = orch
+    if not isinstance(orch.get("workers"), list):
+        orch["workers"] = []
+    if not isinstance(orch.get("tasks"), list):
+        orch["tasks"] = []
+    orch["workers"] = [w for w in orch["workers"]
+                       if isinstance(w, dict) and w.get("id")]
+    orch["tasks"] = [t for t in orch["tasks"]
+                     if isinstance(t, dict) and t.get("id")
+                     and t.get("worker_id")]
+    for worker in orch["workers"]:
+        worker.setdefault("name", "(worker tanpa nama)")
+        worker.setdefault("role", "produsen")
+        worker.setdefault("charter", "")
+        worker.setdefault("status", "siap")
+        worker.setdefault("archived", False)
+        if not isinstance(worker.get("messages"), list):
+            worker["messages"] = []
     if not orch.get("seeded"):
         for spec in DEFAULT_WORKERS:
             orch["workers"].append({
@@ -166,15 +194,26 @@ def _orch(state):
                 "archived": False, "created_at": _now(), "messages": []})
         orch["seeded"] = True
     for task in orch["tasks"]:
+        task.setdefault("worker_name", "(worker tidak dikenal)")
+        task.setdefault("task", "")
+        task.setdefault("kind", "produksi")
+        task.setdefault("status", "antre")
+        task.setdefault("created_at", _now())
+        task.setdefault("started_at", None)
+        task.setdefault("finished_at", None)
+        task.setdefault("handoff", None)
+        task.setdefault("qc", None)
         _migrate_task(task)
     _recover_running(orch)
+    if promote:
+        _promote_queue(orch)
     return orch
 
 
 def recover_on_startup():
-    with _LOCK:
+    with state_lock():
         state = load_state()
-        orch = _orch(state)
+        orch = _orch(state, promote=True)
         save_state(state)
         return {"ok": True,
                 "blocked": [t["id"] for t in orch["tasks"]
@@ -227,24 +266,39 @@ def _promote_queue(orch):
     """Naikkan tugas queued ke running selama slot WIP bebas (FIFO).
 
     Tugas yang dependency-nya belum completed tetap queued dengan
-    waiting_for tercatat.
+    waiting_for tercatat. Tugas antre inferensi hanya naik sesudah
+    inferensi bebas; tugas antre retry TIDAK naik sendiri (slot WIP
+    tidak ditahan selama backoff) — process_task mengklaimnya ulang
+    saat retry benar-benar dijalankan.
     """
     promoted = []
     for task in orch["tasks"]:
-        if task.get("state") == "queued" and task.get("depends_on") \
-                and not _deps_completed(orch, task):
+        if task.get("state") != "queued":
+            continue
+        if task.get("depends_on") and not _deps_completed(orch, task):
             task["waiting_for"] = "dependency selesai: " + ", ".join(
                 task["depends_on"])
+        elif str(task.get("waiting_for") or "").startswith("dependency"):
+            task["waiting_for"] = None
+        if task.get("waiting_for") == "inferensi lokal bebas" \
+                and not _INFERENCE_ACTIVE:
+            task["waiting_for"] = None
     while len(_active_tasks(orch)) < MAX_WIP:
         nxt = next((t for t in orch["tasks"]
                     if t.get("state") == "queued"
                     and t.get("waiting_for") != "inferensi lokal bebas"
+                    and not str(t.get("waiting_for") or "").startswith(
+                        "retry diproses")
                     and _deps_completed(orch, t)), None)
         if nxt is None:
             break
         _set_state(nxt, "running", "slot WIP bebas; tugas dipromosikan "
                                    "dari antrean")
         promoted.append(nxt["id"])
+    for task in orch["tasks"]:
+        if task.get("state") == "queued" and not task.get("waiting_for"):
+            task["waiting_for"] = ("WIP penuh; menunggu slot bebas "
+                                   "(maks %d aktif)" % MAX_WIP)
     return promoted
 
 
@@ -310,9 +364,9 @@ def _public_task(task):
 
 
 def workers_payload():
-    with _LOCK:
+    with state_lock():
         state = load_state()
-        orch = _orch(state)
+        orch = _orch(state, promote=True)
         for w in orch["workers"]:
             _refresh_worker_status(orch, w)
         save_state(state)
@@ -348,11 +402,12 @@ def workers_payload():
 
 
 def worker_detail(worker_id, limit=None, offset=0):
-    with _LOCK:
+    with state_lock():
         state = load_state()
-        orch = _orch(state)
+        orch = _orch(state, promote=True)
         worker = _find_worker(orch, worker_id)
         if worker is None:
+            save_state(state)
             return None
         _refresh_worker_status(orch, worker)
         save_state(state)
@@ -384,7 +439,7 @@ def create_worker(name, role, charter):
         raise ValueError("peran worker wajib, maks 32 karakter")
     if len(charter) > 500:
         raise ValueError("charter maks 500 karakter")
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         if len(orch["workers"]) >= MAX_WORKERS:
@@ -402,7 +457,7 @@ def create_worker(name, role, charter):
 
 
 def archive_worker(worker_id, archived):
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         worker = _find_worker(orch, worker_id)
@@ -421,7 +476,7 @@ def archive_worker(worker_id, archived):
 
 
 def delete_worker(worker_id):
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         worker = _find_worker(orch, worker_id)
@@ -461,14 +516,15 @@ def assign_task(worker_id, task_text, parent_id=None, depends_on=None,
                                         or not idempotency_key
                                         or len(idempotency_key) > 128):
         raise ValueError("idempotency_key tidak valid")
-    with _LOCK:
+    with state_lock():
         state = load_state()
-        orch = _orch(state)
+        orch = _orch(state, promote=True)
         if idempotency_key:
             existing = next((t for t in orch["tasks"]
                              if t.get("idempotency_key") == idempotency_key),
                             None)
             if existing is not None:
+                save_state(state)  # simpan pemulihan/promosi _orch
                 return {"ok": True, "task": _public_task(existing),
                         "queued": existing.get("state") == "queued",
                         "promoted": [], "deduplicated": True,
@@ -547,31 +603,50 @@ def process_task(task_id, processor):
     dengan alasan transparan. Timeout/exception dicatat dan di-retry
     sesuai batas. Tanpa reviewer QC independen, handoff produksi
     menjadi blocked, bukan completed.
+
+    Tugas queued antre-retry/antre-inferensi boleh diklaim ulang di
+    sini bila slot WIP bebas (itulah jalur retry nyata). Bila tugas
+    dibatalkan/diubah operator selagi processor berjalan, hasil
+    processor DIBUANG (superseded): status operator menang, tidak
+    ada transisi paksa dari canceled/blocked.
     """
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         task = _find_task(orch, task_id)
         if task is None:
             raise ValueError("tugas tidak ditemukan")
-        if task.get("state") == "queued":
-            raise ValueError("tugas masih antre (%s); belum bisa diproses"
-                             % (task.get("waiting_for") or "WIP penuh"))
-        if task.get("state") != "running":
-            raise ValueError("tugas berstatus %s (%s), tidak bisa diproses"
-                             % (task["status"], task.get("state")))
         if task_id in _INFERENCE_ACTIVE:
             raise ValueError("tugas sedang diproses pemanggil lain; "
                              "tunggu hasilnya, jangan proses ganda")
+        if task.get("state") == "queued":
+            waiting = str(task.get("waiting_for") or "")
+            claimable = waiting == "inferensi lokal bebas" \
+                or waiting.startswith("retry diproses")
+            if claimable and _deps_completed(orch, task) \
+                    and len(_active_tasks(orch)) < MAX_WIP:
+                _set_state(task, "running",
+                           "klaim ulang antrean (%s); retry/antre "
+                           "dijalankan pemanggil ini" % waiting)
+                save_state(state)
+            else:
+                raise ValueError(
+                    "tugas masih antre (%s); belum bisa diproses"
+                    % (task.get("waiting_for") or "WIP penuh"))
+        if task.get("state") != "running":
+            raise ValueError("tugas berstatus %s (%s), tidak bisa diproses"
+                             % (task["status"], task.get("state")))
         _INFERENCE_ACTIVE[task_id] = _now()
+        claimed_version = task.get("version")
         task_text, kind = task["task"], task["kind"]
         timeout_sec = float(task.get("timeout_sec") or DEFAULT_TIMEOUT_SEC)
     if not _INFERENCE_LOCK.acquire(blocking=False):
-        with _LOCK:
+        with state_lock():
             state = load_state()
             orch = _orch(state)
             task = _find_task(orch, task_id)
-            if task is not None and task.get("state") == "running":
+            if task is not None and task.get("state") == "running" \
+                    and task.get("version") == claimed_version:
                 _set_state(task, "queued",
                            "inferensi lokal sibuk (maks %d bersamaan); "
                            "tugas antre transparan" % MAX_INFERENCE)
@@ -586,29 +661,50 @@ def process_task(task_id, processor):
                         "message": "Inferensi lokal sibuk (maks 1); tugas "
                                    "antre transparan, bukan diproses "
                                    "bersamaan."}
-        _INFERENCE_ACTIVE.pop(task_id, None)
-        raise ValueError("tugas tidak lagi running")
+            save_state(state)
+            _INFERENCE_ACTIVE.pop(task_id, None)
+            return {"ok": False, "superseded": True,
+                    "canceled": bool(task is not None
+                                     and task.get("state") == "canceled"),
+                    "task": _public_task(task) if task else None,
+                    "promoted": [],
+                    "message": "Tugas diubah/dibatalkan operator "
+                               "sebelum inferensi mulai; pemrosesan "
+                               "tidak dijalankan."}
     started = time.monotonic()
     try:
         result = processor(task_text)
+        if not isinstance(result, dict):
+            raise TypeError("processor mengembalikan bukan objek hasil")
         error = None
     except Exception as e:  # dicatat sebagai kegagalan tugas, bukan 500
         result, error = None, "%s: %s" % (type(e).__name__, str(e)[:200])
     elapsed = time.monotonic() - started
     try:
-        with _LOCK:
+        with state_lock():
             state = load_state()
             orch = _orch(state)
             task = _find_task(orch, task_id)
+            if task is None or task.get("state") != "running" \
+                    or task.get("version") != claimed_version:
+                # Cancel/transisi operator selagi processor berjalan
+                # menang; hasil dibuang, bukan dipaksakan.
+                save_state(state)
+                return {"ok": False, "superseded": True,
+                        "canceled": bool(task is not None and task.get(
+                            "state") == "canceled"),
+                        "task": _public_task(task) if task else None,
+                        "promoted": [],
+                        "message": "Tugas diubah/dibatalkan operator "
+                                   "selagi diproses; hasil pemrosesan "
+                                   "dibuang, status operator berlaku."}
             worker = _find_worker(orch, task["worker_id"])
             if error is not None or elapsed > timeout_sec:
                 reason = ("timeout %.3f dtk melebihi batas %.3f dtk"
                           % (elapsed, timeout_sec)) if error is None \
                     else "pemrosesan gagal: " + error
                 outcome = _fail_task(orch, task, reason)
-                for t in orch["tasks"]:
-                    if t.get("waiting_for") == "inferensi lokal bebas":
-                        t["waiting_for"] = None
+                _INFERENCE_ACTIVE.pop(task_id, None)
                 promoted = _promote_queue(orch)
                 for w in orch["workers"]:
                     _refresh_worker_status(orch, w)
@@ -664,18 +760,18 @@ def process_task(task_id, processor):
                     message = ("Handoff blocked: tidak ada reviewer QC "
                                "independen; buat/pulihkan worker "
                                "berperan qc terpisah dari produsen.")
-            worker.setdefault("messages", []).append({
-                "role": "worker", "at": _now(),
-                "text": "Handoff (%s): %s\nBukti: tier %s, verdict %s, "
-                        "rule %s, policy %s, versi aplikasi %s." % (
-                            task["status"], handoff["result"][:600],
-                            evidence["tier"], evidence["verdict"],
-                            evidence["rule_id"],
-                            evidence["policy_decision"], APP_VERSION)})
-            worker["messages"] = worker["messages"][-MAX_MESSAGES:]
-            for t in orch["tasks"]:
-                if t.get("waiting_for") == "inferensi lokal bebas":
-                    t["waiting_for"] = None
+            if worker is not None:
+                worker.setdefault("messages", []).append({
+                    "role": "worker", "at": _now(),
+                    "text": "Handoff (%s): %s\nBukti: tier %s, verdict %s, "
+                            "rule %s, policy %s, versi aplikasi %s." % (
+                                task["status"],
+                                str(handoff["result"])[:600],
+                                evidence["tier"], evidence["verdict"],
+                                evidence["rule_id"],
+                                evidence["policy_decision"], APP_VERSION)})
+                worker["messages"] = worker["messages"][-MAX_MESSAGES:]
+            _INFERENCE_ACTIVE.pop(task_id, None)
             promoted = _promote_queue(orch)
             for w in orch["workers"]:
                 _refresh_worker_status(orch, w)
@@ -688,7 +784,7 @@ def process_task(task_id, processor):
 
 def qc_review(task_id, qc_worker_id):
     """Vonis QC deterministik oleh worker QC terpisah dari produsen."""
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         task = _find_task(orch, task_id)
@@ -761,17 +857,19 @@ def qc_review(task_id, qc_worker_id):
                 target.setdefault("messages", []).append(
                     {"role": "qc", "at": _now(), "text": text})
                 target["messages"] = target["messages"][-MAX_MESSAGES:]
+        promoted = _promote_queue(orch)
         for w in orch["workers"]:
             _refresh_worker_status(orch, w)
         save_state(state)
         return {"ok": True, "task": _public_task(task),
+                "promoted": promoted,
                 "verdict": task["qc"]["verdict"],
                 "criteria": criteria, "reason": task["qc"]["reason"]}
 
 
 def complete_task(task_id):
     """Completed hanya bila handoff berbukti + QC lolos bila produksi."""
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         task = _find_task(orch, task_id)
@@ -804,7 +902,7 @@ def complete_task(task_id):
 
 
 def retry_task(task_id, reason="retry manual operator"):
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         task = _find_task(orch, task_id)
@@ -832,7 +930,7 @@ def retry_task(task_id, reason="retry manual operator"):
 
 
 def cancel_task(task_id, reason="dibatalkan operator"):
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         task = _find_task(orch, task_id)
@@ -858,7 +956,7 @@ def transition_task(task_id, to_state, reason=""):
         return cancel_task(task_id, reason)
     if to_state == "queued":
         return retry_task(task_id, reason)
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         task = _find_task(orch, task_id)
@@ -886,7 +984,7 @@ def rename_worker(worker_id, name):
     name = (name or "").strip()
     if not name or len(name) > 64:
         raise ValueError("nama worker wajib, maks 64 karakter")
-    with _LOCK:
+    with state_lock():
         state = load_state()
         orch = _orch(state)
         worker = _find_worker(orch, worker_id)

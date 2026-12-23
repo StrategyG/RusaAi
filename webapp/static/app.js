@@ -910,6 +910,25 @@ async function openWorker(id) {
       if (t.qc)
         box.appendChild(el("p", "", "QC " + t.qc.reviewer + ": " +
           t.qc.verdict.toUpperCase() + " — " + t.qc.reason));
+      if (t.waiting_for)
+        box.appendChild(el("p", "note", "Menunggu: " + t.waiting_for));
+      if (t.status === "berjalan" || (t.status === "antre" &&
+          /^(retry diproses|inferensi lokal bebas)/.test(t.waiting_for || ""))) {
+        const row = el("div", "row");
+        const btn = el("button", "primary small", "Proses tugas");
+        btn.type = "button";
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          const res = await post("/api/workers/process",
+            { task_id: t.id, reasoning_level: reasoningLevel(),
+              jalur: reasoningLevel() === "lokal" ? "lokal" : "finishing" });
+          if (!res.ok && !res.inference_queued)
+            alert(res.error || res.message || "Pemrosesan gagal");
+          await loadWorkers(); openWorker(id);
+        });
+        row.appendChild(btn);
+        box.appendChild(row);
+      }
       if (t.status === "menunggu_qc") {
         const row = el("div", "row");
         const sel = document.createElement("select");
@@ -1092,7 +1111,13 @@ function setReasoningLevel(level) {
   localStorage.setItem("rusaai-reasoning-level", level);
   syncReasoningBox();
 }
-let bigManualProviders = [];
+let bigManualProviders = [], bigLastTaskId = null;
+const bigProjectId = () => $("big-project-select")?.value || null;
+function citationValidationText(v) {
+  return v ? v.label + " (" + v.verified_count + "/" + v.total +
+    (v.reason ? ", " + v.reason : "") + ") — " + v.detail
+    : "sitasi tidak terverifikasi";
+}
 function bigProvider() {
   const v = localStorage.getItem("rusaai-big-provider");
   return ["chatgpt", "claude", "gemini"].includes(v) ? v : "chatgpt";
@@ -1152,7 +1177,7 @@ function syncBigManualButtons() {
     : "Menunggu status penyedia dari server lokal";
   const ready = !!($("big-import-model").value.trim() && $("big-import-answer").value.trim());
   $("btn-big-import").disabled = !ready;
-  $("btn-big-import").title = ready ? "Simpan jawaban bersitasi penyedia + model + waktu"
+  $("btn-big-import").title = ready ? "Simpan impor + validasi sitasi [src-…, halaman N]"
     : "Isi nama model dan jawaban dulu";
 }
 async function loadBigManual() {
@@ -1161,10 +1186,23 @@ async function loadBigManual() {
     if (!r.ok || !Array.isArray(r.providers)) throw new Error(r.error || "status tidak tersedia");
     bigManualProviders = r.providers;
     const sel = bigProviderInfo(bigProvider());
+    const pc = sel?.pending_context;
+    if (pc?.task_id) bigLastTaskId = pc.task_id;
     $("big-manual-note").textContent = sel ? sel.label + ": " + sel.status_label +
-      (sel.last_import?.citation ? " · impor terakhir: " + sel.last_import.citation : "") +
+      (pc ? " · paket " + pc.task_id + (pc.project_id
+        ? " proyek " + pc.project_id + " v" + pc.context_version
+        : " tanpa konteks proyek") : "") +
+      (sel.last_import?.citation ? " · impor terakhir: " + sel.last_import.citation +
+        " · " + citationValidationText(sel.last_import.citation_validation) : "") +
       ". Tanpa API: RusaAi tidak login/mengirim untuk Anda." : "Status penyedia tidak tersedia.";
   } catch (e) { $("big-manual-note").textContent = "Status penyedia gagal dimuat: " + e.message; }
+  try {
+    const pr = await api("/api/projects"), s = $("big-project-select"), k = s.value;
+    s.replaceChildren(s.options[0]); // opsi tanpa konteks dari HTML
+    for (const p of pr.projects || [])
+      s.append(new Option(p.name + " (" + p.id + ", v" + p.context_version + ", " + p.source_count + " sumber)", p.id));
+    s.value = [...s.options].some((o) => o.value === k) ? k : "";
+  } catch (e) {}
   syncBigManualButtons(); syncReasoningBox();
 }
 for (const b of document.querySelectorAll("[data-big-provider]"))
@@ -1178,14 +1216,18 @@ $("btn-big-copy").addEventListener("click", async () => {
   $("btn-big-copy").disabled = true;
   try {
     const r = await post("/api/big-model/manual/packet",
-      { provider: bigProvider(), task, reasoning_level: reasoningLevel() });
+      { provider: bigProvider(), task, reasoning_level: reasoningLevel(),
+        project_id: bigProjectId() });
     if (!r.ok) throw new Error(r.error || "paket gagal dibuat");
+    bigLastTaskId = r.task_id;
     const box = $("big-packet-text"); box.value = r.packet_text; box.hidden = false;
     let copied = false;
     try { await navigator.clipboard.writeText(r.packet_text); copied = true; }
     catch (e) { box.focus(); box.select(); }
-    $("big-manual-note").textContent = "Paket teredaksi " + r.provider.label + " dibuat (" +
-      r.created_at + "); status: " + r.provider.status_label + ". " + (copied
+    $("big-manual-note").textContent = "Paket " + r.task_id + " dibuat (" +
+      (r.project_id ? r.konteks_paket.sources.length + " sumber ID+halaman"
+        : "tanpa konteks proyek") + "); status: " +
+      r.provider.status_label + ". " + (copied
         ? "Sudah tersalin — buka penyedia, login manual, tempel, kirim sendiri."
         : "Clipboard gagal; salin manual dari kotak teks paket.");
     await loadBigManual();
@@ -1213,15 +1255,18 @@ $("btn-big-import").addEventListener("click", async () => {
   try {
     const r = await post("/api/big-model/manual/import",
       { provider: bigProvider(), model: $("big-import-model").value.trim(),
-        answer: $("big-import-answer").value });
+        answer: $("big-import-answer").value,
+        project_id: bigProjectId(), task_id: bigLastTaskId });
     if (!r.ok) throw new Error(r.error || "impor gagal");
-    const text = "Jawaban impor model besar — sitasi: " + r.citation + "\n\n" + r.import.answer +
+    const val = citationValidationText(r.citation_validation);
+    const text = "Jawaban impor model besar — sitasi: " + r.citation +
+      "\nValidasi sitasi sumber: " + val + "\n\n" + r.import.answer +
       (r.import.reasoning_summary ? "\n\nRingkasan reasoning: " + r.import.reasoning_summary : "");
     currentChat().messages.push({ role: "assistant", text });
     appendMessage("assistant", text, null); saveChats(); renderHistory();
     $("big-import-answer").value = "";
-    $("big-manual-note").textContent = "Impor tersimpan bersitasi: " + r.citation +
-      ". Status " + r.provider.label + ": " + r.provider.status_label + ".";
+    $("big-manual-note").textContent = "Impor tersimpan. Validasi sitasi sumber: " +
+      val + ". Status: " + r.provider.status_label + ".";
     await loadBigManual();
   } catch (e) { $("big-manual-note").textContent = "Impor gagal: " + e.message; }
   syncBigManualButtons();
@@ -2014,7 +2059,6 @@ document.querySelector(".composer").addEventListener("drop", e => {
   $("attach-input").dispatchEvent(new Event("change"));
 });
 
-// Panel kanan opsional web (tugas/sumber/status), pilihan tersimpan lokal.
 async function loadRightPanel() {
   const fill = (id, items) => { const ul = $(id); ul.replaceChildren();
     for (const t of items.length ? items : ["—"]) ul.appendChild(el("li", "", t)); };
