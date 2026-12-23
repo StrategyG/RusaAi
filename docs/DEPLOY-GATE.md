@@ -134,3 +134,16 @@ Ambang teknis PC/HP tidak diubah oleh bagian ini. Status: NOT
 VERIFIED seluruhnya — belum ada penguji/calon/pembayaran nyata;
 menghubungi calon dan menerima uang menunggu persetujuan eksplisit
 pemilik + legal minimum Gerbang C.
+
+## Rubrik jalur Tier S (Gemini Neon + ChatGPT, 24 Des 2026)
+
+Dokumen: `docs/RUBRIK-JALUR-TIER-S-RUSAAI-2026-12-24.md`.
+Tier S = bukti eksternal, bukan tambah kode/tes: cold install
+>=95% <=5 menit, soak 24 jam + 30 hari 0 korupsi, sitasi
+>=98-99% palsu <=1%, tugas >=85-90% tanpa bantuan, waktu turun
+>=50%, retensi D30 >=25% / organisasi >=60%, Sean Ellis >=40%,
+100 MAU atau 10 organisasi pilot, >=15-30 pembeli non-kenalan,
+refund <5%, margin >=75-85%, legal/SBOM/audit keamanan 0 temuan
+kritis/tinggi. Posisi sekarang B- eksperimen / D bisnis; S
+realistis 6-12 bulan lewat jalur 30/31-60/61-90 hari dan pemicu
+berhenti hari 30/45/60/90. Status: NOT VERIFIED seluruhnya.
