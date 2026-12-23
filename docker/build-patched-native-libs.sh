@@ -11,15 +11,15 @@ cd "$build_root"
 
 download_flags="--retry 5 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 180 --fail --silent --show-error --location"
 
-expat_archive="expat-2.10.0.tar.xz"
+expat_archive="expat-2.11.0.tar.xz"
 curl $download_flags \
-  "https://downloads.sourceforge.net/project/expat/expat/2.10.0/$expat_archive" \
+  "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz" \
   --output "$expat_archive"
-echo "c624ba2998fc65df1163a49641ff3f9ab73138b11641d92c86bee0fb01b1bc7f  $expat_archive" \
+echo "61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa  $expat_archive" \
   | sha256sum --check --status
 
 tar -xJf "$expat_archive"
-cd "$build_root/expat-2.10.0"
+cd "$build_root/expat-2.11.0"
 ./configure --prefix=/usr/local --disable-static --enable-shared
 make -j"$(getconf _NPROCESSORS_ONLN)"
 make install
@@ -110,9 +110,9 @@ def linked_library(module, expected):
             f"{module.__name__} is not using {expected}:\n{result.stdout}"
         )
 
-if expat_version != "expat_2.10.0" or pyexpat.EXPAT_VERSION != expat_version:
+if expat_version != "expat_2.11.0" or pyexpat.EXPAT_VERSION != expat_version:
     raise SystemExit(
-        f"Expected pyexpat and shared Expat 2.10.0, got "
+        f"Expected pyexpat and shared Expat 2.11.0, got "
         f"{pyexpat.EXPAT_VERSION} / {expat_version}"
     )
 if sqlite3.sqlite_version_info < (3, 54, 1):
