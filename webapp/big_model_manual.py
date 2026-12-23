@@ -138,7 +138,7 @@ def create_packet(provider, task, local_draft="", reasoning_level=None):
         raise ValueError("reasoning_level tidak valid")
     context = ("reasoning_level=%s" % reasoning_level
                if reasoning_level and reasoning_level != "lokal" else "")
-    packet = HybridOrchestrator().build_packet(
+    packet = HybridOrchestrator(audit=_audit()).build_packet(
         task, local_draft=local_draft, context=context)
     label = PROVIDERS[provider]["label"]
     packet_text = (
