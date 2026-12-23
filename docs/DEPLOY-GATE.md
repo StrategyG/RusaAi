@@ -39,12 +39,17 @@ diperbarui per commit dengan bukti angka/perintah, bukan klaim.
 
 ## Catatan CI
 
-Workflow `.github/workflows/ci.yml` menjalankan pindai rahasia, tes
-penuh Python 3.10+3.12, dan health check — perintah sama dengan
-lokal, tanpa secret. Bila file workflow belum terpasang di remote
-karena batas scope token, butir 2 tetap BLOCKED sampai workflow
-dipasang lewat jalur sah (web UI sesi pemilik / token ber-scope
-workflow) dan run-nya hijau; jangan klaim CI hijau dari tes lokal.
+Workflow CI (salinan terverifikasi: `docs/ci-workflow.yml`, YAML
+valid, perintah tes/health terbukti jalan lokal persis) menjalankan
+pindai rahasia, tes penuh Python 3.10+3.12, dan health check, tanpa
+secret. Pemasangan ke `.github/workflows/ci.yml` lewat PAT scope
+`repo` ditolak GitHub (HTTP 404 pada create-tree, 23 Des 2026) —
+butir 2 BLOCKED sampai dipasang lewat jalur sah persis ini: buka
+repo StrategyG/RusaAi di web UI sesi pemilik → branch
+feat/rusaai-webapp-v1.7.0 → Add file → Create new file →
+`.github/workflows/ci.yml` → tempel isi `docs/ci-workflow.yml` →
+commit ke branch itu (atau token ber-scope `workflow`). Sesudah itu
+run Actions harus hijau; jangan klaim CI hijau dari tes lokal.
 
 ## Prosedur rollback
 
