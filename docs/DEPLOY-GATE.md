@@ -56,9 +56,11 @@ PR #133 ter-merge ke branch basis sebagai 15245012 dengan CI head
 4/4, tetapi merge commit itu tidak memicu CI karena trigger push
 lama tidak mencakup `StrategyG/RusaAi` (juga tidak `main`). PR ini
 menambah keduanya; salinan persis workflow ada di
-`docs/ci-workflow.yml` bila push `.github/workflows/` ditolak scope
-token (pasang lewat web UI pemilik, satu langkah: salin isi file itu
-ke `.github/workflows/ci.yml` di branch basis). Status trigger push
+`docs/ci-workflow.yml` karena push `.github/workflows/` DITOLAK scope
+token pada PR ini (HTTP 404 dengan file workflow; push 12 file lain
+sukses) — status BLOCKED izin. Satu langkah pemilik lewat web UI:
+salin isi `docs/ci-workflow.yml` ke `.github/workflows/ci.yml`
+(branch PR ini atau basis), lalu CI jalan lagi. Status trigger push
 basis/main: NOT VERIFIED sampai run nyata sesudah merge terlihat.
 
 ## Prosedur rollback
