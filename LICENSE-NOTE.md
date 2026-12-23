@@ -1,14 +1,25 @@
-Lisensi repo induk belum ditetapkan (README.md: License unresolved).
-Paket ini disiapkan secara teknis layak jual; penetapan lisensi
-komersial wajib dilakukan pemilik sebelum penjualan.
+# Catatan Lisensi RusaAi
 
-STATUS: BLOCKED — lisensi bundle/EULA hak pakai pembeli dan harga belum ditetapkan pemilik (23 Des 2026). Bundle ini belum boleh dijual/didistribusikan komersial sampai keputusan itu tertulis.
+Repo ini (`StrategyG/RusaAi`) dilisensikan di bawah **Apache License
+2.0** — teks resmi di `LICENSE`, atribusi di `NOTICE`, metadata di
+`pyproject.toml`. Keputusan pemilik 23 Des 2026: Apache-2.0 untuk
+repo RusaAi ini (sejalan pilihan Apache-2.0 untuk tiga repo publik
+RusaAi/Verity MCP/Zero-Cost Studio).
 
-G5 (23 Des 2026): draf legal tersedia di legal/ — EULA-DRAFT.md,
-DPA-DRAFT.md, PILOT-TERMS-DRAFT.md, DEPENDENCY-LICENSES.md,
-THIRD-PARTY-NOTICES.md. Semua DRAF: wajib review advokat, placeholder
-[KEPUTUSAN USER: ...] wajib diisi (entitas penjual, harga, masa lisensi,
-jumlah mesin/tenant, refund, SLA support, batas tanggung jawab, forum
-sengketa), dan lisensi dependency masih NOT VERIFIED sampai pemindaian
-metadata dijalankan. Draf ini tidak memberi hak pakai apa pun dan tidak
-membuka penjualan/pilot berbayar.
+Cakupan yang TIDAK ikut lisensi ini:
+- Layanan Mode Flow (VPS premium) — layanan terpisah, syaratnya
+  ditetapkan sendiri oleh pemilik.
+- Repo Verity BI terpisah — lisensinya sendiri, tidak diubah oleh
+  penetapan ini.
+
+Yang masih belum final, dinyatakan apa adanya:
+- Draf legal G5 (EULA/DPA/pilot terms) belum final dan wajib review
+  advokat; placeholder keputusan pemilik (entitas, harga, masa
+  lisensi layanan, refund, SLA, batas tanggung jawab, forum
+  sengketa) belum diisi.
+- Bundle/layanan berbayar belum boleh dijual sampai keputusan
+  komersial itu tertulis. Lisensi Apache-2.0 atas kode repo ini
+  tidak membuka penjualan layanan/pilot berbayar.
+- Lisensi dependency pihak ketiga tetap milik masing-masing;
+  pemindaian metadata dependency masih harus diverifikasi sebelum
+  rilis publik.

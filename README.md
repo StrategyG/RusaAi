@@ -93,5 +93,7 @@ python3 scripts/uji_pc_hp.py            # uji satu perintah mesin target
 Gerbang layak deploy, backup/restore, rollback, health, degradasi
 jujur: `docs/DEPLOY-GATE.md`. Uji PC i5/HP nyata: `docs/UJI-PC-HP.md`.
 Keamanan: `SECURITY.md`. Kontribusi/branch/PR: `CONTRIBUTING.md`.
-Lisensi repo belum diputuskan pemilik (`LICENSE-NOTE.md`) — belum
-boleh dijual/dipublikasikan sebagai produk berlisensi.
+Lisensi repo: **Apache-2.0** (`LICENSE`, `NOTICE`, cakupan di
+`LICENSE-NOTE.md`). Layanan Mode Flow dan repo Verity BI terpisah
+tidak ikut; bundle/layanan berbayar belum boleh dijual sampai
+keputusan komersial pemilik tertulis.
