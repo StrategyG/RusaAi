@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rusa-ai"
-version = "0.1.0"
+version = "0.2.0"
 description = "RusaAi intelligent brain with local MCP Verity verification server"
 requires-python = ">=3.10"
 dependencies = ["mcp>=1.2"]
@@ -15,6 +15,7 @@ dev = ["pytest>=8.0"]
 
 [project.scripts]
 rusa-local = "rusa_ai.local_runner:main"
+rusa-doctor = "rusa_ai.doctor:main"
 
 [tool.setuptools.packages.find]
 include = ["rusa_ai*", "verity_mcp*"]

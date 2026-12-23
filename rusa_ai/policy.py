@@ -6,7 +6,7 @@ from .config import PROJECT_ROOT
 ALLOW = "ALLOW"
 DENY = "DENY"
 REQUIRE_APPROVAL = "REQUIRE_APPROVAL"
-ALLOWED_TOOLS = {"verity_health", "workspace_scan", "verify_file", "search_text", "project_structure"}
+ALLOWED_TOOLS = {"verity_health", "workspace_scan", "verify_file", "verity_hash", "recent_files", "search_text", "project_structure"}
 SECRET_PATTERNS = [r"(^|/)\.env(\..*)?$", r"credentials\.json", r"\.token$", r"\.pem$", r"\.key$", r"/root/vault/", r"(^|/)\.git(/|$)"]
 WRITE_TOOLS = set()
 

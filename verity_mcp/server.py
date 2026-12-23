@@ -109,6 +109,39 @@ def make_app():
                     out.append(rel_of(Path(cur) / name))
         return {"project": str(PROJECT), "entries": out[:200]}
 
+    @mcp.tool()
+    def verity_hash(rel_path: str) -> dict:
+        """SHA-256, ukuran, dan mtime satu berkas di dalam sandbox workspace."""
+        p = safe_join(rel_path)
+        if not os.path.isfile(p):
+            return {"rel_path": rel_path, "exists": False}
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                h.update(chunk)
+        st = os.stat(p)
+        return {"rel_path": rel_path, "exists": True, "sha256": h.hexdigest(), "size": st.st_size, "mtime": st.st_mtime}
+
+    @mcp.tool()
+    def recent_files(rel_path: str = "rusa-ai", limit: int = 20) -> dict:
+        """Berkas terbaru di subfolder workspace, urut mtime desc, dibatasi."""
+        root = safe_join(rel_path)
+        limit = max(1, min(int(limit or 20), 100))
+        skip = {".venv", ".git", "__pycache__", "node_modules", ".cache"}
+        items = []
+        if os.path.isdir(root):
+            for cur, dirs, files in os.walk(root):
+                dirs[:] = [d for d in dirs if d not in skip]
+                for fn in files:
+                    p = os.path.join(cur, fn)
+                    try:
+                        st = os.stat(p)
+                    except OSError:
+                        continue
+                    items.append({"rel_path": os.path.relpath(p, ROOT), "size": st.st_size, "mtime": st.st_mtime})
+        items.sort(key=lambda x: x["mtime"], reverse=True)
+        return {"rel_path": rel_path, "count": min(len(items), limit), "files": items[:limit]}
+
     return mcp
 
 

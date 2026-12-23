@@ -40,10 +40,11 @@ class RusaBrain:
             scan=await self.client.call("workspace_scan", {"rel_path":"rusa-ai","max_depth":3})
             v_readme=await self.client.call("verify_file", {"rel_path":"rusa-ai/README.md"})
             v_arch=await self.client.call("verify_file", {"rel_path":"rusa-ai/ARCHITECTURE.md"})
+            h_readme=await self.client.call("verity_hash", {"rel_path":"rusa-ai/README.md"})
             hits=await self.client.call("search_text", {"query":"Verity","rel_path":"rusa-ai"})
             struct=await self.client.call("project_structure", {})
         finally: await self.client.close()
-        ok=bool(health.get("status")=="ok" and v_readme.get("exists") and v_arch.get("exists"))
+        ok=bool(health.get("status")=="ok" and v_readme.get("exists") and v_arch.get("exists") and h_readme.get("sha256"))
         return {"policy":self.policy.summary(),"audit":self.audit.summary(),"task":task,"project":PROJECT_ROOT,"plan":steps,"tools":tools,"health":health,"scan_total":scan.get("total_shown"),"readme":v_readme,"architecture":v_arch,"search_hits":len(hits.get("hits",[])),"structure_entries":len(struct.get("entries",[])),"verified":ok}
 
 
