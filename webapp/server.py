@@ -63,7 +63,7 @@ from .text_attachment import analyze_text_attachment  # noqa: E402
 from .features import (  # noqa: E402
     MODES, REASONING_LEVELS, big_model_status, compose_answer,
     infer_tool, load_state,
-    model_status, state_path,
+    model_status, state_path, generate_chat_answer,
     plugin_enabled, public_skills, set_plugin_enabled, set_skill_enabled,
     skill_detail,
 )
@@ -351,6 +351,7 @@ def chat_payload(data):
     model = model_status()
     answer = compose_answer(message, mode, decision, policy, model,
                             plugins_on, skills_on)
+    answer, answer_source = generate_chat_answer(message, answer)
     big = big_model_status()
     reasoning = {"jalur_diminta": jalur, "jalur_dipakai": "lokal",
                  "reasoning_level": level,
@@ -429,8 +430,8 @@ def chat_payload(data):
     verdict = ("DIIZINKAN" if decision["allowed"] else
                "PERLU PERSETUJUAN" if decision["requires_approval"] else "DITOLAK")
     return {"ok": True, "answer": answer, "mode": mode,
-            "answer_kind": "deterministik RusaAi (routing + policy nyata), "
-                           "bukan model bahasa",
+            "answer_kind": answer_source,
+            "answer_source": answer_source,
             "model_local": model, "big_model": big,
             "reasoning": reasoning, "cost": 0,
             "meta": {"tier": decision["tier"], "verdict": verdict,
