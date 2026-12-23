@@ -7,8 +7,10 @@ name = "rusa-ai"
 version = "0.3.0"
 description = "RusaAi intelligent brain with MCP verification and studio servers (experimental)"
 requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
 ]
 dependencies = ["mcp>=1.2,<2"]
