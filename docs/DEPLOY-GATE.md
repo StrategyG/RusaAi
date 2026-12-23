@@ -117,3 +117,20 @@ data nyata tanpa dasar/review minimum; komersial — 0 komitmen
 berbayar dari 8 calon pilot, atau biaya per pengguna melebihi harga
 jual dua bulan berturut-turut. Berhenti adalah hasil eksperimen yang
 sah, bukan kegagalan produk lokal.
+
+## Kelayakan komersial (pendapat kedua ChatGPT, 24 Des 2026)
+
+Dokumen: `docs/PENDAPAT-KEDUA-CHATGPT-KELAYAKAN-RUSAAI-2026-12-24.md`.
+Vonis LANJUT BERSYARAT eksperimen, belum bisnis tervalidasi; pilot
+lokal lanjut bersyarat menjual hasil kerja spesifik, OSS lanjut
+terbatas, Mode Flow TUNDA (Gerbang D). Pembeli pertama konsultan
+teknis/QA/compliance/analis independen; pekerjaan tabel bukti lintas
+PDF. Eksperimen 14 hari 5 penguji segmen sama: cold install 4/5
+<=15 menit, bridge mandiri 4/5, audit sitasi 100 klaim (dokumen
+100%, halaman >=98%, dukungan >=95%, klaim penting tanpa bukti 0),
+pakai ulang 3/5 dua hari, bayar pilot 2/5. Deposit bukan
+revenue/retensi; retensi hanya pembayaran perpanjangan sadar.
+Ambang teknis PC/HP tidak diubah oleh bagian ini. Status: NOT
+VERIFIED seluruhnya — belum ada penguji/calon/pembayaran nyata;
+menghubungi calon dan menerima uang menunggu persetujuan eksplisit
+pemilik + legal minimum Gerbang C.
