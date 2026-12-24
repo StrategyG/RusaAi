@@ -1,0 +1,35 @@
+# RusaAi On-Device (AI lokal di chipset HP)
+
+APK Android arm64 yang menjalankan model bahasa kecil sepenuhnya di HP:
+Qwen2.5-0.5B-Instruct q8 (`.task`, 546.660.344 byte, lisensi Apache-2.0)
+lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.
+
+- Model diunduh sekali saat pertama jalan dari Hugging Face resmi
+  `litert-community/Qwen2.5-0.5B-Instruct`, diverifikasi SHA256
+  `e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2`,
+  sesudah itu inferensi 100% on-device (mode pesawat tetap jalan).
+- UI chat sederhana, menampilkan waktu token pertama, perkiraan tok/dtk,
+  dan RAM aplikasi.
+- Syarat: Android 8+ (API 26), CPU arm64, ruang kosong ±700 MB, RAM bebas
+  disarankan ≥1,5 GB saat model dimuat.
+
+## Install (3 langkah)
+1. Unduh `RusaAi-OnDevice-1.0.apk`, ketuk file-nya, izinkan install dari
+   sumber ini bila diminta Android.
+2. Buka aplikasi dengan Wi-Fi menyala; tunggu unduhan model 546 MB +
+   verifikasi checksum selesai (sekali saja).
+3. Status berubah "Siap" → ketik pertanyaan → Kirim. Jawaban dihasilkan
+   di chipset HP; matikan internet untuk membuktikan.
+
+## Ambang PASS uji HP
+- Jawaban pertama muncul tanpa internet sesudah model terunduh.
+- Baris `[on-device · token pertama … tok/dtk … RAM app …]` tampil.
+- Catat tok/dtk + RAM + model HP untuk laporan.
+
+## Build
+Gradle daemon tidak jalan di VM build (socket daemon terinterupsi), jadi
+APK dirakit manual: `manual/build-manual.sh` (javac + d8 + aapt2 +
+zipalign + apksigner, SDK resmi dl.google.com, AAR resmi Maven Google).
+Proyek Gradle (`settings.gradle.kts` dll.) disertakan untuk build normal
+di Android Studio/Gradle ≥8.9. `gradle.properties`/`local.properties`
+lokal tidak disertakan (berisi proxy/path mesin build).
