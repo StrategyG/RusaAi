@@ -660,10 +660,10 @@ const chatLayout = $("tab-chat");
 function closeSidebarMobile() {
   chatLayout.classList.remove("sidebar-open");
   $("sidebar-scrim").hidden = true;
-  if (window.innerWidth <= 900) $("btn-sidebar").setAttribute("aria-expanded", "false");
+  if (window.innerWidth <= 768) $("btn-sidebar").setAttribute("aria-expanded", "false");
 }
 $("btn-sidebar").addEventListener("click", () => {
-  if (window.innerWidth <= 900) {
+  if (window.innerWidth <= 768) {
     const open = chatLayout.classList.toggle("sidebar-open");
     $("sidebar-scrim").hidden = !open;
     $("btn-sidebar").setAttribute("aria-expanded", String(open));
@@ -673,7 +673,7 @@ $("btn-sidebar").addEventListener("click", () => {
   }
 });
 $("sidebar-scrim").addEventListener("click", closeSidebarMobile);
-if (window.innerWidth <= 900) $("btn-sidebar").setAttribute("aria-expanded", "false");
+if (window.innerWidth <= 768) $("btn-sidebar").setAttribute("aria-expanded", "false");
 
 async function loadPlugins() {
   const box = $("plugin-list"); box.replaceChildren(el("p", "hint", "Memuat status koneksi MCP…"));
@@ -1095,7 +1095,7 @@ for (const b of document.querySelectorAll(".bottom-nav [data-nav]")) {
     if (b.dataset.nav === "worker") {
       goTab("chat");
       b.setAttribute("aria-current", "page");
-      if (window.innerWidth <= 900) $("btn-sidebar").click();
+      if (window.innerWidth <= 768) $("btn-sidebar").click();
       else $("worker-list").scrollIntoView({ behavior: "smooth" });
     } else goTab(b.dataset.nav);
   });
@@ -1104,7 +1104,7 @@ for (const card of document.querySelectorAll(".menu-card[data-go]")) {
   card.addEventListener("click", () => {
     if (card.dataset.go === "worker") {
       goTab("chat");
-      if (window.innerWidth <= 900) $("btn-sidebar").click();
+      if (window.innerWidth <= 768) $("btn-sidebar").click();
     } else goTab(card.dataset.go);
   });
 }
