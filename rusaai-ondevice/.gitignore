@@ -1,0 +1,8 @@
+sdk/
+gradle-8.9/
+manual/deps/
+manual/work/
+manual/*.apk
+manual/*.keystore
+gradle.properties
+local.properties
