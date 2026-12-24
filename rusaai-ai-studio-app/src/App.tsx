@@ -774,6 +774,24 @@ export default function App() {
       const routing = routeTask(fallbackText);
       const parsedAssign = parseAssignCommand(rawText);
 
+      // Anti-dobel pesan: kiriman identik berurutan (selain health T0) tidak
+      // menambah gelembung pengguna/jawaban kedua.
+      if (routing.tier !== 'T0') {
+        const activeSession = stateRef.current.sessions.find(
+          (s) => s.id === stateRef.current.activeSessionId,
+        );
+        const msgs = activeSession?.messages ?? [];
+        const lastUserIdx = msgs.map((m) => m.role).lastIndexOf('user');
+        if (
+          lastUserIdx >= 0 &&
+          msgs[lastUserIdx].content.trim() === fallbackText.trim() &&
+          msgs.slice(lastUserIdx + 1).some((m) => m.role === 'assistant')
+        ) {
+          showToast('Pesan identik sudah tercatat — tidak digandakan.');
+          return;
+        }
+      }
+
       const userMsg: ChatMessage = {
         id: makeId('msg'),
         role: 'user',
@@ -1121,6 +1139,41 @@ export default function App() {
             ];
           } else {
             summary = `${routing.tier} · ${routing.decision} — ${routing.reason}`;
+            if (routing.decision === 'ALLOW') {
+              const idemKey = buildTaskPayloadIdempotencyKey('Orchestrator', fallbackText);
+              const fingerprint = buildTaskFingerprint('Orchestrator', fallbackText);
+              const existing = nextTasks.find(
+                (t) =>
+                  (t.idempotencyKey && t.idempotencyKey === idemKey) ||
+                  buildTaskFingerprint(t.workerName, t.title) === fingerprint,
+              );
+              if (existing) {
+                taskCreatedId = existing.id;
+              } else {
+                const newId = makeId('task');
+                taskCreatedId = newId;
+                newlyCreatedTask = {
+                  id: newId,
+                  idempotencyKey: idemKey,
+                  title: fallbackText,
+                  workerId: 'orchestrator',
+                  workerName: 'Orchestrator',
+                  status: 'queued',
+                  reason: `Perintah chat tercatat sebagai tugas orchestrator (${routing.tier} ALLOW).`,
+                  tier: routing.tier,
+                  decision: 'ALLOW',
+                  isProductionHandoff: false,
+                  qcStatus: 'belum-perlu',
+                  syncState: initialTaskSyncState,
+                  createdAt: now,
+                  updatedAt: now,
+                  transitions: [
+                    {at: now, from: 'baru', to: 'queued', reason: 'Dibuat dari perintah chat.'},
+                  ],
+                };
+                nextTasks = [newlyCreatedTask, ...nextTasks];
+              }
+            }
           }
 
           replyContent = buildLocalAssistantReply({

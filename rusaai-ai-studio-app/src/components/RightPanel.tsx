@@ -126,7 +126,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             ) : (
               <div className="divide-y divide-rusa-line border-t border-b border-rusa-line">
-                {tasks.map((task) => (
+                {[...tasks].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((task) => (
                   <article key={task.id} className="py-3 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="text-[13.5px] font-semibold leading-[1.4] text-white">

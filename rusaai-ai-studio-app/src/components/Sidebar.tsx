@@ -68,7 +68,7 @@ const NAV_ITEMS: {
 function getSessionSnippet(session: ChatSession): string {
   const last = [...session.messages]
     .reverse()
-    .find((m) => m.content.trim().length > 0);
+    .find((m) => m.role === 'user' && m.content.trim().length > 0);
   if (!last) return 'Chat kosong';
   const clean = last.content.replace(/\s+/g, ' ').trim();
   return clean.length > 48 ? `${clean.slice(0, 48)}…` : clean;

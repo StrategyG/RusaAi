@@ -78,7 +78,7 @@ export const ScheduleView: React.FC<ScheduleViewProps> = ({
     setName('');
     setCommand('');
     setFeedback(
-      'Jadwal disimpan lokal (Asia/Jakarta). Hanya jalan selama aplikasi terbuka.',
+      'Jadwal disimpan (Asia/Jakarta). Hanya jalan selama aplikasi terbuka.',
     );
   };
 
