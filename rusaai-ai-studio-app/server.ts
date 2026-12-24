@@ -1083,10 +1083,14 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
+export default app;
+
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
   console.error(
     'Failed to start RusaAi server:',
     err instanceof Error ? err.message : err,
   );
   process.exit(1);
 });
+}
