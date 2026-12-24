@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #000000;
+  --surface: #2b2b2b;
+  --surface-2: #333333;
+  --surface-3: #1d1d1d;
+  --line: #3a3a3a;
+  --text: #ffffff;
+  --text-2: #d0d0d0;
+  --accent: #7db4ff;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+}
+
+html[data-text-size="small"] {
+  font-size: 14px;
+}
+
+html[data-text-size="medium"] {
+  font-size: 15px;
+}
+
+html[data-text-size="large"] {
+  font-size: 17px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.55;
+  overflow-x: hidden;
+}
+
+/* Minimal flat scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-2) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--surface-2);
+  border-radius: 999px;
+}
+
+/* Accessible focus ring using locked accent #7db4ff */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Density tokens controlled by Menu/Pustaka local setting */
+[data-density="compact"] {
+  --row-py: 8px;
+  --section-gap: 16px;
+}
+
+[data-density="comfortable"] {
+  --row-py: 12px;
+  --section-gap: 24px;
+}
+
+/* Text-size comfort helper for explicit 15px minimum on mobile body prose */
+@media (max-width: 767px) {
+  body {
+    font-size: max(15px, 1rem);
+  }
+}
+
+/* Single ultra-subtle composer elevation layer */
+.rusa-composer-shadow {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* Compositor-only transitions: transform + opacity, 180ms */
+.rusa-transition {
+  transition-property: transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rusa-view-enter {
+  animation: rusaViewEnter 190ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rusa-fade-in {
+  animation: rusaFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes rusaViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rusaFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Active press feedback strictly transform */
+.rusa-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Respect both OS prefers-reduced-motion and local app motion toggle */
+@media (prefers-reduced-motion: reduce) {
+  .rusa-transition,
+  .rusa-view-enter,
+  .rusa-fade-in,
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-motion="reduce"] .rusa-transition,
+[data-motion="reduce"] .rusa-view-enter,
+[data-motion="reduce"] .rusa-fade-in,
+[data-motion="reduce"] * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Locked palette utility classes */
+.bg-rusa-bg {
+  background-color: var(--bg);
+}
+.bg-rusa-surface {
+  background-color: var(--surface);
+}
+.bg-rusa-surface-2 {
+  background-color: var(--surface-2);
+}
+.bg-rusa-surface-3 {
+  background-color: var(--surface-3);
+}
+.border-rusa-line {
+  border-color: var(--line);
+}
+.text-rusa-text {
+  color: var(--text);
+}
+.text-rusa-text-2 {
+  color: var(--text-2);
+}
+.text-rusa-accent {
+  color: var(--accent);
+}
+.border-rusa-accent {
+  border-color: var(--accent);
+}
+.divide-rusa-line > :not(:first-child) {
+  border-color: var(--line);
+}

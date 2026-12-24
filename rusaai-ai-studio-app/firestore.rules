@@ -1,0 +1,381 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default Deny — no public reads or writes anywhere
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerUid) {
+      return isSignedIn() && ownerUid == request.auth.uid;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || (data[field] is timestamp);
+    }
+
+    // Exact V6 Task state machine
+    function isValidTaskTransition(fromStatus, toStatus) {
+      return (fromStatus == toStatus) ||
+        (fromStatus == 'queued' && toStatus in ['running', 'cancelled']) ||
+        (fromStatus == 'running' && toStatus in ['waiting', 'completed', 'failed', 'cancelled']) ||
+        (fromStatus == 'waiting' && toStatus in ['queued', 'running', 'cancelled']) ||
+        (fromStatus == 'failed' && toStatus == 'queued');
+    }
+
+    // --- Schema Validators (strict allowlists, types, enums, string limits) ---
+    function isValidTask(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'title', 'workerId', 'workerName',
+        'status', 'reason', 'tier', 'decision',
+        'isProductionHandoff', 'qcStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'title', 'workerId', 'workerName',
+        'status', 'reason', 'result', 'tier', 'decision',
+        'isProductionHandoff', 'qcStatus', 'qcWorkerId',
+        'qcWorkerName', 'qcEvidence', 'qcNote',
+        'idempotencyKey', 'deletedAt', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+      isValidId(data.workerId) &&
+      data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 80 &&
+      data.status in ['queued', 'running', 'waiting', 'completed', 'failed', 'cancelled'] &&
+      data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+      isOptionalString(data, 'result', 1200) &&
+      data.tier in ['T0', 'T1', 'T2', 'T3', 'T4'] &&
+      data.decision in ['ALLOW', 'DENY'] &&
+      data.isProductionHandoff is bool &&
+      data.qcStatus in ['belum-perlu', 'menunggu-qc', 'lolos', 'ditolak'] &&
+      isOptionalString(data, 'qcWorkerId', 128) &&
+      isOptionalString(data, 'qcWorkerName', 80) &&
+      isOptionalString(data, 'qcEvidence', 500) &&
+      isOptionalString(data, 'qcNote', 500) &&
+      isOptionalString(data, 'idempotencyKey', 128) &&
+      isOptionalTimestamp(data, 'deletedAt') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorker(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'name', 'role', 'charter',
+        'status', 'statusReason', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'name', 'role', 'charter',
+        'status', 'statusReason', 'isProjectAgent',
+        'projectId', 'permission', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+      data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
+      data.charter is string && data.charter.size() >= 1 && data.charter.size() <= 500 &&
+      data.status in ['siap', 'berjalan', 'menunggu', 'selesai', 'terblokir'] &&
+      data.statusReason is string && data.statusReason.size() >= 1 && data.statusReason.size() <= 300 &&
+      isOptionalBool(data, 'isProjectAgent') &&
+      isOptionalString(data, 'projectId', 128) &&
+      (!('permission' in data) || data.permission in ['Baca saja', 'Tulis lokal']) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChatSession(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'title', 'messageCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'title', 'lastSnippet', 'messageCount', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      isOptionalString(data, 'lastSnippet', 200) &&
+      data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['ownerUid', 'role', 'content', 'createdAt']) &&
+      data.keys().hasOnly(['ownerUid', 'role', 'content', 'summary', 'sourceNote', 'createdAt']) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.role in ['user', 'assistant'] &&
+      data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+      isOptionalString(data, 'summary', 400) &&
+      isOptionalString(data, 'sourceNote', 200) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'name', 'instructions', 'sourceCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'name', 'instructions', 'sourceCount', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.instructions is string && data.instructions.size() >= 1 && data.instructions.size() <= 1000 &&
+      data.sourceCount is int && data.sourceCount >= 0 && data.sourceCount <= 1000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'name', 'command', 'target', 'startDate',
+        'startTime', 'recurrence', 'active', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'name', 'command', 'target', 'startDate',
+        'startTime', 'recurrence', 'active', 'status',
+        'lastRunNote', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.command is string && data.command.size() >= 1 && data.command.size() <= 400 &&
+      data.target is string && data.target.size() >= 1 && data.target.size() <= 80 &&
+      data.startDate is string && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.startTime is string && data.startTime.matches('^\\d{2}:\\d{2}$') &&
+      data.recurrence in ['sekali', 'harian', 'mingguan'] &&
+      data.active is bool &&
+      data.status in ['aktif', 'jeda', 'dijalankan', 'lewat'] &&
+      isOptionalString(data, 'lastRunNote', 300) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAuditEntry(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'kind', 'input', 'decision', 'reasonCode', 'reason', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'kind', 'input', 'decision', 'tier', 'reasonCode', 'reason', 'createdAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.kind in ['routing', 'policy', 'qc', 'task'] &&
+      data.input is string && data.input.size() >= 1 && data.input.size() <= 500 &&
+      data.decision in ['ALLOW', 'DENY'] &&
+      (!('tier' in data) || data.tier in ['T0', 'T1', 'T2', 'T3', 'T4']) &&
+      data.reasonCode is string && data.reasonCode.size() >= 1 && data.reasonCode.size() <= 80 &&
+      data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidProbe(data) {
+      return data.keys().hasAll(['ownerUid', 'nonce', 'createdAt']) &&
+      data.keys().hasOnly(['ownerUid', 'nonce', 'createdAt']) &&
+      isValidId(data.ownerUid) &&
+      data.ownerUid == request.auth.uid &&
+      data.nonce is string && data.nonce.size() >= 8 && data.nonce.size() <= 64 &&
+      data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Tasks (V6.1 Starter Tier compatible — ID token + REST API & client SDK)
+    // Backend does NOT use Firebase Admin SDK for Firestore (no IAM/service account on Starter Tier).
+    // All reads/writes execute under the authenticated user's verified ID token, so these exact
+    // owner-scoped schema, immutable field, state-machine, and soft-delete rules always apply.
+    // Hard deletes are denied; public and cross-user access are denied.
+    match /tasks/{taskId} {
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(taskId) && (resource == null || isOwner(existing().ownerUid));
+      allow create: if isSignedIn() &&
+        isValidId(taskId) &&
+        isValidTask(incoming()) &&
+        incoming().status in ['queued', 'running', 'cancelled'] &&
+        !('deletedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(taskId) &&
+        isValidTask(incoming()) &&
+        isOwner(existing().ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        (!('idempotencyKey' in existing()) || incoming().idempotencyKey == existing().idempotencyKey) &&
+        incoming().updatedAt == request.time &&
+        !(existing().status in ['completed', 'cancelled'] && incoming().status != existing().status) &&
+        isValidTaskTransition(existing().status, incoming().status) &&
+        (
+          // Status / title / result / reason update
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'status', 'reason', 'result', 'updatedAt']) ||
+          // Soft-delete only (never hard delete)
+          (
+            !('deletedAt' in existing()) &&
+            incoming().deletedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['deletedAt', 'updatedAt'])
+          ) ||
+          // Separate QC worker review
+          (
+            'qcWorkerId' in incoming() &&
+            isValidId(incoming().qcWorkerId) &&
+            incoming().qcWorkerId != existing().workerId &&
+            (incoming().qcStatus != 'lolos' || ('qcEvidence' in incoming() && incoming().qcEvidence is string && incoming().qcEvidence.size() >= 1)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'reason', 'qcStatus', 'qcWorkerId', 'qcWorkerName', 'qcEvidence', 'qcNote', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Workers
+    match /workers/{workerId} {
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(workerId) && (resource == null || isOwner(existing().ownerUid));
+      allow create: if isSignedIn() &&
+        isValidId(workerId) &&
+        isValidWorker(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(workerId) &&
+        isValidWorker(incoming()) &&
+        isOwner(existing().ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusReason', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Chats & Messages subcollection (parent ownership gate)
+    match /chats/{chatId} {
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(chatId) && (resource == null || isOwner(existing().ownerUid));
+      allow create: if isSignedIn() &&
+        isValidId(chatId) &&
+        isValidChatSession(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(chatId) &&
+        isValidChatSession(incoming()) &&
+        isOwner(existing().ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastSnippet', 'messageCount', 'updatedAt']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow list: if isSignedIn() &&
+          resource.data.ownerUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          get(/databases/$(database)/documents/chats/$(chatId)).data.ownerUid == request.auth.uid;
+        allow get: if isSignedIn() &&
+          isValidId(chatId) &&
+          isValidId(messageId) &&
+          (resource == null || isOwner(existing().ownerUid)) &&
+          exists(/databases/$(database)/documents/chats/$(chatId)) &&
+          get(/databases/$(database)/documents/chats/$(chatId)).data.ownerUid == request.auth.uid;
+        allow create: if isSignedIn() &&
+          isValidId(chatId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming()) &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/chats/$(chatId)) &&
+          getAfter(/databases/$(database)/documents/chats/$(chatId)).data.ownerUid == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Projects
+    match /projects/{projectId} {
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(projectId) && (resource == null || isOwner(existing().ownerUid));
+      allow create: if isSignedIn() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        isOwner(existing().ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'instructions', 'sourceCount', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Schedules
+    match /schedules/{scheduleId} {
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if isSignedIn() && isValidId(scheduleId) && (resource == null || isOwner(existing().ownerUid));
+      allow create: if isSignedIn() &&
+        isValidId(scheduleId) &&
+        isValidSchedule(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(scheduleId) &&
+        isValidSchedule(incoming()) &&
+        isOwner(existing().ownerUid) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['active', 'status', 'lastRunNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Audit Log (strictly append-only)
+    match /audit/{auditId} {
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow get: if isValidId(auditId) && isOwner(existing().ownerUid);
+      allow create: if isSignedIn() &&
+        isValidId(auditId) &&
+        isValidAuditEntry(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Write-read persistence probe (tiny per-user ephemeral check doc)
+    match /probes/{probeId} {
+      allow get: if isSignedIn() && isValidId(probeId) && (resource == null || isOwner(existing().ownerUid));
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(probeId) &&
+        isValidProbe(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(probeId) && isOwner(existing().ownerUid);
+    }
+  }
+}

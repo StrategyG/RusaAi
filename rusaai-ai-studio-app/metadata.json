@@ -1,0 +1,6 @@
+{
+  "name": "RusaAi",
+  "description": "Prototipe chat orchestrator lokal RusaAi dengan routing deterministik, evaluasi policy, worker sub-chat, proyek terisolasi, jadwal Asia/Jakarta, dan penyimpanan localStorage tanpa API eksternal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

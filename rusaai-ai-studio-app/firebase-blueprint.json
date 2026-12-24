@@ -1,0 +1,452 @@
+{
+  "entities": {
+    "Task": {
+      "title": "Task",
+      "description": "Tugas orchestrator RusaAi milik pengguna terautentikasi.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID pemilik dokumen.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Judul tugas.",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "workerId": {
+          "type": "string",
+          "description": "ID worker penanggung jawab.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerName": {
+          "type": "string",
+          "description": "Nama worker penanggung jawab.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "description": "Status pelaksanaan tugas.",
+          "enum": ["queued", "running", "blocked", "completed"]
+        },
+        "reason": {
+          "type": "string",
+          "description": "Alasan routing atau status terakhir.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "result": {
+          "type": "string",
+          "description": "Hasil ringkas tugas (opsional).",
+          "maxLength": 1200
+        },
+        "tier": {
+          "type": "string",
+          "description": "Tier rute deterministik.",
+          "enum": ["T0", "T1", "T2", "T3", "T4"]
+        },
+        "decision": {
+          "type": "string",
+          "description": "Keputusan policy.",
+          "enum": ["ALLOW", "DENY"]
+        },
+        "isProductionHandoff": {
+          "type": "boolean",
+          "description": "Penanda apakah handoff produksi memerlukan QC independen."
+        },
+        "qcStatus": {
+          "type": "string",
+          "description": "Status pemeriksaan QC.",
+          "enum": ["belum-perlu", "menunggu-qc", "lolos", "ditolak"]
+        },
+        "qcWorkerId": {
+          "type": "string",
+          "description": "ID worker QC terpisah (opsional).",
+          "maxLength": 128
+        },
+        "qcWorkerName": {
+          "type": "string",
+          "description": "Nama worker QC terpisah (opsional).",
+          "maxLength": 80
+        },
+        "qcEvidence": {
+          "type": "string",
+          "description": "Bukti pemeriksaan QC (opsional).",
+          "maxLength": 500
+        },
+        "qcNote": {
+          "type": "string",
+          "description": "Catatan keputusan QC (opsional).",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat tugas dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat tugas diperbarui."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "workerId",
+        "workerName",
+        "status",
+        "reason",
+        "tier",
+        "decision",
+        "isProductionHandoff",
+        "qcStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Sub-chat worker lokal deterministik milik pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "charter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["siap", "berjalan", "menunggu", "selesai", "terblokir"]
+        },
+        "statusReason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "isProjectAgent": {
+          "type": "boolean"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "permission": {
+          "type": "string",
+          "enum": ["Baca saja", "Tulis lokal"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "role",
+        "charter",
+        "status",
+        "statusReason",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Sesi riwayat chat orchestrator milik pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lastSnippet": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Pesan dalam subkoleksi chats/{chatId}/messages.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "sourceNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "role", "content", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Ruang proyek terisolasi beserta sumber teks ringkas.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "sourceCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "instructions",
+        "sourceCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "Definisi jadwal perintah WIB milik pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "recurrence": {
+          "type": "string",
+          "enum": ["sekali", "harian", "mingguan"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aktif", "jeda", "dijalankan", "lewat"]
+        },
+        "lastRunNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "command",
+        "target",
+        "startDate",
+        "startTime",
+        "recurrence",
+        "active",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditEntry": {
+      "title": "AuditEntry",
+      "description": "Catatan keputusan routing T0-T4 dan policy fail-closed (append-only).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["routing", "policy", "qc", "task"]
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["ALLOW", "DENY"]
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["T0", "T1", "T2", "T3", "T4"]
+        },
+        "reasonCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "kind",
+        "input",
+        "decision",
+        "reasonCode",
+        "reason",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Koleksi tugas orchestrator per pengguna."
+    },
+    "/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Koleksi worker sub-chat per pengguna."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "Koleksi sesi riwayat chat per pengguna."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Subkoleksi pesan per sesi chat."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Koleksi ruang proyek per pengguna."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/Schedule" },
+      "description": "Koleksi jadwal perintah WIB per pengguna."
+    },
+    "/audit/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditEntry" },
+      "description": "Koleksi append-only catatan keputusan routing dan policy."
+    }
+  }
+}
