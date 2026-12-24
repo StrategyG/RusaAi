@@ -391,7 +391,7 @@ app.get('/api/health', (req: Request, res: Response) => {
       firestoreConfigured: Boolean(
         firebaseMeta.projectId && firebaseMeta.firestoreDatabaseId,
       ),
-      firestoreRegion: 'asia-southeast2',
+      firestoreRegion: 'us-east1',
       firestoreAuthMode:
         store.mode === 'firestore-rest' ? 'user-id-token-rest' : 'memory',
       adminSdkInstalled: false,
@@ -419,7 +419,7 @@ app.get('/api/health', (req: Request, res: Response) => {
           : 'Konfigurasi projectId Firebase tidak ditemukan.',
       },
       {
-        name: 'Cloud Firestore (asia-southeast2)',
+        name: 'Cloud Firestore (us-east1)',
         status: 'NOT VERIFIED',
         detail:
           store.mode === 'firestore-rest'

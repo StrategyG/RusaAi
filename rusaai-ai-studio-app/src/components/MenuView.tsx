@@ -158,7 +158,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     <span className="font-medium text-white">
                       {userDisplayName ? `${userDisplayName} (${userEmail})` : userEmail}
                     </span>
-                    . Probe tulis-baca Cloud Firestore lulus (asia-southeast2 Jakarta, paket Spark).
+                    . Probe tulis-baca Cloud Firestore lulus (us-east1, paket Spark).
                   </p>
                 ) : backendDisplayMode === 'syncing' ? (
                   <p>

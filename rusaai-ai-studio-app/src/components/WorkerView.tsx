@@ -180,7 +180,7 @@ export const WorkerView: React.FC<WorkerViewProps> = ({
             </span>
             {' — '}
             {backendDisplayMode === 'permanent'
-              ? 'Terverifikasi probe tulis-baca Cloud Firestore (asia-southeast2 Jakarta, paket Spark).'
+              ? 'Terverifikasi probe tulis-baca Cloud Firestore (us-east1, paket Spark).'
               : backendDisplayMode === 'syncing'
                 ? 'Sedang menyinkronkan perubahan ke Cloud Firestore...'
                 : backendDisplayMode === 'preview'

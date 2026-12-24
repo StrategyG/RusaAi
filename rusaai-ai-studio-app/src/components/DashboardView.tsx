@@ -280,7 +280,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </p>
                   <p>
                     {backendDisplayMode === 'permanent'
-                      ? `Probe tulis-baca Firestore lulus${probeInfo?.latencyMs ? ` (${probeInfo.latencyMs} ms)` : ''} — permanen di asia-southeast2 Jakarta (paket Spark).`
+                      ? `Probe tulis-baca Firestore lulus${probeInfo?.latencyMs ? ` (${probeInfo.latencyMs} ms)` : ''} — permanen di us-east1 (paket Spark).`
                       : backendDisplayMode === 'syncing'
                         ? 'Sedang memeriksa koneksi dan menyinkronkan ke Cloud Firestore…'
                         : backendDisplayMode === 'offline'

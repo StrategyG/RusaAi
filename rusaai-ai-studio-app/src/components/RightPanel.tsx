@@ -246,7 +246,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
               <p className="text-[12px] leading-[1.55] text-rusa-text-2 break-words">
                 {backendDisplayMode === 'permanent'
-                  ? 'Terverifikasi melalui probe tulis-baca Cloud Firestore (asia-southeast2 Jakarta, paket Spark).'
+                  ? 'Terverifikasi melalui probe tulis-baca Cloud Firestore (us-east1, paket Spark).'
                   : backendDisplayMode === 'syncing'
                     ? 'Sedang memverifikasi koneksi dan menyinkronkan data...'
                     : backendDisplayMode === 'preview'

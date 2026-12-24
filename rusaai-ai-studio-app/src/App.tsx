@@ -1097,13 +1097,13 @@ export default function App() {
                     ? 'SIAP'
                     : 'NOT VERIFIED',
                 detail: isVerifiedPermanent
-                  ? 'Backend SIAP — Firestore permanen (asia-southeast2 Jakarta, probe tulis-baca lulus).'
+                  ? 'Backend SIAP — Firestore permanen (us-east1, probe tulis-baca lulus).'
                   : isOnlineNow && backendStatus === 'connected'
                     ? backendStorageLabel
                     : 'Mode lokal aktif. Data hanya di perangkat ini (sementara).',
               },
               {
-                name: 'Cloud Firestore (asia-southeast2)',
+                name: 'Cloud Firestore (us-east1)',
                 status: isVerifiedPermanent ? 'SIAP' : 'NOT VERIFIED',
                 detail: isVerifiedPermanent
                   ? 'Probe tulis-baca lulus dari server Firestore (paket Spark).'
