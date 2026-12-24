@@ -14,7 +14,7 @@ lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.
   disarankan ≥1,5 GB saat model dimuat.
 
 ## Install (3 langkah)
-1. Unduh `RusaAi-OnDevice-1.0.apk`, ketuk file-nya, izinkan install dari
+1. Unduh `RusaAi-OnDevice-1.1.apk`, ketuk file-nya, izinkan install dari
    sumber ini bila diminta Android.
 2. Buka aplikasi dengan Wi-Fi menyala; tunggu unduhan model 546 MB +
    verifikasi checksum selesai (sekali saja).
@@ -33,3 +33,10 @@ zipalign + apksigner, SDK resmi dl.google.com, AAR resmi Maven Google).
 Proyek Gradle (`settings.gradle.kts` dll.) disertakan untuk build normal
 di Android Studio/Gradle ≥8.9. `gradle.properties`/`local.properties`
 lokal tidak disertakan (berisi proxy/path mesin build).
+
+## Perbaikan 1.1 (gagal install 1.0)
+Penyebab: rakit manual 1.0 mengompresi `resources.arsc` (dilarang untuk
+targetSdk ≥30, INSTALL_FAILED) dan native lib terkompresi tanpa
+`extractNativeLibs`. 1.1: arsc + .so disimpan tanpa kompresi, sejajar
+16 KB (`zipalign -P 16`), `extractNativeLibs=false`, deklarasi
+uses-native-library OpenCL dari AAR MediaPipe ditambahkan.
