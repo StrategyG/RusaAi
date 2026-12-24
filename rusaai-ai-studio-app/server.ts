@@ -8,6 +8,11 @@ import express, {
   type Response,
 } from 'express';
 import {verifyFirebaseIdToken} from './server/verifyFirebaseToken.ts';
+import {
+  configFromEnv,
+  createTotpGate,
+  GATE_PAGE_HTML,
+} from './server/totpGate.ts';
 import {evaluateExternalAction} from './server/actionBroker.ts';
 import {
   evaluatePolicy,
@@ -384,6 +389,45 @@ for (const [route, title, body] of [
   });
 }
 
+// Gerbang Authenticator 1 pengguna (TOTP mandiri, tidak terkait Google).
+// Secret hanya dari env server; env tidak lengkap = fail-closed:
+// login 503, sesi tidak pernah sah, endpoint terlindungi tetap 401.
+const totpGate = createTotpGate(configFromEnv(process.env));
+if (!totpGate.configured) {
+  console.warn(
+    'PERINGATAN: gerbang Authenticator belum dikonfigurasi ' +
+      '(RUSAAI_TOTP_SECRET_BASE32/RUSAAI_SESSION_SECRET kosong) — login Authenticator nonaktif (503).',
+  );
+}
+
+app.get('/login', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!totpGate.configured) {
+    res
+      .status(503)
+      .type('html')
+      .send(
+        '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
+          '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+          '<title>RusaAi — Masuk</title></head><body>' +
+          '<h1>Login Authenticator belum dikonfigurasi</h1>' +
+          '<p>Environment gerbang belum dipasang di server. Hubungi pemilik RusaAi.</p>' +
+          '</body></html>',
+      );
+    return;
+  }
+  res.type('html').send(GATE_PAGE_HTML);
+});
+app.post('/api/auth/totp/login', (req: Request, res: Response) => {
+  totpGate.loginHandler(req, res);
+});
+app.post('/api/auth/totp/logout', (req: Request, res: Response) => {
+  totpGate.logoutHandler(req, res);
+});
+app.get('/api/auth/totp/session', (req: Request, res: Response) => {
+  totpGate.sessionHandler(req, res);
+});
+
 // Public route: GET /api/health (IP rate-limited, reveals zero user data)
 app.get('/api/health', (req: Request, res: Response) => {
   if (!checkRateLimit(`ip:${getClientIp(req)}`, res)) return;
@@ -400,6 +444,7 @@ app.get('/api/health', (req: Request, res: Response) => {
       storageMode: store.mode,
       storageLabel: store.label,
       tokenVerificationEnabled: Boolean(tokenProjectId),
+      totpGateConfigured: totpGate.configured,
       tokenVerifierMode: 'jose-rs256-firebase-securetoken-x509',
       firestoreConfigured: Boolean(
         firebaseMeta.projectId && firebaseMeta.firestoreDatabaseId,
@@ -468,8 +513,30 @@ app.get('/api/health', (req: Request, res: Response) => {
   });
 });
 
-// ALL routes below require verified Firebase ID token; uid strictly from token.
+// Rute di bawah: endpoint data Firestore (tasks/workers) tetap wajib token
+// Firebase terverifikasi (uid strictly from token). Endpoint backend
+// non-Firestore menerima sesi Authenticator (TOTP) ATAU token Firebase;
+// jalur Firebase tidak diturunkan keamanannya.
+const TOTP_OR_FIREBASE_PATHS: ReadonlySet<string> = new Set([
+  '/external/action',
+  '/routing/decide',
+  '/policy/evaluate',
+  '/mcp/status',
+  '/mode-flow/status',
+  '/reasoning',
+]);
+
 app.use('/api', (req: AuthedRequest, res: Response, next: NextFunction) => {
+  const subPath = req.path.replace(/^\/api/, '');
+  if (
+    TOTP_OR_FIREBASE_PATHS.has(subPath) &&
+    totpGate.verifySessionCookie(req.headers.cookie)
+  ) {
+    req.authUid = 'owner';
+    if (!checkRateLimit('totp:owner', res)) return;
+    next();
+    return;
+  }
   void requireFirebaseAuth(req, res, next);
 });
 

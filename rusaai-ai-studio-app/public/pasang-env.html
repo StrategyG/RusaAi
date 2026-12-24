@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pasang env RusaAi</title>
+<body style="font-family:sans-serif;max-width:640px;margin:40px auto;padding:16px">
+<h2>Pasang env gerbang RusaAi ke SnapDeploy</h2>
+<p>Halaman pemasang sementara. Token dan nilai env hanya dikirim dari browser ini langsung ke API resmi SnapDeploy; tidak ditampilkan dan tidak disimpan halaman ini. Hapus halaman ini sesudah env terpasang.</p>
+<label>Token SnapDeploy (scope deploy)<br><input id="t" type="password" style="width:100%"></label><br><br>
+<label>File env<br><input id="f" type="file"></label><br><br>
+<button id="b">Pasang env</button>
+<pre id="o">siap</pre>
+<script>
+const o = document.getElementById('o');
+document.getElementById('b').onclick = async () => {
+  try {
+    o.textContent = 'membaca file...';
+    const txt = await document.getElementById('f').files[0].text();
+    const env = {};
+    for (const line of txt.split(/\r?\n/)) {
+      const i = line.indexOf('=');
+      if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    }
+    o.textContent = 'variabel terbaca: ' + Object.keys(env).sort().join(', ');
+    const tok = document.getElementById('t').value.trim();
+    const H = { 'X-API-Key': tok, 'Content-Type': 'application/json', 'X-SnapDeploy-Client': 'mcp/muse-rusaai' };
+    let r = await fetch('https://snapdeploy.dev/api/mobile/bootstrap', { headers: H });
+    o.textContent += '\nbootstrap: ' + r.status;
+    const boot = await r.json();
+    const c = (boot.containers || []).find(x => x.name === 'rusaai-dd7c4');
+    if (!c) { o.textContent += '\nFAIL container tidak ditemukan'; return; }
+    o.textContent += '\ncontainer: ' + c.name + ' ' + c.status;
+    r = await fetch('https://snapdeploy.dev/api/mobile/containers/' + c.containerId + '/env', {
+      method: 'PUT', headers: H, body: JSON.stringify({ environmentVariables: env })
+    });
+    o.textContent += '\nput-env: ' + r.status + ' ' + (await r.text()).slice(0, 300);
+    r = await fetch('https://snapdeploy.dev/api/mobile/containers/' + c.containerId, { headers: H });
+    o.textContent += '\ndetail: ' + r.status + ' ' + (await r.text()).slice(0, 600);
+  } catch (e) {
+    o.textContent += '\nERROR: ' + e.message;
+  }
+};
+</script>
+</body>

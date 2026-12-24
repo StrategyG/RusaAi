@@ -147,6 +147,8 @@ export default function App() {
   );
   const [firestoreStatus, setFirestoreStatus] = useState<FirestoreSyncState>('signed-out');
   const [authUiState, setAuthUiState] = useState<AuthUiState>('signed-out');
+  // Sesi Authenticator (TOTP 1 pengguna): mode lokal jujur, bukan Firestore.
+  const [totpAuthenticated, setTotpAuthenticated] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [userUid, setUserUid] = useState<string | null>(null);
   const [userDisplayName, setUserDisplayName] = useState<string | null>(null);
@@ -645,6 +647,41 @@ export default function App() {
   useEffect(() => {
     void refreshBackend(false);
   }, [refreshBackend]);
+
+  // Gerbang Authenticator: bila server mengonfigurasi gerbang dan belum ada
+  // sesi sah, alihkan ke /login (hanya kolom kode). Bila gerbang belum
+  // dikonfigurasi, perilaku lama (login Google opsional) tidak berubah.
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/auth/totp/session', {credentials: 'same-origin'})
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: {configured?: boolean; authenticated?: boolean} | null) => {
+        if (cancelled || !data) return;
+        if (data.configured && !data.authenticated) {
+          window.location.replace('/login');
+          return;
+        }
+        setTotpAuthenticated(Boolean(data.authenticated));
+      })
+      .catch(() => {
+        // Backend tidak terjangkau: mode lokal lama tetap jalan.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleTotpLogout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/totp/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+    } catch {
+      // Tetap alihkan ke gerbang; cookie kedaluwarsa sendiri di server.
+    }
+    window.location.replace('/login');
+  }, []);
 
   const activeSession: ChatSession = useMemo(() => {
     return (
@@ -2592,6 +2629,26 @@ export default function App() {
             <span>Panel kerja</span>
           </button>
         </header>
+
+        {/* Label jujur mode Authenticator: lokal, data Firestore lama terkunci */}
+        {totpAuthenticated && !userUid && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center justify-between gap-3 border-b border-rusa-line bg-rusa-surface px-4 md:px-6 py-2 text-[13px] text-rusa-text-2"
+          >
+            <span className="min-w-0">
+              Mode Authenticator — data lokal di perangkat ini. Data Firestore
+              lama tidak terbuka di mode ini.
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleTotpLogout()}
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-rusa-line bg-rusa-surface-2 px-3 text-[12px] font-medium text-white hover:bg-rusa-surface-3 rusa-press"
+            >
+              Keluar
+            </button>
+          </div>
+        )}
 
         {/* Subtle toast banner with optional 5-second Undo button */}
         {toast && (
