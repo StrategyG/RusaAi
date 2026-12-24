@@ -271,10 +271,36 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Security headers (no X-Frame-Options so iframe preview works)
+// Security headers. CSP disesuaikan Firebase Auth (popup Google) + Firestore;
+// hash sha256 = skrip inline halaman gerbang TOTP (server/totpGate.ts
+// GATE_PAGE_HTML) — perbarui hash bila skrip itu berubah.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'sha256-TiioBU9baFFaLSf0j0yWtunxlaKBPBdqln965yQMEqU=' https://apis.google.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com",
+  "frame-src https://*.firebaseapp.com https://accounts.google.com",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
+
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader(
+    'Strict-Transport-Security',
+    'max-age=31536000; includeSubDomains',
+  );
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), payment=()',
+  );
+  res.setHeader('Content-Security-Policy', CSP);
   next();
 });
 
@@ -403,8 +429,11 @@ if (!totpGate.configured) {
 app.get('/login', (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!totpGate.configured) {
+    // 200 (bukan 503): SnapDeploy menutupi semua 503 aplikasi dengan
+    // wake-page, sehingga halaman ini tak pernah terlihat. Fail-closed
+    // tetap di POST /api/auth/totp/login (503) + endpoint terlindungi 401.
     res
-      .status(503)
+      .status(200)
       .type('html')
       .send(
         '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
