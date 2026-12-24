@@ -51,3 +51,19 @@ Ikon rusa premium baru (kepala rusa garis emas + titik cyan di latar teal
 #003845) sebagai adaptive icon + legacy PNG mipmap semua densitas,
 versionCode 4 / 1.3-ondevice. Sertifikat sama dengan 1.2 (CN=RusaAi),
 jadi update dari 1.2 tanpa uninstall.
+
+## Perbaikan 1.4 (UI sama dengan web)
+UI disamakan dengan RusaAi web: tema gelap token web (#000/#2b2b2b/#333/
+#3a3a3a/#c9c9c9/#7db4ff), header ikon rusa premium + "Chat Orchestrator",
+chip "Lokal saja · Rp0", kartu status/unduhan model dengan progress bar,
+gelembung chat pengguna kanan + jawaban asisten dengan avatar rusa,
+composer dua baris membulat (input + baris +/@/chip mode/tombol ↑),
+nav bawah Beranda/Worker/Pustaka/Menu. Mesin inferensi, model, dan
+checksum tidak berubah. versionCode 5 / 1.4-ondevice, sertifikat sama
+CN=RusaAi (update tanpa uninstall), ikon premium 1.3 dipertahankan.
+Dua mode (keputusan 25 Des 06:31): tab Mode Lokal / Mode Flow dengan
+penanda aktif. Mode Lokal menampilkan profil device (model HP, chipset,
+RAM) dan memilih parameter konteks (512/768/1024 token) sesuai RAM;
+model tetap Qwen2.5-0.5B q8. Mode Flow = RusaAi server Colab/VPS:
+kolom URL backend + cek health, status jujur BELUM TERHUBUNG sampai
+endpoint terbukti; kirim nonaktif di Mode Flow.
