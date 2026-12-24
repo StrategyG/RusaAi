@@ -8,6 +8,7 @@ import express, {
   type Response,
 } from 'express';
 import {verifyFirebaseIdToken} from './server/verifyFirebaseToken.ts';
+import {evaluateExternalAction} from './server/actionBroker.ts';
 import {
   evaluatePolicy,
   HONEST_LABELS,
@@ -371,6 +372,18 @@ function getModeFlowStatusPayload() {
   };
 }
 
+
+// Halaman kepercayaan publik (transparansi otomasi sah)
+for (const [route, title, body] of [
+  ['/bot-info', 'RusaAi — Info Otomasi', 'RusaAi adalah chat orchestrator berbantuan AI. Aksi eksternal nonaktif secara default; hasil berupa draf untuk ditinjau manusia. RusaAi tidak menyamar sebagai manusia dan tidak mengakali CAPTCHA atau batas platform.'],
+  ['/privacy', 'RusaAi — Privasi', 'Data tugas/chat tersimpan per akun pengguna di Cloud Firestore dengan aturan akses per pemilik. Token tidak dicatat di log.'],
+  ['/terms', 'RusaAi — Ketentuan', 'Penggunaan wajib mematuhi ketentuan platform tujuan. Persetujuan pengguna tidak membatalkan larangan platform.'],
+] as const) {
+  app.get(route, (_req: Request, res: Response) => {
+    res.type('html').send(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${title}</title></head><body><h1>${title}</h1><p>${body}</p></body></html>`);
+  });
+}
+
 // Public route: GET /api/health (IP rate-limited, reveals zero user data)
 app.get('/api/health', (req: Request, res: Response) => {
   if (!checkRateLimit(`ip:${getClientIp(req)}`, res)) return;
@@ -458,6 +471,19 @@ app.get('/api/health', (req: Request, res: Response) => {
 // ALL routes below require verified Firebase ID token; uid strictly from token.
 app.use('/api', (req: AuthedRequest, res: Response, next: NextFunction) => {
   void requireFirebaseAuth(req, res, next);
+});
+
+
+// POST /api/external/action — gerbang Action Broker (default OFF, kill switch)
+app.post('/api/external/action', (req: AuthedRequest, res: Response) => {
+  const verdict = evaluateExternalAction({
+    url: String(req.body?.url || ''),
+    method: String(req.body?.method || 'POST'),
+    payload: req.body?.payload,
+    approvalHash: req.body?.approvalHash,
+    idempotencyKey: req.body?.idempotencyKey,
+  });
+  res.status(verdict.status).json({ok: verdict.allowed, code: verdict.code, message: verdict.message});
 });
 
 // GET /api/workers
