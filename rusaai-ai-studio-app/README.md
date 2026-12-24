@@ -1,20 +1,14 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+---
+title: RusaAi
+emoji: 🦌
+colorFrom: blue
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+license: apache-2.0
+---
 
-# Run and deploy your AI Studio app
+# RusaAi
 
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/9299f5a3-41f4-4b21-83de-d61dd92bde8b
-
-## Run Locally
-
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Chat orchestrator lokal-first: chat utama memecah tugas, sub-chat worker, backend Firestore permanen paket Spark. MCP dan Mode Flow NOT VERIFIED, reasoning model besar BLOCKED_NEEDS_BIG_MODEL.
