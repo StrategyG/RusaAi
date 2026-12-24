@@ -14,7 +14,7 @@ lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.
   disarankan ≥1,5 GB saat model dimuat.
 
 ## Install (3 langkah)
-1. Unduh `RusaAi-OnDevice-1.1.apk`, ketuk file-nya, izinkan install dari
+1. Unduh `RusaAi-OnDevice-1.2.apk`, ketuk file-nya, izinkan install dari
    sumber ini bila diminta Android.
 2. Buka aplikasi dengan Wi-Fi menyala; tunggu unduhan model 546 MB +
    verifikasi checksum selesai (sekali saja).
@@ -40,3 +40,8 @@ targetSdk ≥30, INSTALL_FAILED) dan native lib terkompresi tanpa
 `extractNativeLibs`. 1.1: arsc + .so disimpan tanpa kompresi, sejajar
 16 KB (`zipalign -P 16`), `extractNativeLibs=false`, deklarasi
 uses-native-library OpenCL dari AAR MediaPipe ditambahkan.
+
+## Perbaikan 1.2 (ikon + sertifikat)
+Ikon rusa adaptive (vektor) + legacy PNG mipmap, versionCode 3 /
+1.2-ondevice, sertifikat sideload CN=RusaAi. Ganti sertifikat berarti
+uninstall versi lama dulu bila sudah terinstall sebelum install 1.2.

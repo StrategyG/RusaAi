@@ -13,12 +13,12 @@ jar cf app.jar -C classes .
 $BT/d8 --release --min-api 26 --lib $AJ --output dex app.jar genai/classes.jar core/classes.jar $M/deps/guava.jar $M/deps/protobuf-javalite.jar $M/deps/annotation.jar $M/deps/failureaccess.jar $M/deps/jsr305.jar $M/deps/checker.jar $M/deps/errorprone.jar $M/deps/j2objc.jar $M/deps/listenablefuture.jar
 cp dex/classes*.dex apk/
 $BT/aapt2 compile --dir ../../app/src/main/res -o res.zip
-$BT/aapt2 link -o base.apk -I $AJ --manifest ../../app/src/main/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 2 --version-name 1.1-ondevice res.zip
+$BT/aapt2 link -o base.apk -I $AJ --manifest ../../app/src/main/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 35 --version-code 3 --version-name 1.2-ondevice res.zip
 cd apk && unzip -qo ../base.apk && zip -q -0 ../unsigned.apk resources.arsc lib/arm64-v8a/libllm_inference_engine_jni.so && zip -qr ../unsigned.apk . -x resources.arsc -x lib/arm64-v8a/libllm_inference_engine_jni.so && cd ..
 $BT/zipalign -f -P 16 4 unsigned.apk aligned.apk
-if [ ! -f $M/debug.keystore ]; then keytool -genkeypair -keystore $M/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=RusaAi Debug,O=RusaAi,C=ID" >/dev/null 2>&1; fi
-$BT/apksigner sign --ks $M/debug.keystore --ks-pass pass:android --key-pass pass:android --out $M/RusaAi-OnDevice-1.1.apk aligned.apk
-$BT/apksigner verify --verbose --print-certs $M/RusaAi-OnDevice-1.1.apk
-ls -lh $M/RusaAi-OnDevice-1.1.apk; sha256sum $M/RusaAi-OnDevice-1.1.apk
-$BT/aapt2 dump badging $M/RusaAi-OnDevice-1.1.apk | head -8
-unzip -l $M/RusaAi-OnDevice-1.1.apk
+if [ ! -f $M/rusaai.keystore ]; then keytool -genkeypair -keystore $M/rusaai.keystore -storepass android -keypass android -alias rusaai -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=RusaAi,O=RusaAi,C=ID" >/dev/null 2>&1; fi
+$BT/apksigner sign --ks $M/rusaai.keystore --ks-pass pass:android --key-pass pass:android --out $M/RusaAi-OnDevice-1.2.apk aligned.apk
+$BT/apksigner verify --verbose --print-certs $M/RusaAi-OnDevice-1.2.apk
+ls -lh $M/RusaAi-OnDevice-1.2.apk; sha256sum $M/RusaAi-OnDevice-1.2.apk
+$BT/aapt2 dump badging $M/RusaAi-OnDevice-1.2.apk | head -8
+unzip -l $M/RusaAi-OnDevice-1.2.apk
