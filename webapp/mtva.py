@@ -508,9 +508,9 @@ def decide(message, evidence=None, trust_mean=None, attestation=None,
     # jebakan diputus guard, faktual tanpa kartu abstain. Menggantikan
     # jalur VERIFY-label: label tanpa cek isi terbukti meloloskan halu.
     if not evidence:
-        rute = kasir.route(message)
-        if rute["jalur"] in ("guard", "kartu"):
-            return {"decision": "ACCEPT", "hcs": 1.0, "faktual": True,
+        rute = kasir.route_dengan_ood(message)
+        if rute["jalur"] in ("guard", "kartu", "ood_abstain"):
+            return {"decision": "ABSTAIN" if rute["jalur"] == "ood_abstain" else "ACCEPT", "hcs": 1.0, "faktual": True,
                     "jawaban_pasti": rute["jawaban"],
                     "sumber_jalur": "kasir_" + rute["jalur"],
                     "kartu": rute.get("kartu", {}).get("id"),

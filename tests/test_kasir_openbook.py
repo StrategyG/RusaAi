@@ -88,3 +88,29 @@ class AbstainDanChatBebasTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RenderLockOodTest(unittest.TestCase):
+    """Perbaikan debat Gemini x ChatGPT 25 Des: render-lock + router OOD."""
+
+    def test_estimasi_tidak_boleh_jadi_fakta(self):
+        f = kasir.buat_fakta_terkunci("Rp12 juta", "", "2026-11", "estimasi",
+                                      "tool:kpi-1", "Pendapatan")
+        ok, _ = kasir.verifikasi_render(
+            "Pendapatan mencapai Rp12 juta (periode 2026-11) [ref:tool:kpi-1].", [f])
+        self.assertFalse(ok)
+        ok, _ = kasir.verifikasi_render(kasir.render_fakta_terkunci(f), [f])
+        self.assertTrue(ok)
+
+    def test_klaim_tambahan_tanpa_bukti_ditolak(self):
+        f = kasir.buat_fakta_terkunci("Rp12 juta", "", "2026-11", "estimasi",
+                                      "tool:kpi-1", "Pendapatan")
+        ok, _ = kasir.verifikasi_render(
+            kasir.render_fakta_terkunci(f) + " Untung pasti Rp50 juta.", [f])
+        self.assertFalse(ok)
+
+    def test_ood_abstain_bukan_tool_terdekat(self):
+        for q in ("Berapa harga saham BBCA hari ini?",
+                  "What is the stock price of BBCA today, berapa?",
+                  "Siapa presiden Amerika Serikat yang ke-47?"):
+            self.assertEqual(kasir.route_dengan_ood(q)["jalur"], "ood_abstain")

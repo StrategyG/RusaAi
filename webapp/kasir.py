@@ -201,3 +201,130 @@ def route(message):
                           "menjawab fakta dari ingatan"}
     return {"jalur": "chat_bebas",
             "alasan": "non-faktual: lolos ke model dengan echo-check angka"}
+
+
+# --- Perbaikan debat Gemini x ChatGPT 25 Des: render-lock + router OOD ---
+# Celah 1: model klien memoles fakta di luar bukti tool (estimasi -> fakta).
+# Celah 4: router salah klasifikasi pertanyaan luar cakupan (OOD).
+# Fakta terkunci = field terstruktur yang tidak boleh ditulis ulang model:
+# nilai, satuan, periode, tingkat kepastian, referensi bukti.
+_KEPASTIAN_VALID = ("fakta", "estimasi", "perkiraan", "belum_terverifikasi")
+
+
+def buat_fakta_terkunci(nilai, satuan="", periode="", kepastian="fakta",
+                        ref_bukti="", label=""):
+    """Fakta terstruktur terkunci dari tool/kartu. kepastian wajib eksplisit."""
+    if kepastian not in _KEPASTIAN_VALID:
+        raise ValueError("kepastian tidak valid: %r" % kepastian)
+    if nilai is None or str(nilai).strip() == "":
+        raise ValueError("nilai fakta kosong")
+    if not ref_bukti:
+        raise ValueError("fakta tanpa referensi bukti ditolak (render-lock)")
+    return {"nilai": str(nilai), "satuan": satuan or "", "periode": periode or "",
+            "kepastian": kepastian, "ref_bukti": ref_bukti, "label": label or ""}
+
+
+def render_fakta_terkunci(fakta):
+    """Render deterministik; status estimasi/periode/satuan tidak bisa hilang."""
+    inti = fakta["nilai"] + ((" " + fakta["satuan"]) if fakta["satuan"] else "")
+    if fakta["label"]:
+        inti = "%s: %s" % (fakta["label"], inti)
+    if fakta["periode"]:
+        inti += " (periode %s)" % fakta["periode"]
+    if fakta["kepastian"] in ("estimasi", "perkiraan"):
+        inti += " — ini %s, bukan angka pasti" % fakta["kepastian"]
+    elif fakta["kepastian"] == "belum_terverifikasi":
+        inti += " — belum terverifikasi"
+    return inti + " [ref:%s]" % fakta["ref_bukti"]
+
+
+def verifikasi_render(teks_model, fakta_list):
+    """Cek teks polesan model terhadap fakta terkunci. (lolos, alasan[]).
+
+    Tolak bila: nilai berubah/hilang, satuan/periode hilang, status
+    estimasi hilang (estimasi disajikan sebagai fakta), atau ada klaim
+    berangka tanpa referensi bukti [ref:...] yang dikenal.
+    """
+    teks = teks_model or ""
+    low = teks.lower()
+    alasan = []
+    refs = {f["ref_bukti"] for f in fakta_list}
+    for f in fakta_list:
+        if f["nilai"].lower() not in low:
+            alasan.append("nilai fakta %s berubah/hilang" % f["ref_bukti"])
+        if f["satuan"] and f["satuan"].lower() not in low:
+            alasan.append("satuan %s hilang" % f["ref_bukti"])
+        if f["periode"] and f["periode"].lower() not in low:
+            alasan.append("periode %s hilang" % f["ref_bukti"])
+        if f["kepastian"] in ("estimasi", "perkiraan") and not re.search(
+                r"\b(estimasi|perkiraan|kira-kira|sekitar)\b", low):
+            alasan.append("status estimasi hilang: %s disajikan sebagai fakta"
+                          % f["ref_bukti"])
+    # Angka apa pun di luar nilai/periode fakta terkunci = klaim tambahan.
+    angka_sah = set()
+    for f in fakta_list:
+        angka_sah |= set(re.findall(r"\d[\d.,]*", f["nilai"] + " " + f["periode"]))
+    for a in re.findall(r"\d[\d.,]*", re.sub(r"\[ref:[^\]]+\]", "", teks)):
+        if a not in angka_sah:
+            alasan.append("angka di luar fakta terkunci: %s" % a)
+    # Klaim tambahan: kalimat berangka wajib membawa ref bukti dikenal.
+    for kalimat in re.split(r"(?<=[.!?])\s+", teks):
+        if re.search(r"\d", kalimat):
+            m = re.findall(r"\[ref:([^\]]+)\]", kalimat)
+            if not m or not (set(m) & refs):
+                alasan.append("klaim berangka tanpa referensi bukti: %s"
+                              % kalimat.strip()[:80])
+    return (not alasan, alasan)
+
+
+# Router OOD: domain mirip tapi di luar kemampuan tool/cakupan data.
+# Tidak cocok -> abstain/klarifikasi, BUKAN tool terdekat.
+_OOD = [
+    (r"\b(harga saham|stock price|share price|ihsg|kurs|exchange rate|nilai tukar|harga emas|gold price|harga bitcoin|kripto)\b",
+     "data pasar langsung"),
+    (r"\b(cuaca|ramalan cuaca|hujan)\b.*\b(besok|lusa|hari ini|minggu ini)\b",
+     "cuaca langsung"),
+    (r"\b(diagnosis|gejala|obat apa|dosis|resep dokter|sakit apa)\b",
+     "diagnosis medis"),
+    (r"\b(nasihat hukum|pasal berapa.*hukuman|vonis|gugatan)\b",
+     "nasihat hukum spesifik"),
+    (r"\b(skor|hasil pertandingan|klasemen)\b.*\b(tadi malam|kemarin|hari ini|live)\b",
+     "hasil pertandingan langsung"),
+    (r"\b(presiden|perdana menteri|raja)\b.*\b(amerika|inggris|jepang|china|rusia|prancis|jerman)\b.*\b(siapa|ke-?\d+)\b",
+     "pemimpin negara lain di luar kartu"),
+    (r"\b(berapa|siapa|kapan)\b.*\b(penduduk|populasi)\b.*\b(sekarang|saat ini|hari ini|terbaru)\b",
+     "data populasi terkini"),
+]
+
+
+def cek_ood(message):
+    """Alasan OOD bila pertanyaan di luar cakupan tool/data, else None."""
+    low = _norm(message)
+    for pola, domain in _OOD:
+        if re.search(pola, low):
+            return domain
+    return None
+
+
+def route_dengan_ood(message):
+    """Router + cek kecocokan kemampuan/cakupan sebelum memilih jalur.
+
+    Urutan: guard jebakan -> OOD abstain/klarifikasi -> kartu ->
+    faktual tanpa kartu abstain -> chat bebas. Pertanyaan OOD tidak
+    pernah dilempar ke tool/jalur terdekat.
+    """
+    jebakan = guard_jebakan(message)
+    if jebakan:
+        return {"jalur": "guard", "jawaban": jebakan,
+                "alasan": "range/existence guard: premis palsu diputus"}
+    domain = cek_ood(message)
+    if domain and not cari_kartu(message):
+        return {"jalur": "ood_abstain",
+                "jawaban": ("Saya tidak tahu. Pertanyaan itu soal %s, di luar "
+                            "cakupan data lokal saya, jadi saya tidak "
+                            "menjawabnya dari tebakan. Perjelas konteksnya "
+                            "atau sediakan datanya, lalu saya bantu dari "
+                            "data itu." % domain),
+                "alasan": "OOD: kemampuan tool/cakupan data tidak cocok (%s)"
+                          % domain}
+    return route(message)
