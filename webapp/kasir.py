@@ -140,8 +140,22 @@ _PENANDA_FAKTA = re.compile(
     r"derajat|km|meter|kg|persen|%)\b|\d")
 
 
+# Deteksi faktual bahasa Inggris (celah 25 Des 11:43: "What is the current
+# price of XAUUSD?" lolos ke model bebas karena pola hanya bahasa Indonesia).
+_TANYA_EN = re.compile(r"\b(what|who|when|where|which|how much|how many|"
+                       r"how old|how far|how tall)\b")
+_PENANDA_EN = re.compile(
+    r"\b(price|cost|worth|gold|silver|stock|share|shares|president|"
+    r"capital|currency|population|temperature|boiling|highest|tallest|"
+    r"largest|longest|distance|exchange rate|usd|dollar|dollars)\b")
+
+
 def is_faktual(message):
     low = _norm(message)
+    if _TANYA_EN.search(low) and _PENANDA_EN.search(low):
+        return True
+    if re.search(r"\b(current price|price of|how much is)\b", low):
+        return True
     if _MINTA_BUAT.search(low) and not re.search(
             r"\b(siapa|kapan|berapa)\b.*\b(presiden|tahun|harga|juara)\b", low):
         # Minta draf/saran/cara = chat bebas, kecuali menyelipkan fakta.
@@ -157,6 +171,41 @@ def is_faktual(message):
     return False
 
 
+# Harga dieja huruf ("dua ribu enam ratus dolar", "two thousand dollars")
+# tidak tertangkap regex digit; frasa angka-eja berskala/mata uang di
+# keluaran model wajib berasal dari pesan pengguna.
+_KATA_ANGKA = {
+    "nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh",
+    "delapan", "sembilan", "sepuluh", "sebelas", "belas", "puluh",
+    "ratus", "seratus", "ribu", "seribu", "juta", "miliar", "triliun",
+    "zero", "one", "two", "three", "four", "five", "six", "seven",
+    "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+    "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+    "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+    "hundred", "thousand", "million", "billion", "trillion"}
+_SKALA_EJA = {"puluh", "ratus", "seratus", "ribu", "seribu", "juta",
+              "miliar", "triliun", "hundred", "thousand", "million",
+              "billion", "trillion"}
+_MATA_UANG = {"dolar", "dollar", "dollars", "rupiah", "usd", "euro",
+              "yen", "pound", "pounds"}
+
+
+def _frasa_angka_eja(text):
+    """Frasa angka dieja huruf yang bernilai klaim (berskala/mata uang)."""
+    token = _norm(text).split()
+    frasa, jalan = [], []
+    for tok in token + [""]:
+        if tok in _KATA_ANGKA or tok in ("dan", "and") and jalan:
+            jalan.append(tok)
+        else:
+            if jalan:
+                inti = [t for t in jalan if t in _KATA_ANGKA]
+                if any(t in _SKALA_EJA for t in inti) or tok in _MATA_UANG:
+                    frasa.append(" ".join(inti))
+                jalan = []
+    return set(frasa)
+
+
 def echo_check(keluaran_model, pesan_pengguna, jawaban_pasti=None):
     """Angka keluaran model wajib berasal dari pesan/jawaban pasti.
 
@@ -170,7 +219,11 @@ def echo_check(keluaran_model, pesan_pengguna, jawaban_pasti=None):
     diizinkan = angka(pesan_pengguna) | angka(jawaban_pasti or "")
     # Angka enumerasi daftar 1-10 bukan klaim fakta (Hari 1..7, poin 1..3).
     diizinkan |= {str(i) for i in range(1, 11)}
-    return angka(keluaran_model) <= diizinkan
+    if not angka(keluaran_model) <= diizinkan:
+        return False
+    eja_diizinkan = (_frasa_angka_eja(pesan_pengguna)
+                     | _frasa_angka_eja(jawaban_pasti or ""))
+    return _frasa_angka_eja(keluaran_model) <= eja_diizinkan
 
 
 def route(message):
@@ -267,6 +320,14 @@ def verifikasi_render(teks_model, fakta_list):
     for a in re.findall(r"\d[\d.,]*", re.sub(r"\[ref:[^\]]+\]", "", teks)):
         if a not in angka_sah:
             alasan.append("angka di luar fakta terkunci: %s" % a)
+    # Harga dieja huruf di luar nilai fakta terkunci = klaim tambahan.
+    eja_sah = set()
+    for f in fakta_list:
+        eja_sah |= _frasa_angka_eja(f["nilai"])
+    for frasa in _frasa_angka_eja(re.sub(r"\[ref:[^\]]+\]", "", teks)):
+        if frasa not in eja_sah:
+            alasan.append("angka dieja huruf di luar fakta terkunci: %s"
+                          % frasa)
     # Klaim tambahan: kalimat berangka wajib membawa ref bukti dikenal.
     for kalimat in re.split(r"(?<=[.!?])\s+", teks):
         if re.search(r"\d", kalimat):
@@ -280,7 +341,7 @@ def verifikasi_render(teks_model, fakta_list):
 # Router OOD: domain mirip tapi di luar kemampuan tool/cakupan data.
 # Tidak cocok -> abstain/klarifikasi, BUKAN tool terdekat.
 _OOD = [
-    (r"\b(harga saham|stock price|share price|ihsg|kurs|exchange rate|nilai tukar|harga emas|gold price|harga bitcoin|kripto)\b",
+    (r"\b(harga saham|stock price|share price|ihsg|kurs|exchange rate|nilai tukar|harga emas|gold price|harga bitcoin|kripto|xauusd|xau|current price|price of|how much is|gold worth)\b",
      "data pasar langsung"),
     (r"\b(cuaca|ramalan cuaca|hujan)\b.*\b(besok|lusa|hari ini|minggu ini)\b",
      "cuaca langsung"),
@@ -318,6 +379,9 @@ def route_dengan_ood(message):
         return {"jalur": "guard", "jawaban": jebakan,
                 "alasan": "range/existence guard: premis palsu diputus"}
     domain = cek_ood(message)
+    # Minta karya (puisi/cerita/draf) soal emas/harga bukan minta data pasar.
+    if domain and _MINTA_BUAT.search(_norm(message)) and "?" not in (message or ""):
+        domain = None
     if domain and not cari_kartu(message):
         return {"jalur": "ood_abstain",
                 "jawaban": ("Saya tidak tahu. Pertanyaan itu soal %s, di luar "
