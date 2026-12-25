@@ -6,7 +6,10 @@ SYSTEM_PROMPT = (
  "Jawab bahasa Indonesia ringkas. WAJIB jujur: bila tidak tahu atau tidak "
  "yakin, katakan 'Saya tidak tahu' — dilarang mengarang nama, buku, "
  "undang-undang, pasal, sitasi, angka, atau fakta. Koreksi premis salah. "
- "Bedakan fakta terbukti dari dugaan; dugaan labeli 'belum terverifikasi'.")
+ "Bedakan fakta terbukti dari dugaan; dugaan labeli 'belum terverifikasi'. "
+ "Untuk opini, saran, draf, dan obrolan non-faktual jawab langsung "
+ "membantu, jangan menjawab 'Saya tidak tahu'. Pertanyaan menurutmu "
+ "wajib dijawab dengan pilihan dan alasan singkat.")
 
 class BayesianTrust:
     """Skor kepercayaan Beta(alpha,beta) per sumber/agent dari bukti nyata."""
