@@ -496,6 +496,7 @@ def decide(message, evidence=None, trust_mean=None, attestation=None,
         jebakan = kasir.guard_jebakan(message)
         if jebakan:
             return {"decision": "ACCEPT", "hcs": 1.0, "faktual": True,
+                    "risiko": "tinggi",
                     "jawaban_pasti": jebakan, "sumber_jalur": "kasir_guard",
                     "evidence": evidence_score(evidence),
                     "alasan": "range/existence guard: premis palsu diputus"}
@@ -510,7 +511,11 @@ def decide(message, evidence=None, trust_mean=None, attestation=None,
     if not evidence:
         rute = kasir.route_dengan_ood(message)
         if rute["jalur"] in ("guard", "kartu", "ood_abstain"):
+            # Kontrak decide(): "risiko" selalu ada. Kartu bersumber =
+            # rendah; jebakan guard dan data luar cakupan (pasar/terkini)
+            # = tinggi, sejalan klasifikasi risiko jalur lama.
             return {"decision": "ABSTAIN" if rute["jalur"] == "ood_abstain" else "ACCEPT", "hcs": 1.0, "faktual": True,
+                    "risiko": "rendah" if rute["jalur"] == "kartu" else "tinggi",
                     "jawaban_pasti": rute["jawaban"],
                     "sumber_jalur": "kasir_" + rute["jalur"],
                     "kartu": rute.get("kartu", {}).get("id"),
