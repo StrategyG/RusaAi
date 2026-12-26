@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RusaAi — Mode Flow</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:0;background:#0b0f14;color:#e8eef4;
+      display:flex;min-height:100vh;align-items:center;justify-content:center}
+ main{width:min(92vw,420px);background:#131a22;border:1px solid #243140;
+      border-radius:16px;padding:24px}
+ h1{font-size:20px;margin:0 0 4px} p{color:#9fb0c0;font-size:14px}
+ input{width:100%;box-sizing:border-box;font-size:28px;letter-spacing:8px;
+       text-align:center;padding:12px;border-radius:10px;border:1px solid #33465c;
+       background:#0b0f14;color:#fff}
+ button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;
+        background:#c9a227;color:#111;font-weight:700;font-size:16px}
+ .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#666}
+ .online{background:#2ecc71}.tidur{background:#e67e22}
+ #chat{display:none} #log{white-space:pre-wrap;font-size:14px;margin-top:12px}
+</style></head><body><main>
+ <h1>RusaAi · Mode Flow</h1>
+ <p id="status"><span class="dot"></span> Belum login</p>
+ <section id="login">
+   <p>Masukkan 6 digit kode Authenticator RusaAi.</p>
+   <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+          placeholder="••••••">
+   <button onclick="login()">Masuk</button>
+   <p id="err" style="color:#e74c3c"></p>
+ </section>
+ <section id="chat">
+   <input id="msg" style="font-size:16px;letter-spacing:0;text-align:left"
+          placeholder="Tulis perintah untuk RusaAi…">
+   <button onclick="send()">Kirim</button>
+   <button id="wake" style="display:none;background:#243140;color:#fff"
+           onclick="wake()">Bangunkan Mode Flow</button>
+   <div id="log"></div>
+ </section>
+<script>
+let token = sessionStorage.getItem('rusaai_token') || '';
+const $ = id => document.getElementById(id);
+function showFlow(f){
+  $('status').innerHTML = '<span class="dot '+f.state+'"></span> Mode Flow ' +
+    (f.state==='online' ? 'ONLINE — real-time' : 'tidur (runtime Colab mati)');
+  $('wake').style.display = f.state==='online' ? 'none' : 'block';
+}
+async function login(){
+  const r = await fetch('/api/login',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({code:$('code').value})});
+  const d = await r.json();
+  if(!r.ok){ $('err').textContent = d.error; return; }
+  token = d.token; sessionStorage.setItem('rusaai_token', token);
+  $('login').style.display='none'; $('chat').style.display='block';
+  showFlow(d.flow); listen();
+}
+function listen(){           // status real-time dari control plane (SSE)
+  const es = new EventSource('/api/flow/events?token='+encodeURIComponent(token));
+  es.onmessage = e => showFlow(JSON.parse(e.data));
+}
+async function wake(){
+  const r = await fetch('/api/flow/wake',{method:'POST',
+    headers:{Authorization:'Bearer '+token}});
+  const d = await r.json(); showFlow(d);
+  if(d.action==='open_notebook' && d.notebook_url) location.href = d.notebook_url;
+}
+async function send(){
+  const r = await fetch('/api/flow/chat',{method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    body:JSON.stringify({message:$('msg').value})});
+  const d = await r.json();
+  $('log').textContent += '\n' + (d.reply || d.error);
+}
+</script></main></body></html>
