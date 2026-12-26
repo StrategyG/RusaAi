@@ -345,11 +345,123 @@ app.use(
   },
 );
 
-function getMcpStatusPayload() {
+// Klien MCP BI/Marketing online (server-side saja).
+// Env: RUSA_BI_MCP_URL (mis. https://rusaai-bi-dd7c4.containers.snapdeploy.app/mcp)
+// dan RUSA_BI_MCP_TOKEN (token mentah, hanya di env server, tidak pernah
+// dikirim ke browser/log/repo). Env kosong = jujur NOT VERIFIED.
+const BI_MCP_PROTOCOL = '2026-07-28';
+type BiMcpProbe = {
+  configured: boolean;
+  connected: boolean;
+  toolCount: number;
+  toolNames: string[];
+  detail: string;
+};
+let biMcpCache: {at: number; probe: BiMcpProbe} | null = null;
+
+async function biMcpRpc(
+  method: string,
+  params: Record<string, unknown>,
+  toolName?: string,
+): Promise<unknown> {
+  const url = (process.env.RUSA_BI_MCP_URL || '').trim();
+  const token = (process.env.RUSA_BI_MCP_TOKEN || '').trim();
+  if (!url || !token) throw new Error('RUSA_BI_MCP_URL/RUSA_BI_MCP_TOKEN kosong');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+    'MCP-Protocol-Version': BI_MCP_PROTOCOL,
+    'Mcp-Method': method,
+  };
+  if (toolName) headers['Mcp-Name'] = toolName;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': BI_MCP_PROTOCOL,
+          'io.modelcontextprotocol/clientCapabilities': {},
+          'io.modelcontextprotocol/clientInfo': {name: 'rusaai-live', version: '1.0.0'},
+        },
+      },
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const data = (await resp.json().catch(() => null)) as {
+    result?: unknown;
+    error?: {message?: string};
+  } | null;
+  if (!resp.ok || !data || data.error) {
+    throw new Error(
+      `MCP HTTP ${resp.status}${data?.error?.message ? `: ${data.error.message}` : ''}`,
+    );
+  }
+  return data.result;
+}
+
+async function probeBiMcp(): Promise<BiMcpProbe> {
+  const configured = Boolean(
+    (process.env.RUSA_BI_MCP_URL || '').trim() &&
+      (process.env.RUSA_BI_MCP_TOKEN || '').trim(),
+  );
+  if (!configured) {
+    return {
+      configured: false,
+      connected: false,
+      toolCount: 0,
+      toolNames: [],
+      detail: 'Env RUSA_BI_MCP_URL/RUSA_BI_MCP_TOKEN belum dipasang di server app.',
+    };
+  }
+  if (biMcpCache && Date.now() - biMcpCache.at < 60000) return biMcpCache.probe;
+  let probe: BiMcpProbe;
+  try {
+    const result = (await biMcpRpc('tools/list', {})) as {
+      tools?: Array<{name?: string}>;
+    };
+    const toolNames = (result.tools || [])
+      .map((t) => String(t.name || ''))
+      .filter(Boolean);
+    probe = {
+      configured: true,
+      connected: toolNames.length > 0,
+      toolCount: toolNames.length,
+      toolNames,
+      detail: `Terhubung ke MCP BI/Marketing online; tools/list terautentikasi mengembalikan ${toolNames.length} tool.`,
+    };
+  } catch (err) {
+    probe = {
+      configured: true,
+      connected: false,
+      toolCount: 0,
+      toolNames: [],
+      detail: `Gagal menghubungi MCP BI/Marketing online: ${err instanceof Error ? err.message : 'error tidak dikenal'}`,
+    };
+  }
+  biMcpCache = {at: Date.now(), probe};
+  return probe;
+}
+
+async function getMcpStatusPayload() {
+  const bi = await probeBiMcp();
   return {
-    verified: false,
+    verified: bi.connected,
     note: HONEST_LABELS.mcpExplain,
     plugins: [
+      {
+        id: 'mcp-bi-marketing',
+        name: 'RusaAi BI/Marketing MCP',
+        verificationStatus: bi.connected ? ('SIAP' as const) : ('NOT VERIFIED' as const),
+        connected: bi.connected,
+        toolCount: bi.toolCount,
+        toolNames: bi.toolNames,
+        detail: bi.detail,
+      },
       {
         id: 'mcp-verity',
         name: 'Verity MCP',
@@ -429,8 +541,9 @@ app.get('/api/auth/totp/session', (req: Request, res: Response) => {
 });
 
 // Public route: GET /api/health (IP rate-limited, reveals zero user data)
-app.get('/api/health', (req: Request, res: Response) => {
+app.get('/api/health', async (req: Request, res: Response) => {
   if (!checkRateLimit(`ip:${getClientIp(req)}`, res)) return;
+  const biMcp = await probeBiMcp();
 
   res.json({
     ok: true,
@@ -490,6 +603,12 @@ app.get('/api/health', (req: Request, res: Response) => {
         detail: 'T0–T4 dan evaluasi policy fail-closed aktif di server.',
       },
       {
+        name: 'RusaAi BI/Marketing MCP',
+        status: biMcp.connected ? 'SIAP' : 'NOT VERIFIED',
+        detail: biMcp.detail,
+        toolCount: biMcp.toolCount,
+      },
+      {
         name: 'Verity MCP',
         status: 'NOT VERIFIED',
         detail: HONEST_LABELS.mcpRemote,
@@ -522,6 +641,7 @@ const TOTP_OR_FIREBASE_PATHS: ReadonlySet<string> = new Set([
   '/routing/decide',
   '/policy/evaluate',
   '/mcp/status',
+  '/mcp/bi/call',
   '/mode-flow/status',
   '/reasoning',
 ]);
@@ -1089,11 +1209,47 @@ app.post('/api/policy/evaluate', (req: Request, res: Response) => {
 });
 
 // GET /api/mcp/status
-app.get('/api/mcp/status', (_req: Request, res: Response) => {
+app.get('/api/mcp/status', async (_req: Request, res: Response) => {
   res.json({
     ok: true,
-    ...getMcpStatusPayload(),
+    ...(await getMcpStatusPayload()),
   });
+});
+
+// POST /api/mcp/bi/call — panggil tool MCP BI/Marketing dari server app.
+// Wajib sesi Authenticator/token Firebase (gerbang di atas). Hasil tool
+// diteruskan apa adanya, termasuk approval_required; endpoint ini tidak
+// menjalankan aksi eksternal/akun apa pun di luar MCP analisis tersebut.
+app.post('/api/mcp/bi/call', async (req: AuthedRequest, res: Response) => {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  const args =
+    req.body?.arguments && typeof req.body.arguments === 'object'
+      ? (req.body.arguments as Record<string, unknown>)
+      : {};
+  if (!name) {
+    sendError(res, 400, 'INVALID_BODY', 'Field name (nama tool MCP) wajib diisi.');
+    return;
+  }
+  const probe = await probeBiMcp();
+  if (!probe.configured) {
+    sendError(res, 503, 'MCP_NOT_VERIFIED', probe.detail);
+    return;
+  }
+  if (!probe.toolNames.includes(name)) {
+    sendError(res, 400, 'UNKNOWN_TOOL', `Tool MCP tidak dikenal: ${name}`);
+    return;
+  }
+  try {
+    const result = await biMcpRpc('tools/call', {name, arguments: args}, name);
+    res.json({ok: true, tool: name, result});
+  } catch (err) {
+    sendError(
+      res,
+      502,
+      'MCP_CALL_FAILED',
+      err instanceof Error ? err.message : 'Panggilan MCP gagal.',
+    );
+  }
 });
 
 // GET /api/mode-flow/status
