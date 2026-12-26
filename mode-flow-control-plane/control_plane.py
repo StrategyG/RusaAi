@@ -22,7 +22,7 @@ Env opsional:
   PORT                        default 8787
 Hanya pustaka standar Python.
 """
-import base64, hashlib, hmac, json, os, struct, threading, time
+import base64, hashlib, hmac, json, os, secrets, struct, threading, time
 import urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -91,6 +91,7 @@ SECRETS_FILE = os.environ.get("RUSAAI_SECRETS_FILE", "/app/.rusaai-secrets.json"
 _SETUP_KEYS = ("RUSAAI_TOTP_SECRET_BASE32", "RUSAAI_SESSION_SECRET",
                "RUSAAI_RECOVERY_HASHES")
 _setup_attempts = [0]
+_pairing = {'code': None, 'exp': 0.0, 'attempts': 0}
 
 def _load_secrets_file() -> None:
     try:
@@ -206,6 +207,25 @@ class Handler(BaseHTTPRequestHandler):
             if not was_online:
                 broadcast({"type": "flow", **flow_status()})
             self._json(200, {"ok": True})
+        elif self.path == "/api/flow/pair":                # device: buat kode pairing
+            if not self._device_ok():
+                return self._json(401, {"error": "sesi tidak sah"})
+            code = str(secrets.randbelow(1000000)).zfill(6)
+            with _lock:
+                _pairing.update(code=code, exp=time.time() + 600, attempts=0)
+            self._json(200, {"pairing_code": code, "berlaku_detik": 600})
+        elif self.path == "/api/colab/pair":               # cell Colab: tukar kode
+            body = self._body()
+            with _lock:
+                _pairing["attempts"] += 1
+                ok = (_pairing["code"] and _pairing["attempts"] <= 5
+                      and time.time() < _pairing["exp"]
+                      and hmac.compare_digest(str(body.get("code", "")), _pairing["code"]))
+                if ok:
+                    _pairing["code"] = None                # sekali pakai
+            if not ok:
+                return self._json(401, {"error": "kode pairing salah/kedaluwarsa"})
+            self._json(200, {"worker_secret": os.environ["RUSAAI_WORKER_SECRET"]})
         elif self.path == "/api/flow/wake":                # device: bangunkan Mode Flow
             if not self._device_ok():
                 return self._json(401, {"error": "sesi tidak sah"})

@@ -32,6 +32,7 @@
    <button onclick="send()">Kirim</button>
    <button id="wake" style="display:none;background:#243140;color:#fff"
            onclick="wake()">Bangunkan Mode Flow</button>
+   <button style="background:#243140;color:#fff" onclick="pair()">Kode pairing Colab</button>
    <div id="log"></div>
  </section>
 <script>
@@ -61,6 +62,14 @@ async function wake(){
     headers:{Authorization:'Bearer '+token}});
   const d = await r.json(); showFlow(d);
   if(d.action==='open_notebook' && d.notebook_url) location.href = d.notebook_url;
+}
+async function pair(){
+  const r = await fetch('/api/flow/pair',{method:'POST',
+    headers:{Authorization:'Bearer '+token}});
+  const d = await r.json();
+  $('log').textContent = d.pairing_code
+    ? 'Kode pairing Colab: ' + d.pairing_code + ' (berlaku 10 menit, sekali pakai)'
+    : d.error;
 }
 async function send(){
   const r = await fetch('/api/flow/chat',{method:'POST',
