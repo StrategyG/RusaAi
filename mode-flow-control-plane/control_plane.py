@@ -81,6 +81,26 @@ def verify_session(secret: str, token: str) -> bool:
         return False
 
 
+
+# ---------- setup satu-kali (provisioning env rahasia) ----------
+# Token setup hanya ada di mesin pemilik; kode ini hanya menyimpan hash-nya.
+# Endpoint menerima file env lewat HTTPS, menyimpan ke disk container
+# (chmod 600), lalu mati permanen begitu setup selesai.
+SETUP_TOKEN_SHA256 = "ee824a3683beaabd582da846dc60a6774b9a0b1862039f77d5820efe7444c71c"
+SECRETS_FILE = os.environ.get("RUSAAI_SECRETS_FILE", "/app/.rusaai-secrets.json")
+_SETUP_KEYS = ("RUSAAI_TOTP_SECRET_BASE32", "RUSAAI_SESSION_SECRET",
+               "RUSAAI_RECOVERY_HASHES")
+_setup_attempts = [0]
+
+def _load_secrets_file() -> None:
+    try:
+        data = json.load(open(SECRETS_FILE))
+    except Exception:
+        return
+    for k in _SETUP_KEYS:
+        if data.get(k) and not os.environ.get(k):
+            os.environ[k] = data[k]
+
 # ---------- status Mode Flow ----------
 def flow_status() -> dict:
     online = bool(_state["endpoint"]) and (time.time() - _state["last_heartbeat"] < HEARTBEAT_TTL)
@@ -141,6 +161,36 @@ class Handler(BaseHTTPRequestHandler):
                                  "flow": flow_status()})
             else:
                 self._json(401, {"error": "kode Authenticator salah atau sudah dipakai"})
+        elif self.path == "/setup/env":
+            if not SETUP_REQUIRED:
+                return self._json(410, {"error": "setup sudah selesai, endpoint mati"})
+            _setup_attempts[0] += 1
+            if _setup_attempts[0] > 5:
+                return self._json(429, {"error": "terlalu banyak percobaan setup"})
+            token = self.headers.get("X-Setup-Token", "")
+            if not hmac.compare_digest(
+                    hashlib.sha256(token.encode()).hexdigest(), SETUP_TOKEN_SHA256):
+                return self._json(401, {"error": "token setup salah"})
+            raw = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+            found = {}
+            for line in raw.splitlines():
+                line = line.strip()
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    if k.strip() in _SETUP_KEYS and v.strip():
+                        found[k.strip()] = v.strip().strip('"').strip("'")
+            if "RUSAAI_TOTP_SECRET_BASE32" not in found or \
+               "RUSAAI_SESSION_SECRET" not in found:
+                return self._json(400, {"error": "env tidak lengkap",
+                                        "ditemukan": sorted(found)})
+            with open(SECRETS_FILE, "w") as f:
+                json.dump(found, f)
+            os.chmod(SECRETS_FILE, 0o600)
+            for k, v in found.items():
+                os.environ[k] = v
+            globals()["SETUP_REQUIRED"] = False
+            self._json(200, {"ok": True, "setup_required": False,
+                             "terpasang": sorted(found)})
         elif self.path in ("/api/colab/register", "/api/colab/heartbeat"):
             if not self._worker_ok():
                 return self._json(401, {"error": "worker secret salah"})
@@ -239,6 +289,7 @@ SETUP_REQUIRED = False
 
 def serve(port: int | None = None) -> ThreadingHTTPServer:
     global SETUP_REQUIRED
+    _load_secrets_file()
     missing = [n for n in ("RUSAAI_TOTP_SECRET_BASE32", "RUSAAI_SESSION_SECRET",
                            "RUSAAI_WORKER_SECRET") if not os.environ.get(n)]
     SETUP_REQUIRED = bool(missing)
