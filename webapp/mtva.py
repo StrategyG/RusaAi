@@ -17,7 +17,7 @@ import sqlite3
 import time
 from datetime import date, timedelta
 
-from webapp import antihalu
+from webapp import antihalu, kasir
 
 DECISIONS = ("ACCEPT", "VERIFY", "ABSTAIN", "REJECT")
 ABSTAIN_TEXT = (
@@ -490,11 +490,45 @@ def decide(message, evidence=None, trust_mean=None, attestation=None,
     - Faktual berbukti sedang: VERIFY (lolos berlabel, wajib cek).
     - Aturan deterministik gagal / attestation palsu: REJECT (ditahan).
     """
+    # Guard jebakan sebelum hitungan: soal campuran ("10% dari umur
+    # presiden ke-12") tidak boleh lolos lewat jalur persen.
+    if not evidence:
+        jebakan = kasir.guard_jebakan(message)
+        if jebakan:
+            return {"decision": "ACCEPT", "hcs": 1.0, "faktual": True,
+                    "risiko": "tinggi",
+                    "jawaban_pasti": jebakan, "sumber_jalur": "kasir_guard",
+                    "evidence": evidence_score(evidence),
+                    "alasan": "range/existence guard: premis palsu diputus"}
     hitung = deterministic_extended(message)
     if hitung:
         return {"decision": "ACCEPT", "hcs": 1.0, "faktual": False,
                 "deterministik": hitung, "evidence": evidence_score(evidence),
                 "alasan": "hitungan deterministik matematika"}
+    # Kasir+Open-Book (rapat 25 Des): fakta hanya dari kartu bersumber,
+    # jebakan diputus guard, faktual tanpa kartu abstain. Menggantikan
+    # jalur VERIFY-label: label tanpa cek isi terbukti meloloskan halu.
+    if not evidence:
+        rute = kasir.route_dengan_ood(message)
+        if rute["jalur"] in ("guard", "kartu", "ood_abstain"):
+            # Kontrak decide(): "risiko" selalu ada. Kartu bersumber =
+            # rendah; jebakan guard dan data luar cakupan (pasar/terkini)
+            # = tinggi, sejalan klasifikasi risiko jalur lama.
+            return {"decision": "ABSTAIN" if rute["jalur"] == "ood_abstain" else "ACCEPT", "hcs": 1.0, "faktual": True,
+                    "risiko": "rendah" if rute["jalur"] == "kartu" else "tinggi",
+                    "jawaban_pasti": rute["jawaban"],
+                    "sumber_jalur": "kasir_" + rute["jalur"],
+                    "kartu": rute.get("kartu", {}).get("id"),
+                    "evidence": evidence_score(evidence),
+                    "alasan": rute["alasan"]}
+        if rute["jalur"] == "faktual_tanpa_kartu":
+            risiko, _ = classify_risk(message)
+            return {"decision": "ABSTAIN", "hcs": 0.0, "faktual": True,
+                    "risiko": risiko if risiko != "nonfaktual" else "sedang",
+                    "evidence": evidence_score(evidence),
+                    "trust_bayesian": round(trust_for().mean, 4),
+                    "monte_carlo_acceptance": 0.0,
+                    "alasan": rute["alasan"]}
     if claim:
         lulus, total, gagal = deterministic_rules(claim)
         if total and gagal:

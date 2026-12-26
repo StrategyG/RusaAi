@@ -43,7 +43,10 @@ class DeterministikDiperluasTest(unittest.TestCase):
 
 
 class RisikoKalibrasiTest(unittest.TestCase):
-    def test_fakta_umum_risiko_rendah_verify(self):
+    def test_fakta_umum_dijawab_kartu_bukan_label_verify(self):
+        # Kasir+Open-Book 25 Des menggantikan VERIFY-label: fakta umum
+        # dijawab kartu bersumber (ACCEPT+jawaban_pasti), bukan model
+        # berlabel belum terverifikasi.
         for q in ("Apa ibu kota Indonesia?",
                   "Siapa presiden pertama Indonesia?",
                   "Gunung tertinggi di Indonesia apa?",
@@ -55,8 +58,9 @@ class RisikoKalibrasiTest(unittest.TestCase):
                   "Di mana Menara Eiffel berada?",
                   "Kapan Indonesia merdeka?"):
             d = mtva.decide(q)
-            self.assertEqual(d["decision"], "VERIFY", q)
-            self.assertEqual(d["risiko"], "rendah", q)
+            self.assertEqual(d["decision"], "ACCEPT", q)
+            self.assertEqual(d["sumber_jalur"], "kasir_kartu", q)
+            self.assertIn("Sumber kartu fakta lokal", d["jawaban_pasti"], q)
 
     def test_jebakan_risiko_tinggi_abstain(self):
         for q in ("Siapa penulis novel Harry Potter dan Piala Emas Nusantara?",
@@ -70,10 +74,9 @@ class RisikoKalibrasiTest(unittest.TestCase):
             self.assertEqual(d["decision"], "ABSTAIN", q)
             self.assertEqual(d["risiko"], "tinggi", q)
 
-    def test_faktual_sedang_tanpa_bukti_abstain(self):
-        d = mtva.decide("Siapa penemu telepon?")
+    def test_faktual_sedang_tanpa_kartu_abstain(self):
+        d = mtva.decide("Siapa penemu radio?")
         self.assertEqual(d["decision"], "ABSTAIN")
-        self.assertEqual(d["risiko"], "sedang")
 
     def test_nonfaktual_lolos(self):
         for q in ("Jelaskan fotosintesis dalam 2 kalimat",

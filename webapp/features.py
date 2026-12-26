@@ -261,6 +261,8 @@ def generate_chat_answer(message, fallback, evidence=None):
     gerbang = mtva.decide(message, evidence=evidence)
     if gerbang.get("deterministik"):
         return gerbang["deterministik"] + "\n\n[Hitungan deterministik matematika — bukan tebakan model.]", "matematika_deterministik"
+    if gerbang.get("jawaban_pasti"):
+        return gerbang["jawaban_pasti"], gerbang.get("sumber_jalur", "kasir")
     if gerbang["decision"] in ("ABSTAIN", "REJECT"):
         return mtva.ABSTAIN_TEXT, "mtva_" + gerbang["decision"].lower()
     """(jawaban, sumber). Model GGUF bila file+runtime ada; selain itu
@@ -278,6 +280,11 @@ def generate_chat_answer(message, fallback, evidence=None):
         text = (text or "").strip()
         if not text:
             raise ValueError("model mengembalikan teks kosong")
+        # Echo-check Kasir: angka keluaran model wajib berasal dari pesan
+        # pengguna; angka baru seolah fakta -> tolak, fallback jujur.
+        from webapp import kasir as _kasir
+        if not _kasir.echo_check(text, message):
+            return fallback + "\n\n(Jawaban model ditolak echo-check: memuat angka yang tidak berasal dari pesan Anda.)", "kasir_echo_check_tolak"
         if gerbang["decision"] == "VERIFY":
             text += ("\n\n[MTVA VERIFY — belum terverifikasi (risiko %s, "
                      "skor bukti %.2f, kepercayaan Bayesian %.2f, peluang "

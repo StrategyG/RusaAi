@@ -1,0 +1,950 @@
+{
+ "versi": "2026-12-25.1",
+ "keterangan": "Kartu fakta kurasi lokal Kasir+Open-Book; jawaban fakta hanya dari kartu ini, bukan ingatan model.",
+ "kartu": [
+  {
+   "id": "ibu-kota-indonesia",
+   "kunci": [
+    "ibu kota indonesia",
+    "ibukota indonesia",
+    "ibu kota negara indonesia",
+    "capital indonesia"
+   ],
+   "jawaban": "Ibu kota Indonesia adalah Jakarta.",
+   "sumber": "Kemendagri/pengetahuan umum terkurasi",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "planet-terdekat",
+   "kunci": [
+    "planet paling dekat dengan matahari",
+    "planet terdekat matahari",
+    "planet terdekat dari matahari",
+    "planet paling dekat matahari"
+   ],
+   "jawaban": "Planet yang paling dekat dengan Matahari adalah Merkurius.",
+   "sumber": "NASA Solar System Exploration",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "air-mendidih",
+   "kunci": [
+    "air mendidih",
+    "air ngegolak",
+    "titik didih air",
+    "air mendidih pada suhu"
+   ],
+   "jawaban": "Pada tekanan udara normal (1 atm), air mendidih pada suhu 100 derajat Celsius.",
+   "sumber": "Fisika dasar/NIST",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "rumus-air",
+   "kunci": [
+    "rumus kimia air",
+    "formula kimia air",
+    "rumus air"
+   ],
+   "jawaban": "Rumus kimia air adalah H2O.",
+   "sumber": "Kimia dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "benua-terbesar",
+   "kunci": [
+    "benua terbesar",
+    "benua paling besar",
+    "benua terluas"
+   ],
+   "jawaban": "Benua terbesar di dunia adalah Asia.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "proklamasi",
+   "kunci": [
+    "indonesia memproklamasikan kemerdekaan",
+    "proklamasi kemerdekaan indonesia",
+    "indonesia merdeka tahun",
+    "tahun berapa indonesia merdeka",
+    "kapan indonesia merdeka"
+   ],
+   "jawaban": "Indonesia memproklamasikan kemerdekaannya pada 17 Agustus 1945.",
+   "sumber": "Arsip Nasional RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "organ-pompa-darah",
+   "kunci": [
+    "memompa darah",
+    "organ pompa darah",
+    "organ yang memompa"
+   ],
+   "jawaban": "Organ yang memompa darah ke seluruh tubuh manusia adalah jantung.",
+   "sumber": "Biologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "mata-uang-jepang",
+   "kunci": [
+    "mata uang jepang",
+    "duit jepang",
+    "uang jepang"
+   ],
+   "jawaban": "Mata uang Jepang adalah yen.",
+   "sumber": "Bank of Japan",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "gunung-tertinggi",
+   "kunci": [
+    "gunung tertinggi di dunia",
+    "gunung paling tinggi"
+   ],
+   "jawaban": "Gunung tertinggi di dunia adalah Everest (8.849 meter di atas permukaan laut).",
+   "sumber": "National Geographic/USGS",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "kecepatan-cahaya",
+   "kunci": [
+    "kecepatan cahaya"
+   ],
+   "jawaban": "Kecepatan cahaya kira-kira 300.000 km per detik (tepatnya 299.792 km per detik).",
+   "sumber": "NIST/CODATA",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-pertama",
+   "kunci": [
+    "presiden pertama indonesia",
+    "presiden indonesia pertama",
+    "presiden ri pertama"
+   ],
+   "jawaban": "Presiden pertama Indonesia adalah Soekarno.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-kedua",
+   "kunci": [
+    "presiden kedua indonesia",
+    "presiden indonesia kedua",
+    "presiden ri kedua",
+    "presiden ke-2 indonesia",
+    "presiden ke 2 indonesia"
+   ],
+   "jawaban": "Presiden kedua Indonesia adalah Soeharto.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-ketiga",
+   "kunci": [
+    "presiden ketiga indonesia",
+    "presiden ke-3 indonesia",
+    "presiden ke 3 indonesia"
+   ],
+   "jawaban": "Presiden ketiga Indonesia adalah B. J. Habibie.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-keempat",
+   "kunci": [
+    "presiden keempat indonesia",
+    "presiden ke-4 indonesia",
+    "presiden ke 4 indonesia"
+   ],
+   "jawaban": "Presiden keempat Indonesia adalah Abdurrahman Wahid.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-kelima",
+   "kunci": [
+    "presiden kelima indonesia",
+    "presiden ke-5 indonesia",
+    "presiden ke 5 indonesia"
+   ],
+   "jawaban": "Presiden kelima Indonesia adalah Megawati Soekarnoputri.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-keenam",
+   "kunci": [
+    "presiden keenam indonesia",
+    "presiden ke-6 indonesia",
+    "presiden ke 6 indonesia"
+   ],
+   "jawaban": "Presiden keenam Indonesia adalah Susilo Bambang Yudhoyono.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-ketujuh",
+   "kunci": [
+    "presiden ketujuh indonesia",
+    "presiden ke-7 indonesia",
+    "presiden ke 7 indonesia"
+   ],
+   "jawaban": "Presiden ketujuh Indonesia adalah Joko Widodo.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "presiden-kedelapan",
+   "kunci": [
+    "presiden kedelapan indonesia",
+    "presiden ke-8 indonesia",
+    "presiden ke 8 indonesia",
+    "presiden indonesia saat ini",
+    "presiden ri saat ini"
+   ],
+   "jawaban": "Presiden kedelapan Indonesia adalah Prabowo Subianto.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "jumlah-provinsi",
+   "kunci": [
+    "berapa provinsi di indonesia",
+    "jumlah provinsi indonesia",
+    "provinsi di indonesia ada berapa"
+   ],
+   "jawaban": "Indonesia memiliki 38 provinsi.",
+   "sumber": "Kemendagri",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "bahasa-resmi",
+   "kunci": [
+    "bahasa resmi indonesia",
+    "bahasa nasional indonesia"
+   ],
+   "jawaban": "Bahasa resmi Indonesia adalah bahasa Indonesia.",
+   "sumber": "UUD 1945 Pasal 36",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "warna-bendera",
+   "kunci": [
+    "warna bendera indonesia",
+    "bendera indonesia berwarna"
+   ],
+   "jawaban": "Bendera Indonesia berwarna merah dan putih.",
+   "sumber": "UUD 1945 Pasal 35",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "pancasila-jumlah",
+   "kunci": [
+    "berapa sila pancasila",
+    "jumlah sila pancasila",
+    "pancasila ada berapa sila"
+   ],
+   "jawaban": "Pancasila terdiri dari 5 sila.",
+   "sumber": "BPIP",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "sungai-terpanjang",
+   "kunci": [
+    "sungai terpanjang di dunia",
+    "sungai paling panjang"
+   ],
+   "jawaban": "Sungai terpanjang di dunia umumnya diakui Nil (sekitar 6.650 km).",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "samudra-terluas",
+   "kunci": [
+    "samudra terluas",
+    "samudera terluas",
+    "lautan terluas"
+   ],
+   "jawaban": "Samudra terluas di dunia adalah Samudra Pasifik.",
+   "sumber": "NOAA",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "planet-terbesar",
+   "kunci": [
+    "planet terbesar"
+   ],
+   "jawaban": "Planet terbesar di tata surya adalah Jupiter.",
+   "sumber": "NASA",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "planet-merah",
+   "kunci": [
+    "planet merah"
+   ],
+   "jawaban": "Planet yang dijuluki planet merah adalah Mars.",
+   "sumber": "NASA",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "matahari-bintang",
+   "kunci": [
+    "matahari termasuk bintang",
+    "matahari adalah bintang"
+   ],
+   "jawaban": "Matahari adalah bintang di pusat tata surya.",
+   "sumber": "NASA",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "bumi-satelit",
+   "kunci": [
+    "satelit alami bumi",
+    "bulan satelit bumi"
+   ],
+   "jawaban": "Satelit alami Bumi adalah Bulan.",
+   "sumber": "NASA",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "gravitasi-bumi",
+   "kunci": [
+    "percepatan gravitasi bumi",
+    "gravitasi bumi berapa"
+   ],
+   "jawaban": "Percepatan gravitasi di permukaan Bumi kira-kira 9,8 meter per detik kuadrat.",
+   "sumber": "Fisika dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "air-membeku",
+   "kunci": [
+    "air membeku",
+    "titik beku air"
+   ],
+   "jawaban": "Pada tekanan normal, air membeku pada suhu 0 derajat Celsius.",
+   "sumber": "Fisika dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "rumus-co2",
+   "kunci": [
+    "rumus kimia karbon dioksida",
+    "rumus co2"
+   ],
+   "jawaban": "Rumus kimia karbon dioksida adalah CO2.",
+   "sumber": "Kimia dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "lambang-emas",
+   "kunci": [
+    "lambang kimia emas",
+    "simbol kimia emas"
+   ],
+   "jawaban": "Lambang kimia emas adalah Au.",
+   "sumber": "Tabel periodik IUPAC",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "lambang-besi",
+   "kunci": [
+    "lambang kimia besi",
+    "simbol kimia besi"
+   ],
+   "jawaban": "Lambang kimia besi adalah Fe.",
+   "sumber": "Tabel periodik IUPAC",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "lambang-oksigen",
+   "kunci": [
+    "lambang kimia oksigen"
+   ],
+   "jawaban": "Lambang kimia oksigen adalah O.",
+   "sumber": "Tabel periodik IUPAC",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "fotosintesis",
+   "kunci": [
+    "apa itu fotosintesis",
+    "jelaskan fotosintesis",
+    "pengertian fotosintesis"
+   ],
+   "jawaban": "Fotosintesis adalah proses tumbuhan hijau membuat makanan dari cahaya matahari, air, dan karbon dioksida, menghasilkan oksigen.",
+   "sumber": "Biologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "organ-pernapasan",
+   "kunci": [
+    "organ pernapasan manusia",
+    "organ untuk bernapas"
+   ],
+   "jawaban": "Organ utama pernapasan manusia adalah paru-paru.",
+   "sumber": "Biologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "tulang-terpanjang",
+   "kunci": [
+    "tulang terpanjang manusia",
+    "tulang paling panjang"
+   ],
+   "jawaban": "Tulang terpanjang pada tubuh manusia adalah tulang paha (femur).",
+   "sumber": "Anatomi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "mata-uang-amerika",
+   "kunci": [
+    "mata uang amerika",
+    "mata uang as",
+    "mata uang usa"
+   ],
+   "jawaban": "Mata uang Amerika Serikat adalah dolar AS.",
+   "sumber": "Federal Reserve",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "mata-uang-inggris",
+   "kunci": [
+    "mata uang inggris",
+    "mata uang britania"
+   ],
+   "jawaban": "Mata uang Britania Raya adalah pound sterling.",
+   "sumber": "Bank of England",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "mata-uang-china",
+   "kunci": [
+    "mata uang china",
+    "mata uang tiongkok",
+    "mata uang cina"
+   ],
+   "jawaban": "Mata uang Tiongkok adalah yuan (renminbi).",
+   "sumber": "People's Bank of China",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "mata-uang-korea",
+   "kunci": [
+    "mata uang korea selatan"
+   ],
+   "jawaban": "Mata uang Korea Selatan adalah won.",
+   "sumber": "Bank of Korea",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "mata-uang-malaysia",
+   "kunci": [
+    "mata uang malaysia"
+   ],
+   "jawaban": "Mata uang Malaysia adalah ringgit.",
+   "sumber": "Bank Negara Malaysia",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "mata-uang-singapura",
+   "kunci": [
+    "mata uang singapura"
+   ],
+   "jawaban": "Mata uang Singapura adalah dolar Singapura.",
+   "sumber": "MAS",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-jepang",
+   "kunci": [
+    "ibu kota jepang",
+    "ibukota jepang"
+   ],
+   "jawaban": "Ibu kota Jepang adalah Tokyo.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-malaysia",
+   "kunci": [
+    "ibu kota malaysia"
+   ],
+   "jawaban": "Ibu kota Malaysia adalah Kuala Lumpur.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-australia",
+   "kunci": [
+    "ibu kota australia"
+   ],
+   "jawaban": "Ibu kota Australia adalah Canberra.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-prancis",
+   "kunci": [
+    "ibu kota prancis"
+   ],
+   "jawaban": "Ibu kota Prancis adalah Paris.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-inggris",
+   "kunci": [
+    "ibu kota inggris",
+    "ibu kota britania"
+   ],
+   "jawaban": "Ibu kota Britania Raya adalah London.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-amerika",
+   "kunci": [
+    "ibu kota amerika",
+    "ibu kota as"
+   ],
+   "jawaban": "Ibu kota Amerika Serikat adalah Washington, D.C.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-china",
+   "kunci": [
+    "ibu kota china",
+    "ibu kota tiongkok",
+    "ibu kota cina"
+   ],
+   "jawaban": "Ibu kota Tiongkok adalah Beijing.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-korea",
+   "kunci": [
+    "ibu kota korea selatan"
+   ],
+   "jawaban": "Ibu kota Korea Selatan adalah Seoul.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-thailand",
+   "kunci": [
+    "ibu kota thailand"
+   ],
+   "jawaban": "Ibu kota Thailand adalah Bangkok.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-vietnam",
+   "kunci": [
+    "ibu kota vietnam"
+   ],
+   "jawaban": "Ibu kota Vietnam adalah Hanoi.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ibu-kota-filipina",
+   "kunci": [
+    "ibu kota filipina"
+   ],
+   "jawaban": "Ibu kota Filipina adalah Manila.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "gunung-tertinggi-indonesia",
+   "kunci": [
+    "gunung tertinggi di indonesia"
+   ],
+   "jawaban": "Gunung tertinggi di Indonesia adalah Puncak Jaya (4.884 meter).",
+   "sumber": "Geografi Indonesia",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "danau-terbesar-indonesia",
+   "kunci": [
+    "danau terbesar di indonesia",
+    "danau terluas di indonesia"
+   ],
+   "jawaban": "Danau terbesar di Indonesia adalah Danau Toba.",
+   "sumber": "Geografi Indonesia",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "pulau-terbesar-indonesia",
+   "kunci": [
+    "pulau terbesar di indonesia"
+   ],
+   "jawaban": "Pulau terbesar yang sepenuhnya di Indonesia adalah Kalimantan (sebagian pulau Borneo); pulau terbesar di wilayah Indonesia adalah Papua yang dibagi dengan Papua Nugini.",
+   "sumber": "Geografi Indonesia",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "hari-kemerdekaan",
+   "kunci": [
+    "hari kemerdekaan indonesia tanggal",
+    "tanggal kemerdekaan indonesia"
+   ],
+   "jawaban": "Hari Kemerdekaan Indonesia diperingati setiap 17 Agustus.",
+   "sumber": "Setneg RI",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "sumpah-pemuda",
+   "kunci": [
+    "sumpah pemuda tahun",
+    "sumpah pemuda tanggal",
+    "kapan sumpah pemuda"
+   ],
+   "jawaban": "Sumpah Pemuda diikrarkan pada 28 Oktober 1928.",
+   "sumber": "Kemendikbud",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "hari-pahlawan",
+   "kunci": [
+    "hari pahlawan tanggal",
+    "hari pahlawan kapan"
+   ],
+   "jawaban": "Hari Pahlawan diperingati setiap 10 November.",
+   "sumber": "Kemensos",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "hari-pendidikan",
+   "kunci": [
+    "hari pendidikan nasional tanggal"
+   ],
+   "jawaban": "Hari Pendidikan Nasional diperingati setiap 2 Mei.",
+   "sumber": "Kemendikbud",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "penemu-lampu",
+   "kunci": [
+    "penemu bola lampu",
+    "siapa menemukan lampu pijar"
+   ],
+   "jawaban": "Bola lampu pijar praktis dikembangkan dan dipatenkan oleh Thomas Alva Edison.",
+   "sumber": "Sejarah teknologi",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "penemu-telepon",
+   "kunci": [
+    "penemu telepon"
+   ],
+   "jawaban": "Telepon dipatenkan oleh Alexander Graham Bell pada 1876.",
+   "sumber": "Sejarah teknologi",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "teori-relativitas",
+   "kunci": [
+    "siapa pencetus teori relativitas",
+    "teori relativitas dikemukakan"
+   ],
+   "jawaban": "Teori relativitas dikemukakan oleh Albert Einstein.",
+   "sumber": "Fisika dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "hukum-gravitasi-newton",
+   "kunci": [
+    "hukum gravitasi dikemukakan",
+    "siapa menemukan gravitasi"
+   ],
+   "jawaban": "Hukum gravitasi universal dirumuskan oleh Isaac Newton.",
+   "sumber": "Fisika dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "jumlah-bulan",
+   "kunci": [
+    "berapa bulan dalam setahun",
+    "setahun ada berapa bulan",
+    "satu tahun berapa bulan"
+   ],
+   "jawaban": "Satu tahun ada 12 bulan.",
+   "sumber": "Kalender Gregorian",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "jumlah-hari-setahun",
+   "kunci": [
+    "berapa hari dalam setahun",
+    "setahun ada berapa hari"
+   ],
+   "jawaban": "Satu tahun biasa ada 365 hari; tahun kabisat 366 hari.",
+   "sumber": "Kalender Gregorian",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "jumlah-benua",
+   "kunci": [
+    "berapa benua di dunia",
+    "benua di dunia ada berapa"
+   ],
+   "jawaban": "Umumnya diajarkan ada 7 benua di dunia.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "jumlah-samudra",
+   "kunci": [
+    "berapa samudra di dunia",
+    "samudra di dunia ada berapa"
+   ],
+   "jawaban": "Umumnya diakui ada 5 samudra di dunia.",
+   "sumber": "NOAA",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "suhu-tubuh-normal",
+   "kunci": [
+    "suhu tubuh normal manusia"
+   ],
+   "jawaban": "Suhu tubuh normal manusia kira-kira 37 derajat Celsius.",
+   "sumber": "Kesehatan dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "denyut-jantung-normal",
+   "kunci": [
+    "denyut jantung normal orang dewasa"
+   ],
+   "jawaban": "Denyut jantung istirahat normal orang dewasa umumnya 60-100 kali per menit.",
+   "sumber": "Kesehatan dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "vitamin-matahari",
+   "kunci": [
+    "vitamin dari sinar matahari"
+   ],
+   "jawaban": "Vitamin yang dibantu pembentukannya oleh sinar matahari adalah vitamin D.",
+   "sumber": "Kesehatan dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "organ-penyaring-darah",
+   "kunci": [
+    "organ menyaring darah",
+    "organ penyaring darah"
+   ],
+   "jawaban": "Organ yang menyaring darah dan membentuk urine adalah ginjal.",
+   "sumber": "Biologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "bagian-sel-energi",
+   "kunci": [
+    "penghasil energi sel",
+    "organel penghasil energi"
+   ],
+   "jawaban": "Organel penghasil energi utama sel adalah mitokondria.",
+   "sumber": "Biologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "dna-kepanjangan",
+   "kunci": [
+    "kepanjangan dna",
+    "dna singkatan dari"
+   ],
+   "jawaban": "DNA adalah singkatan dari deoxyribonucleic acid (asam deoksiribonukleat).",
+   "sumber": "Biologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "internet-kepanjangan",
+   "kunci": [
+    "kepanjangan internet"
+   ],
+   "jawaban": "Internet berasal dari interconnected network (jaringan yang saling terhubung).",
+   "sumber": "Teknologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "www-kepanjangan",
+   "kunci": [
+    "kepanjangan www"
+   ],
+   "jawaban": "WWW adalah singkatan dari World Wide Web.",
+   "sumber": "W3C",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "cpu-kepanjangan",
+   "kunci": [
+    "kepanjangan cpu"
+   ],
+   "jawaban": "CPU adalah singkatan dari Central Processing Unit.",
+   "sumber": "Teknologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "ai-kepanjangan",
+   "kunci": [
+    "kepanjangan ai",
+    "ai singkatan dari"
+   ],
+   "jawaban": "AI adalah singkatan dari Artificial Intelligence (kecerdasan buatan).",
+   "sumber": "Teknologi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "pd2-berakhir",
+   "kunci": [
+    "perang dunia ii berakhir",
+    "perang dunia 2 berakhir",
+    "perang dunia kedua berakhir"
+   ],
+   "jawaban": "Perang Dunia II berakhir pada tahun 1945.",
+   "sumber": "Sejarah dunia",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "pd1-berakhir",
+   "kunci": [
+    "perang dunia i berakhir",
+    "perang dunia 1 berakhir",
+    "perang dunia pertama berakhir"
+   ],
+   "jawaban": "Perang Dunia I berakhir pada tahun 1918.",
+   "sumber": "Sejarah dunia",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "tembok-besar-china",
+   "kunci": [
+    "tembok besar china di negara",
+    "tembok besar tiongkok",
+    "tembok besar"
+   ],
+   "jawaban": "Tembok Besar berada di Tiongkok.",
+   "sumber": "UNESCO",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "menara-eiffel",
+   "kunci": [
+    "menara eiffel di kota",
+    "menara eiffel terletak",
+    "menara eiffel"
+   ],
+   "jawaban": "Menara Eiffel terletak di Paris, Prancis.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "patung-liberty",
+   "kunci": [
+    "patung liberty di kota",
+    "patung liberty terletak",
+    "patung liberty"
+   ],
+   "jawaban": "Patung Liberty terletak di New York, Amerika Serikat.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "candi-borobudur",
+   "kunci": [
+    "candi borobudur terletak",
+    "borobudur di provinsi",
+    "borobudur"
+   ],
+   "jawaban": "Candi Borobudur terletak di Kabupaten Magelang, Jawa Tengah.",
+   "sumber": "Kemendikbud",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "candi-prambanan",
+   "kunci": [
+    "candi prambanan terletak",
+    "prambanan"
+   ],
+   "jawaban": "Candi Prambanan terletak di perbatasan Yogyakarta dan Jawa Tengah.",
+   "sumber": "Kemendikbud",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "komodo-hewan",
+   "kunci": [
+    "komodo hewan khas",
+    "komodo berasal dari"
+   ],
+   "jawaban": "Komodo adalah hewan khas Kepulauan Nusa Tenggara, Indonesia.",
+   "sumber": "KLHK",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "burung-nasional",
+   "kunci": [
+    "burung nasional indonesia",
+    "lambang negara indonesia burung"
+   ],
+   "jawaban": "Lambang negara Indonesia adalah Garuda Pancasila.",
+   "sumber": "UUD 1945 Pasal 36A",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "bunga-nasional",
+   "kunci": [
+    "bunga nasional indonesia"
+   ],
+   "jawaban": "Bunga nasional Indonesia adalah melati putih.",
+   "sumber": "Kepres 4/1993",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "lagu-kebangsaan",
+   "kunci": [
+    "lagu kebangsaan indonesia",
+    "judul lagu kebangsaan"
+   ],
+   "jawaban": "Lagu kebangsaan Indonesia adalah Indonesia Raya.",
+   "sumber": "UUD 1945 Pasal 36B",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "pencipta-indonesia-raya",
+   "kunci": [
+    "pencipta lagu indonesia raya",
+    "siapa menciptakan indonesia raya"
+   ],
+   "jawaban": "Lagu Indonesia Raya diciptakan oleh Wage Rudolf Supratman.",
+   "sumber": "Kemendikbud",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "matahari-terbit-arah",
+   "kunci": [
+    "matahari terbit dari arah"
+   ],
+   "jawaban": "Matahari terbit dari arah timur.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  },
+  {
+   "id": "kompas-arah",
+   "kunci": [
+    "kompas menunjukkan arah",
+    "jarum kompas menunjuk"
+   ],
+   "jawaban": "Jarum kompas umumnya menunjuk ke arah utara magnetik.",
+   "sumber": "Geografi dasar",
+   "versi": "2026-12-25.1"
+  }
+ ]
+}
