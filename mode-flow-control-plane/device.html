@@ -36,16 +36,24 @@
  </section>
 <script>
 let token = localStorage.getItem('rusaai_device_token') || '';
-if(token){document.getElementById('login').style.display='none';document.getElementById('chat').style.display='block';}
+if(token){document.getElementById('login').style.display='none';document.getElementById('chat').style.display='block'; listen();}
 const $ = id => document.getElementById(id);
 function showFlow(f){
   $('status').innerHTML = '<span class="dot '+f.state+'"></span> Mode Flow ' +
     (f.state==='online' ? 'ONLINE — real-time' : 'tidur (runtime Colab mati)');
   $('wake').style.display = f.state==='online' ? 'none' : 'block';
 }
-function listen(){           // status real-time dari control plane (SSE)
-  const es = new EventSource('/api/flow/events?token='+encodeURIComponent(token));
-  es.onmessage = e => showFlow(JSON.parse(e.data));
+async function listen(){     // status real-time (SSE) via tiket sekali pakai:
+  // token perangkat penuh tidak lagi ditaruh di URL (C7).
+  try{
+    const r = await fetch('/api/flow/events-ticket',{method:'POST',
+      headers:{Authorization:'Bearer '+token}});
+    const d = await r.json();
+    if(!d.ticket) return;
+    const es = new EventSource('/api/flow/events?ticket='+encodeURIComponent(d.ticket));
+    es.onmessage = e => showFlow(JSON.parse(e.data));
+    es.onerror = () => { es.close(); setTimeout(listen, 5000); };
+  }catch(e){ setTimeout(listen, 5000); }
 }
 async function wake(){
   const r = await fetch('/api/flow/wake',{method:'POST',
