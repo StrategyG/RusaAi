@@ -18,9 +18,14 @@ menjadi "tidur" dan device menawarkan tombol bangunkan (buka notebook).
 
 Env wajib:
   RUSAAI_WORKER_SECRET        kunci bersama cell Colab <-> control plane
-Hash token perangkat tersimpan di file secrets container (bukan env).
+Hash token perangkat tersimpan di file secrets container; agar ikatan
+bertahan redeploy free tier, pemilik juga bisa memasang hash-nya sebagai
+env dashboard RUSAAI_DEVICE_TOKEN_SHA256 (hash saja, bukan token mentah).
 Env opsional:
   RUSAAI_NOTEBOOK_URL         URL notebook Colab untuk tombol bangunkan
+  RUSAAI_RESET_SECRET         rahasia dashboard untuk reset ikatan perangkat
+                              (POST /api/flow/reset-binding, header
+                              X-RusaAi-Reset; tanpa env ini reset mati 404)
   PORT                        default 8787
 Hanya pustaka standar Python.
 """
@@ -36,6 +41,7 @@ _subscribers = []           # antrean SSE device
 
 # ---------- token perangkat (pengikat satu device, tanpa login) ----------
 _device = {"token_sha256": None}
+_projects = {"items": [], "updated_at": None}   # sinkron proyek per perangkat terikat
 _pair_attempts = []          # cap waktu percobaan /api/flow/pair (rate-limit)
 PAIR_RATE_MAX = 10           # maks percobaan pairing per jam
 PAIR_CODE_TTL = 300          # kode pairing berlaku 5 menit, sekali pakai
@@ -50,10 +56,30 @@ def _persist_device_hash() -> None:
         data = json.load(open(SECRETS_FILE))
     except Exception:
         data = {}
-    data["RUSAAI_DEVICE_TOKEN_SHA256"] = _device["token_sha256"]
-    with open(SECRETS_FILE, "w") as f:
+    if _device["token_sha256"]:
+        data["RUSAAI_DEVICE_TOKEN_SHA256"] = _device["token_sha256"]
+    else:
+        data.pop("RUSAAI_DEVICE_TOKEN_SHA256", None)
+    tmp = SECRETS_FILE + ".tmp"
+    with open(tmp, "w") as f:
         json.dump(data, f)
-    os.chmod(SECRETS_FILE, 0o600)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, SECRETS_FILE)          # atomik: tak ada file setengah
+
+
+def _persist_projects() -> None:
+    try:
+        data = json.load(open(SECRETS_FILE))
+    except Exception:
+        data = {}
+    data["RUSAAI_PROJECTS"] = _projects
+    if _device["token_sha256"]:
+        data["RUSAAI_DEVICE_TOKEN_SHA256"] = _device["token_sha256"]
+    tmp = SECRETS_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, SECRETS_FILE)
 
 
 def verify_device_token(token: str) -> bool:
@@ -81,6 +107,12 @@ def _load_secrets_file() -> None:
             os.environ[k] = data[k]
     if data.get("RUSAAI_DEVICE_TOKEN_SHA256"):
         _device["token_sha256"] = data["RUSAAI_DEVICE_TOKEN_SHA256"]
+    if isinstance(data.get("RUSAAI_PROJECTS"), dict):
+        _projects.update(data["RUSAAI_PROJECTS"])
+    # Env dashboard menang atas file: env bertahan redeploy, file container tidak.
+    env_hash = os.environ.get("RUSAAI_DEVICE_TOKEN_SHA256", "").strip().lower()
+    if len(env_hash) == 64 and all(c in "0123456789abcdef" for c in env_hash):
+        _device["token_sha256"] = env_hash
 
 # ---------- status Mode Flow ----------
 def flow_status() -> dict:
@@ -165,10 +197,36 @@ class Handler(BaseHTTPRequestHandler):
             globals()["SETUP_REQUIRED"] = False
             self._json(200, {"ok": True, "setup_required": False,
                              "terpasang": sorted(found)})
+        elif self.path == "/api/flow/reset-binding":
+            # Reset ikatan hanya oleh pemilik lewat rahasia dashboard.
+            # Tanpa env RUSAAI_RESET_SECRET endpoint ini tidak ada (404),
+            # jadi publik tidak bisa menebak/membuka ikatan perangkat.
+            reset_secret = os.environ.get("RUSAAI_RESET_SECRET", "")
+            if not reset_secret:
+                return self._json(404, {"error": "tidak ditemukan"})
+            if not hmac.compare_digest(self.headers.get("X-RusaAi-Reset", ""), reset_secret):
+                return self._json(401, {"error": "rahasia reset salah",
+                                        "error_code": "reset_secret_salah"})
+            with _lock:
+                _device["token_sha256"] = None
+                _pairing.update(code=None, exp=0.0, attempts=0)
+                _state.update(endpoint=None, epoch=None, last_heartbeat=0.0)
+            _persist_device_hash()
+            broadcast({"type": "flow", **flow_status()})
+            self._json(200, {"ok": True, "bound": False,
+                             "langkah": "pairing ulang dari HP pemilik; "
+                                        "bila hash env dashboard terpasang, "
+                                        "hapus/ubah env itu juga lalu redeploy"})
         elif self.path in ("/api/colab/register", "/api/colab/heartbeat"):
             if not self._worker_ok():
                 return self._json(401, {"error": "worker secret salah"})
             body = self._body()
+            ep = str(body.get("endpoint") or "")
+            if ep and not (ep.startswith("https://")
+                           or ep.startswith("http://127.0.0.1")
+                           or ep.startswith("http://localhost")):
+                return self._json(400, {"error": "endpoint worker harus https",
+                                        "error_code": "endpoint_tidak_aman"})
             was_online = flow_status()["state"] == "online"
             with _lock:
                 if body.get("endpoint"):
@@ -192,22 +250,24 @@ class Handler(BaseHTTPRequestHandler):
             new_token = None
             if token:
                 if not verify_device_token(token):
-                    return self._json(401, {"error": "token perangkat tidak sah"})
+                    return self._json(401, {"error": "token perangkat tidak sah; ketuk Kode pairing di HP pemilik", "error_code": "device_token_tidak_sah"})
             elif _device["token_sha256"]:
                 # Sudah ada device terikat: enrollment baru ditolak.
-                return self._json(401, {"error": "perangkat sudah terikat; token perangkat wajib"})
+                return self._json(401, {"error": "perangkat sudah terikat; token perangkat wajib", "error_code": "sudah_terikat"})
             else:
                 # Enrollment pertama: terbitkan token perangkat acak kuat.
                 new_token = secrets.token_urlsafe(32)
                 with _lock:
                     if _device["token_sha256"]:
-                        return self._json(401, {"error": "perangkat sudah terikat; token perangkat wajib"})
+                        return self._json(401, {"error": "perangkat sudah terikat; token perangkat wajib", "error_code": "sudah_terikat"})
                     _device["token_sha256"] = _token_hash(new_token)
                 _persist_device_hash()
             code = str(secrets.randbelow(1000000)).zfill(6)
             with _lock:
                 _pairing.update(code=code, exp=now + PAIR_CODE_TTL, attempts=0)
-            resp = {"pairing_code": code, "berlaku_detik": PAIR_CODE_TTL}
+            resp = {"pairing_code": code, "berlaku_detik": PAIR_CODE_TTL,
+                    "langkah": "masukkan kode ini di cell Colab RusaAi_Mode_Flow "
+                               "sebelum kedaluwarsa, lalu Cek status di HP"}
             if new_token:
                 resp["device_token"] = new_token
             self._json(200, resp)
@@ -223,9 +283,23 @@ class Handler(BaseHTTPRequestHandler):
             if not ok:
                 return self._json(401, {"error": "kode pairing salah/kedaluwarsa"})
             self._json(200, {"worker_secret": os.environ["RUSAAI_WORKER_SECRET"]})
+        elif self.path == "/api/flow/projects":            # device: sinkron proyek (kirim)
+            if not self._device_ok():
+                return self._json(401, {"error": "token perangkat tidak sah; ketuk Kode pairing di HP pemilik", "error_code": "device_token_tidak_sah"})
+            items = self._body().get("projects")
+            if not isinstance(items, list) or len(items) > 200 or any(
+                    not isinstance(p, dict) or not isinstance(p.get("nama"), str) for p in items):
+                return self._json(400, {"error": "projects harus daftar maks 200 item {nama, catatan}"})
+            with _lock:
+                _projects["items"] = [{"nama": p["nama"][:200],
+                                       "catatan": str(p.get("catatan", ""))[:20000]} for p in items]
+                _projects["updated_at"] = time.time()
+            _persist_projects()
+            self._json(200, {"ok": True, "count": len(_projects["items"]),
+                             "updated_at": _projects["updated_at"]})
         elif self.path == "/api/flow/wake":                # device: bangunkan Mode Flow
             if not self._device_ok():
-                return self._json(401, {"error": "token perangkat tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah; ketuk Kode pairing di HP pemilik", "error_code": "device_token_tidak_sah"})
             st = flow_status()
             if st["state"] == "online":
                 self._json(200, {"action": "ready", **st})
@@ -234,9 +308,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"action": "open_notebook", **st})
         elif self.path == "/api/flow/chat":                # device -> proxy -> Colab
             if not self._device_ok():
-                return self._json(401, {"error": "token perangkat tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah; ketuk Kode pairing di HP pemilik", "error_code": "device_token_tidak_sah"})
             if flow_status()["state"] != "online":
-                return self._json(503, {"error": "Mode Flow tidur", **flow_status()})
+                return self._json(503, {"error": "Mode Flow tidur: Colab belum hidup, Run cell notebook lalu Cek status", "error_code": "flow_tidur", **flow_status()})
             req = urllib.request.Request(
                 _state["endpoint"] + "/chat",
                 data=json.dumps(self._body()).encode(),
@@ -253,14 +327,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             self._json(200, {"ok": True, "setup_required": SETUP_REQUIRED,
-                             "flow": flow_status()["state"]})
+                             "flow": flow_status()["state"],
+                             "bound": bool(_device["token_sha256"]),
+                             "reset_tersedia": bool(os.environ.get("RUSAAI_RESET_SECRET")),
+                             "versi": "1.9"})
         elif self.path == "/api/flow/status":
             if not self._device_ok():
-                return self._json(401, {"error": "token perangkat tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah; ketuk Kode pairing di HP pemilik", "error_code": "device_token_tidak_sah"})
             self._json(200, flow_status())
+        elif self.path == "/api/flow/projects":            # device: sinkron proyek (tarik)
+            if not self._device_ok():
+                return self._json(401, {"error": "token perangkat tidak sah; ketuk Kode pairing di HP pemilik", "error_code": "device_token_tidak_sah"})
+            with _lock:
+                self._json(200, {"projects": list(_projects["items"]),
+                                 "updated_at": _projects["updated_at"]})
         elif self.path.startswith("/api/flow/events"):              # SSE real-time ke device
             if not self._device_ok():
-                return self._json(401, {"error": "token perangkat tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah; ketuk Kode pairing di HP pemilik", "error_code": "device_token_tidak_sah"})
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
