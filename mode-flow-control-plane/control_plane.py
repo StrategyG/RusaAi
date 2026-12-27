@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """RusaAi Mode Flow — control plane (selalu hidup: Serv00/SnapDeploy/VPS).
 
-Alur:
-  Device --kode Authenticator (TOTP)--> control plane --> token sesi singkat
+Alur (tanpa Authenticator, keputusan user 27 Des 2026):
+  Device pertama kali --POST /api/flow/pair--> token perangkat acak kuat
+      (disimpan device, hash-nya disimpan control plane; satu device saja)
+      + kode pairing sekali pakai untuk cell Colab
+  Device --header Authorization: Bearer <token perangkat>--> status/wake/chat
   Colab cell (sekali Run sesudah login Google oleh user) --register+heartbeat-->
       control plane (alamat tunnel backend RusaAi di Colab)
   Device <--SSE real-time-- status Mode Flow (online/tidur) dari control plane
@@ -14,9 +17,8 @@ secara diam-diam (tidak ada API resmi); bila heartbeat berhenti, status
 menjadi "tidur" dan device menawarkan tombol bangunkan (buka notebook).
 
 Env wajib:
-  RUSAAI_TOTP_SECRET_BASE32   secret Authenticator RusaAi (satu pengguna)
-  RUSAAI_SESSION_SECRET       kunci HMAC token sesi device
   RUSAAI_WORKER_SECRET        kunci bersama cell Colab <-> control plane
+Hash token perangkat tersimpan di file secrets container (bukan env).
 Env opsional:
   RUSAAI_NOTEBOOK_URL         URL notebook Colab untuk tombol bangunkan
   PORT                        default 8787
@@ -27,59 +29,36 @@ import urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HEARTBEAT_TTL = 45          # detik; heartbeat Colab tiap 15 detik
-SESSION_TTL = 12 * 3600     # token sesi device 12 jam
-_used_totp_steps = set()    # anti-replay kode yang sama
 _lock = threading.Lock()
 _state = {"endpoint": None, "epoch": None, "last_heartbeat": 0.0, "meta": {}}
 _subscribers = []           # antrean SSE device
 
 
-# ---------- TOTP (RFC 6238) ----------
-def totp_code(secret_b32: str, at: float | None = None, digits: int = 6) -> str:
-    key = base64.b32decode(secret_b32.strip().upper().replace(" ", ""))
-    counter = int((at if at is not None else time.time()) // 30)
-    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
-    offset = digest[-1] & 0x0F
-    value = struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF
-    return str(value % (10 ** digits)).zfill(digits)
+# ---------- token perangkat (pengikat satu device, tanpa login) ----------
+_device = {"token_sha256": None}
+_pair_attempts = []          # cap waktu percobaan /api/flow/pair (rate-limit)
+PAIR_RATE_MAX = 10           # maks percobaan pairing per jam
+PAIR_CODE_TTL = 300          # kode pairing berlaku 5 menit, sekali pakai
 
 
-def verify_totp(secret_b32: str, code: str) -> bool:
-    code = (code or "").strip()
-    if len(code) != 6 or not code.isdigit():
-        return False
-    now = time.time()
-    for drift in (-30, 0, 30):
-        step = int((now + drift) // 30)
-        if hmac.compare_digest(totp_code(secret_b32, now + drift), code):
-            with _lock:
-                if step in _used_totp_steps:
-                    return False          # kode yang sama tidak bisa dipakai ulang
-                _used_totp_steps.add(step)
-                _used_totp_steps.difference_update(
-                    {s for s in _used_totp_steps if s < step - 2})
-            return True
-    return False
+def _token_hash(token: str) -> str:
+    return hashlib.sha256((token or "").encode()).hexdigest()
 
 
-# ---------- token sesi device (HMAC, tanpa database) ----------
-def make_session(secret: str) -> str:
-    exp = int(time.time()) + SESSION_TTL
-    body = base64.urlsafe_b64encode(json.dumps({"exp": exp}).encode()).decode()
-    sig = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
-    return f"{body}.{sig}"
-
-
-def verify_session(secret: str, token: str) -> bool:
+def _persist_device_hash() -> None:
     try:
-        body, sig = (token or "").split(".", 1)
-        expected = hmac.new(secret.encode(), body.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(expected, sig):
-            return False
-        return json.loads(base64.urlsafe_b64decode(body))["exp"] > time.time()
+        data = json.load(open(SECRETS_FILE))
     except Exception:
-        return False
+        data = {}
+    data["RUSAAI_DEVICE_TOKEN_SHA256"] = _device["token_sha256"]
+    with open(SECRETS_FILE, "w") as f:
+        json.dump(data, f)
+    os.chmod(SECRETS_FILE, 0o600)
 
+
+def verify_device_token(token: str) -> bool:
+    bound = _device["token_sha256"]
+    return bool(bound and token) and hmac.compare_digest(_token_hash(token), bound)
 
 
 # ---------- setup satu-kali (provisioning env rahasia) ----------
@@ -88,8 +67,7 @@ def verify_session(secret: str, token: str) -> bool:
 # (chmod 600), lalu mati permanen begitu setup selesai.
 SETUP_TOKEN_SHA256 = "ee824a3683beaabd582da846dc60a6774b9a0b1862039f77d5820efe7444c71c"
 SECRETS_FILE = os.environ.get("RUSAAI_SECRETS_FILE", "/app/.rusaai-secrets.json")
-_SETUP_KEYS = ("RUSAAI_TOTP_SECRET_BASE32", "RUSAAI_SESSION_SECRET",
-               "RUSAAI_RECOVERY_HASHES")
+_SETUP_KEYS = ("RUSAAI_WORKER_SECRET", "RUSAAI_NOTEBOOK_URL")
 _setup_attempts = [0]
 _pairing = {'code': None, 'exp': 0.0, 'attempts': 0}
 
@@ -101,6 +79,8 @@ def _load_secrets_file() -> None:
     for k in _SETUP_KEYS:
         if data.get(k) and not os.environ.get(k):
             os.environ[k] = data[k]
+    if data.get("RUSAAI_DEVICE_TOKEN_SHA256"):
+        _device["token_sha256"] = data["RUSAAI_DEVICE_TOKEN_SHA256"]
 
 # ---------- status Mode Flow ----------
 def flow_status() -> dict:
@@ -145,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         token = auth[7:] if auth.startswith("Bearer ") else ""
         if not token and "token=" in self.path:      # EventSource tak bisa header
             token = self.path.split("token=", 1)[1].split("&")[0]
-        return verify_session(os.environ["RUSAAI_SESSION_SECRET"], token)
+        return verify_device_token(token)
 
     def _worker_ok(self) -> bool:
         if SETUP_REQUIRED:
@@ -154,14 +134,8 @@ class Handler(BaseHTTPRequestHandler):
             self.headers.get("X-RusaAi-Worker", ""), os.environ["RUSAAI_WORKER_SECRET"])
 
     def do_POST(self):
-        if self.path == "/api/login":                      # device: kode Authenticator
-            if SETUP_REQUIRED:
-                return self._json(503, {"error": "control plane belum selesai dipasang (env rahasia belum lengkap)"})
-            if verify_totp(os.environ["RUSAAI_TOTP_SECRET_BASE32"], self._body().get("code", "")):
-                self._json(200, {"token": make_session(os.environ["RUSAAI_SESSION_SECRET"]),
-                                 "flow": flow_status()})
-            else:
-                self._json(401, {"error": "kode Authenticator salah atau sudah dipakai"})
+        if self.path == "/api/login":                      # login dihapus (tanpa Authenticator)
+            return self._json(410, {"error": "login tidak dipakai lagi; gunakan token perangkat dari pairing"})
         elif self.path == "/setup/env":
             if not SETUP_REQUIRED:
                 return self._json(410, {"error": "setup sudah selesai, endpoint mati"})
@@ -180,8 +154,7 @@ class Handler(BaseHTTPRequestHandler):
                     k, v = line.split("=", 1)
                     if k.strip() in _SETUP_KEYS and v.strip():
                         found[k.strip()] = v.strip().strip('"').strip("'")
-            if "RUSAAI_TOTP_SECRET_BASE32" not in found or \
-               "RUSAAI_SESSION_SECRET" not in found:
+            if "RUSAAI_WORKER_SECRET" not in found:
                 return self._json(400, {"error": "env tidak lengkap",
                                         "ditemukan": sorted(found)})
             with open(SECRETS_FILE, "w") as f:
@@ -207,13 +180,37 @@ class Handler(BaseHTTPRequestHandler):
             if not was_online:
                 broadcast({"type": "flow", **flow_status()})
             self._json(200, {"ok": True})
-        elif self.path == "/api/flow/pair":                # device: buat kode pairing
-            if not self._device_ok():
-                return self._json(401, {"error": "sesi tidak sah"})
+        elif self.path == "/api/flow/pair":                # device: kode pairing + token perangkat
+            now = time.time()
+            with _lock:
+                _pair_attempts[:] = [t for t in _pair_attempts if now - t < 3600]
+                if len(_pair_attempts) >= PAIR_RATE_MAX:
+                    return self._json(429, {"error": "terlalu banyak percobaan pairing, coba lagi nanti"})
+                _pair_attempts.append(now)
+            auth = self.headers.get("Authorization", "")
+            token = auth[7:] if auth.startswith("Bearer ") else ""
+            new_token = None
+            if token:
+                if not verify_device_token(token):
+                    return self._json(401, {"error": "token perangkat tidak sah"})
+            elif _device["token_sha256"]:
+                # Sudah ada device terikat: enrollment baru ditolak.
+                return self._json(401, {"error": "perangkat sudah terikat; token perangkat wajib"})
+            else:
+                # Enrollment pertama: terbitkan token perangkat acak kuat.
+                new_token = secrets.token_urlsafe(32)
+                with _lock:
+                    if _device["token_sha256"]:
+                        return self._json(401, {"error": "perangkat sudah terikat; token perangkat wajib"})
+                    _device["token_sha256"] = _token_hash(new_token)
+                _persist_device_hash()
             code = str(secrets.randbelow(1000000)).zfill(6)
             with _lock:
-                _pairing.update(code=code, exp=time.time() + 600, attempts=0)
-            self._json(200, {"pairing_code": code, "berlaku_detik": 600})
+                _pairing.update(code=code, exp=now + PAIR_CODE_TTL, attempts=0)
+            resp = {"pairing_code": code, "berlaku_detik": PAIR_CODE_TTL}
+            if new_token:
+                resp["device_token"] = new_token
+            self._json(200, resp)
         elif self.path == "/api/colab/pair":               # cell Colab: tukar kode
             body = self._body()
             with _lock:
@@ -228,7 +225,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"worker_secret": os.environ["RUSAAI_WORKER_SECRET"]})
         elif self.path == "/api/flow/wake":                # device: bangunkan Mode Flow
             if not self._device_ok():
-                return self._json(401, {"error": "sesi tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah"})
             st = flow_status()
             if st["state"] == "online":
                 self._json(200, {"action": "ready", **st})
@@ -237,7 +234,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"action": "open_notebook", **st})
         elif self.path == "/api/flow/chat":                # device -> proxy -> Colab
             if not self._device_ok():
-                return self._json(401, {"error": "sesi tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah"})
             if flow_status()["state"] != "online":
                 return self._json(503, {"error": "Mode Flow tidur", **flow_status()})
             req = urllib.request.Request(
@@ -259,11 +256,11 @@ class Handler(BaseHTTPRequestHandler):
                              "flow": flow_status()["state"]})
         elif self.path == "/api/flow/status":
             if not self._device_ok():
-                return self._json(401, {"error": "sesi tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah"})
             self._json(200, flow_status())
         elif self.path.startswith("/api/flow/events"):              # SSE real-time ke device
             if not self._device_ok():
-                return self._json(401, {"error": "sesi tidak sah"})
+                return self._json(401, {"error": "token perangkat tidak sah"})
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
@@ -310,11 +307,10 @@ SETUP_REQUIRED = False
 def serve(port: int | None = None) -> ThreadingHTTPServer:
     global SETUP_REQUIRED
     _load_secrets_file()
-    missing = [n for n in ("RUSAAI_TOTP_SECRET_BASE32", "RUSAAI_SESSION_SECRET",
-                           "RUSAAI_WORKER_SECRET") if not os.environ.get(n)]
+    missing = [n for n in ("RUSAAI_WORKER_SECRET",) if not os.environ.get(n)]
     SETUP_REQUIRED = bool(missing)
     if missing:
-        print(f"MODE SETUP: env belum lengkap {missing}; login terkunci")
+        print(f"MODE SETUP: env belum lengkap {missing}; worker terkunci")
     return ThreadingHTTPServer(("0.0.0.0", port or int(os.environ.get("PORT", "8787"))), Handler)
 
 

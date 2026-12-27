@@ -18,12 +18,11 @@
  #chat{display:none} #log{white-space:pre-wrap;font-size:14px;margin-top:12px}
 </style></head><body><main>
  <h1>RusaAi · Mode Flow</h1>
- <p id="status"><span class="dot"></span> Belum login</p>
+ <p id="status"><span class="dot"></span> Tanpa login — token perangkat</p>
  <section id="login">
-   <p>Masukkan 6 digit kode Authenticator RusaAi.</p>
-   <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
-          placeholder="••••••">
-   <button onclick="login()">Masuk</button>
+   <p>Perangkat pertama yang pairing menjadi perangkat terikat.
+      Ketuk tombol di bawah untuk membuat kode pairing Colab.</p>
+   <button onclick="pair()">Buat kode pairing Colab</button>
    <p id="err" style="color:#e74c3c"></p>
  </section>
  <section id="chat">
@@ -36,22 +35,13 @@
    <div id="log"></div>
  </section>
 <script>
-let token = sessionStorage.getItem('rusaai_token') || '';
+let token = localStorage.getItem('rusaai_device_token') || '';
+if(token){document.getElementById('login').style.display='none';document.getElementById('chat').style.display='block';}
 const $ = id => document.getElementById(id);
 function showFlow(f){
   $('status').innerHTML = '<span class="dot '+f.state+'"></span> Mode Flow ' +
     (f.state==='online' ? 'ONLINE — real-time' : 'tidur (runtime Colab mati)');
   $('wake').style.display = f.state==='online' ? 'none' : 'block';
-}
-async function login(){
-  const r = await fetch('/api/login',{method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({code:$('code').value})});
-  const d = await r.json();
-  if(!r.ok){ $('err').textContent = d.error; return; }
-  token = d.token; sessionStorage.setItem('rusaai_token', token);
-  $('login').style.display='none'; $('chat').style.display='block';
-  showFlow(d.flow); listen();
 }
 function listen(){           // status real-time dari control plane (SSE)
   const es = new EventSource('/api/flow/events?token='+encodeURIComponent(token));
@@ -64,12 +54,16 @@ async function wake(){
   if(d.action==='open_notebook' && d.notebook_url) location.href = d.notebook_url;
 }
 async function pair(){
-  const r = await fetch('/api/flow/pair',{method:'POST',
-    headers:{Authorization:'Bearer '+token}});
+  const h = token ? {Authorization:'Bearer '+token} : {};
+  const r = await fetch('/api/flow/pair',{method:'POST',headers:h});
   const d = await r.json();
-  $('log').textContent = d.pairing_code
-    ? 'Kode pairing Colab: ' + d.pairing_code + ' (berlaku 10 menit, sekali pakai)'
-    : d.error;
+  if(d.device_token){ token=d.device_token;
+    localStorage.setItem('rusaai_device_token',token);
+    $('login').style.display='none'; $('chat').style.display='block'; listen(); }
+  const t = d.pairing_code
+    ? 'Kode pairing Colab: ' + d.pairing_code + ' (berlaku 5 menit, sekali pakai)'
+    : (d.error || 'pairing gagal');
+  $('log').textContent = t; $('err').textContent = d.pairing_code ? '' : t;
 }
 async function send(){
   const r = await fetch('/api/flow/chat',{method:'POST',
