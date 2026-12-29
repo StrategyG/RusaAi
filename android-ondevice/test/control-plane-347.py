@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Integration of the exact repository control plane 1.10 against a synthetic worker.
 No deployment, Google account, external traffic, or real secrets."""
-import argparse, hashlib, importlib.util, json, os, pathlib, tempfile, threading, time
+import argparse, hashlib, importlib.util, json, os, pathlib, tempfile, threading, time, secrets
 import urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 count=0
@@ -26,13 +26,14 @@ def request(base,path,data=None,token=None,headers=None):
         with urllib.request.urlopen(req,timeout=10) as r:return r.status,json.loads(r.read())
     except urllib.error.HTTPError as e:return e.code,json.loads(e.read())
 def main(path,version):
-    secret="synthetic-worker-secret-for-isolated-347"
+    secret=secrets.token_hex(32)
+    reset_secret=secrets.token_hex(32)
     with tempfile.TemporaryDirectory() as tmp:
         for k in list(os.environ):
             if k.startswith("RUSAAI_"):os.environ.pop(k)
         os.environ.update(RUSAAI_SECRETS_FILE=str(pathlib.Path(tmp)/"secrets.json"),
             RUSAAI_WORKER_SECRET=secret,RUSAAI_NOTEBOOK_URL="https://colab.research.google.com/drive/synthetic",
-            RUSAAI_RESET_SECRET="synthetic-reset-only-347")
+            RUSAAI_RESET_SECRET=reset_secret)
         spec=importlib.util.spec_from_file_location("cp347",path);cp=importlib.util.module_from_spec(spec);spec.loader.exec_module(cp)
         cp._load_secrets_file();cp.SETUP_REQUIRED=False
         worker=ThreadingHTTPServer(("127.0.0.1",0),Worker);server=ThreadingHTTPServer(("127.0.0.1",0),cp.Handler)
@@ -71,7 +72,7 @@ def main(path,version):
             ok(rc==503 and Worker.seen==1,"sleep returns 503 and no worker call")
             ok(request(b,"/api/flow/wake",{},token)[1]["action"]=="open_notebook","wake returns manual notebook action")
             ok(request(b,"/api/flow/reset-binding",{})[0]==401,"reset denied without owner secret")
-            rc,p=request(b,"/api/flow/reset-binding",{},headers={"X-RusaAi-Reset":"synthetic-reset-only-347"})
+            rc,p=request(b,"/api/flow/reset-binding",{},headers={"X-RusaAi-Reset":reset_secret})
             ok(rc==200 and p["bound"] is False,"owner reset isolated test only")
             ok(request(b,"/api/flow/status",token=token)[0]==401,"old binding rejected after reset")
             print(f"REAL CONTROL PLANE CONTRACT {count}/{count} PASS (loopback worker, no Colab live)")

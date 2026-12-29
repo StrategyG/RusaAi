@@ -6,7 +6,12 @@ User turns airplane mode on and disables WiFi before launch.
 import argparse, json, re, subprocess, time, xml.etree.ElementTree as ET
 from pathlib import Path
 PKG='id.rusaai.ondevice'
-PROMPTS=['Tulis satu kalimat tentang rusa di hutan.','Jawab angka saja: dua ditambah tiga.','Sebutkan satu warna daun yang sehat.']
+DETERMINISTIC=[
+    ("@hitung 0.1+0.2","Hasil kode deterministik: 0.3"),
+    ("@margin modal=50000 harga=100000 qty=2 diskon=10 pajak=11","Margin: 44.44%"),
+    ("@faq tidakdikenal","Tidak ada fact-card"),
+]
+PROMPTS=[f"Tulis satu kalimat tentang rusa di hutan. Draf uji {i+1}." for i in range(10)]
 def req(ok,msg):
     if not ok: raise RuntimeError(msg)
 def bounds(n):
@@ -64,7 +69,7 @@ def main(a):
         p.adb('shell','am','start','-W','-n',PKG+'/.MainActivity')
         r=p.wait(lambda r:node(r,'content-desc','Kotak tulis pesan') is not None or node(r,'text','Lewati') is not None,60,'buka APK')
         if node(r,'text','Lewati') is not None:p.tap(node(r,'text','Lewati'))
-        for prompt in PROMPTS:
+        for prompt,expected,kind in [(q,v,'deterministic') for q,v in DETERMINISTIC]+[(q,'Draf AI (belum diverifikasi)','local_draft') for q in PROMPTS]:
             # Refuse any previously entered composer text; do not modify private drafts.
             r=p.wait(lambda r:node(r,'content-desc','Kotak tulis pesan') is not None,45,'composer')
             inp=node(r,'content-desc','Kotak tulis pesan')
@@ -73,12 +78,22 @@ def main(a):
             p.adb('shell','input','text',prompt.replace(' ','%s'))
             r=p.wait(lambda r:node(r,'content-desc','Kirim') is not None,30,'tombol kirim')
             t=time.monotonic();p.tap(node(r,'content-desc','Kirim'))
-            r=p.wait(lambda r:('Dijawab di HP ini' in texts(r) and texts(r)!=before and prompt in texts(r)),150,'inferensi lokal')
+            # Completion evidence must match this route, not stale previous
+            # model status. The send control returns only after generation ends.
+            r=p.wait(lambda r:(
+                expected in texts(r) and texts(r)!=before
+                and (prompt in texts(r) or kind=='deterministic')
+                and node(r,'content-desc','Kirim') is not None
+                and (kind=='deterministic' or 'Dijawab di HP ini' in texts(r))),
+                180 if kind=='local_draft' else 30,kind)
+            transcript=texts(r)
+            if kind=='local_draft':
+                req('Belum terjawab' not in transcript.split('Draf AI (belum diverifikasi)')[-1],'Jawaban model belum terverifikasi')
             req(p.setting('airplane_mode_on')=='1' and p.setting('wifi_on')=='0','Jaringan berubah selama uji')
-            meta=next((x for x in texts(r).splitlines() if x.startswith('Dijawab di HP ini')),'')
-            report['turns'].append({'case':len(report['turns'])+1,'generation':'PASS','wall_ms':int((time.monotonic()-t)*1000),'meta':meta,'pss_kb':p.pss(),'battery':p.battery()})
+            meta=next((x for x in texts(r).splitlines() if x.startswith('Dijawab di HP ini')),'') if kind=='local_draft' else expected
+            report['turns'].append({'case':len(report['turns'])+1,'route':kind,'generation':'PASS','wall_ms':int((time.monotonic()-t)*1000),'meta':meta,'pss_kb':p.pss(),'battery':p.battery()})
             print('PASS turn',len(report['turns']),meta,flush=True)
-        report['status']='PASS scoped runtime, not release or factual-quality certification'
+        report['status']='PASS 3 deterministic and 10 local-draft turns; not release or factual-quality certification'
     except Exception as exc:
         report['status']='FAIL';report['reason']=str(exc);raise
     finally:
@@ -95,12 +110,14 @@ def self_test():
     r=ET.fromstring('<hierarchy><node content-desc="Kirim" bounds="[0,0][48,48]"/><node text="Dijawab di HP ini"/></hierarchy>')
     assert bounds(node(r,'content-desc','Kirim'))==('24','24');n+=1
     assert texts(r)=='Dijawab di HP ini';n+=1
+    assert len(DETERMINISTIC)==3 and len(PROMPTS)==10 and len(set(PROMPTS))==10;n+=1
+    assert DETERMINISTIC[0][1]=='Hasil kode deterministik: 0.3';n+=1
     print(f'HP QC PREFLIGHT/PARSER {n}/{n} PASS (fixture only)')
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--self-test',action='store_true');ap.add_argument('--serial')
     ap.add_argument('--isolated-test-device',action='store_true')
-    ap.add_argument('--out',type=Path,default=Path('rusaai351-hp-qc.json'))
+    ap.add_argument('--out',type=Path,default=Path('rusaai353-hp-qc.json'))
     a=ap.parse_args()
     if a.self_test:self_test()
     else:

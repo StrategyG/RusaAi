@@ -3,8 +3,8 @@
 
 Keluar 1 bila ada temuan: private key, token GitHub/OpenAI/AWS/Google,
 bearer token panjang, atau assignment secret/password/api_key bernilai
-nyata. Fixture uji berlabel contoh/invalid dan placeholder dikecualikan
-secara sempit. Dipakai lokal + CI dengan perintah yang sama persis.
+nyata. Pola kredensial tidak dikecualikan hanya karena disebut di test/comment.
+Assignment nilai placeholder eksplisit dapat dikecualikan secara sempit. Dipakai lokal + CI dengan perintah yang sama persis.
 """
 import re
 import sys
@@ -21,12 +21,14 @@ PATTERNS = [
         r"(?i)\b(?:api[_-]?key|secret|password|passwd|access[_-]?token)\b"
         r"\s*[:=]\s*[\"']([^\"'\s]{12,})[\"']")),
 ]
-ALLOW = ("contoh", "example", "placeholder", "invalid", "redacted",
-         "xxx", "your-", "ganti", "uji", "test", "dummy", "fake")
+# Whitelist only an entire placeholder value for generic assignments.
+# Never whitelist credential-format matches, and never inspect nearby comments
+# or file names for exemptions.
+PLACEHOLDER = re.compile(r"(?i)^(?:example|contoh|placeholder|invalid|redacted|dummy|fake|your)[_-][a-z0-9_-]{1,64}$")
 SKIP_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules"}
 SKIP_FILES = {"MANIFEST.sha256"}
 TEXT_EXT = {".py", ".js", ".css", ".html", ".md", ".txt", ".toml", ".yml",
-            ".yaml", ".json", ".sh", ".bat", ".example", ""}
+            ".yaml", ".json", ".sh", ".bat", ".example", ".java", ".kt", ".kts", ".xml", ".ipynb", ".properties", ""}
 
 
 def scan(root):
@@ -47,14 +49,13 @@ def scan(root):
         except OSError:
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
-            low = line.casefold()
             for name, pattern in PATTERNS:
                 m = pattern.search(line)
                 if not m:
                     continue
                 value = (m.group(1) if m.groups() and m.group(1)
                          else m.group(0)).casefold()
-                if any(a in value or a in low for a in ALLOW):
+                if name == "secret-assign" and PLACEHOLDER.fullmatch(value):
                     continue
                 findings.append("%s:%d %s" % (
                     path.relative_to(root), lineno, name))

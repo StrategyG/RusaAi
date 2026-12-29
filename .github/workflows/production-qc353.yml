@@ -1,0 +1,45 @@
+name: Production preflight QC (no release credentials)
+on:
+  push:
+    branches: ["dot/ondevice-*"]
+    paths: ["tests/**","scripts/cek_rahasia.py","scripts/ProductionProperty353.java","scripts/qc-hp-rusaai353.py","rusa_ai/**","verity_mcp/**","webapp/**","android-ondevice/**","colab/**",".github/workflows/production-qc353.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  executable-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Scan repository including Android and notebooks
+        run: python3 scripts/cek_rahasia.py .
+      - name: Install declared local dependencies
+        run: python3 -m pip install -e '.[dev]'
+      - name: Root suite and hermetic boot (real local service)
+        env:
+          WEBAPP_SCHEDULER: "0"
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 scripts/cek_pagar_ci.py --clean-boot
+      - name: Android pure Java regression and independent oracle
+        run: |
+          bash android-ondevice/test/run-jvm.sh
+          mkdir -p "$RUNNER_TEMP/rusaai-property"
+          javac -d "$RUNNER_TEMP/rusaai-property" android-ondevice/app/src/main/java/id/rusaai/ondevice/Deterministik353.java android-ondevice/app/src/main/java/id/rusaai/ondevice/Izin353.java scripts/ProductionProperty353.java
+          java -Xmx64m -cp "$RUNNER_TEMP/rusaai-property" id.rusaai.ondevice.ProductionProperty353
+      - name: Colab checkpoint and critical input gates
+        run: |
+          python3 colab/test_checkpoint352.py
+          python3 colab/test_deterministic353.py
+      - name: Native phone test parser (not a phone)
+        run: python3 scripts/qc-hp-rusaai353.py --self-test
