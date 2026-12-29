@@ -33,6 +33,7 @@ android {
 }
 dependencies {
     implementation("com.google.mediapipe:tasks-genai:0.10.29")
+    implementation("com.google.mediapipe:tasks-core:0.10.29")
 }
 
 
