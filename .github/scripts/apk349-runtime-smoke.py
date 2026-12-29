@@ -79,6 +79,8 @@ def main():
     wait(ready,240,"model copied into private app files")
     step("On-device bundled model extracted, correct size 546660344")
     def answer():
+        if not adb('shell','pidof','id.rusaai.ondevice',timeout=15,check=False).strip():
+            raise AssertionError('APK process died during native inference; crash log captured')
         r=root()
         txt=text(r)
         if "Dijawab di HP ini" in txt:
