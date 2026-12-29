@@ -32,3 +32,12 @@ login, atau mengunggah log. Fixture lulus tidak sama dengan uji fisik.
 - Manifest serta shard PCKB v6 resmi; tidak ditemukan dalam checkout maupun pencarian nama Library. Tidak mengganti benchmark resmi dengan fixture sintetis.
 - Owner release signing dengan sertifikat APK asal yang telah disetujui, tanpa memasukkan key/password ke repo/chat.
 - Hasil kualitas jawaban Qwen 0.5B, keamanan dan privasi menyeluruh memerlukan acceptance eksplisit. Semua hasil harus jujur.
+
+## Bukti final — 30 Desember 2026 WIB
+Commit aplikasi final cfe4c2f1f1cae3ebe9dffab268ce1ade90801d13.
+- [Android CI final 5/5 job lulus](https://github.com/StrategyG/RusaAi/actions/runs/52585684634): source Debug build, lint 0 error/326 warning; native UI 6/6, existing smoke 7/7, Flow 8/8, VPS 8/8 fixture, Colab 4/4. JVM 1687, 45, 47, 56, 15, 25 assertion sesuai suite di atas; UI source 59/59; signing fixture 5/5.
+- [Runtime APK final](https://github.com/StrategyG/RusaAi/actions/runs/52585684520): ARM64 translated Android 15, install version 64, ekstraksi model 546660344 byte, offline 2/2 respons nyata, 89,2 dan 78,1 detik. Pertanyaan aritmetika "dua ditambah tiga" menghasilkan "5"; pertanyaan deskriptif tentang rusa masih menghasilkan beberapa kalimat tidak akurat. Jadi kualitas belum lulus. Durasi emulator bukan benchmark HP asli.
+- Artifact ZIP ID 18171058999, SHA-256 108c36d5ec09e280ef45df64c054eec133f69873d4a082b75bd6510014084a4d, 458518366 byte. Diunduh kembali, CRC dan satu-satunya APK cocok.
+- APK SHA-256 d7ab90b177a6b282cbce2b2ba04d873183cac2467143950202b2124c447a23e4, 576646631 byte. APK exact dari build dan runtime CI, debug sign v2/v3, zipalign 16 KB lulus. Tidak kompatibel sebagai upgrade bila sertifikat lama berbeda.
+- Bukti runtime artifact 18172173927, SHA-256 59488d5af4620813fb85fe87113fc1928fd67c42d069c48da2cb10469e8e8977.
+- Baseline 3.49 Android 11 translated crash belum terselesaikan melalui uji ARM64 asli; gateway RAG/owner signing, daya, migrasi, aksesibilitas dan HP fisik masih **BLOCKED/NOT VERIFIED**.
