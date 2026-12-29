@@ -990,8 +990,8 @@ public class LogicTest {
             &&daftar[3].contains("sedang dikerjakan"));
 
         // ===== 3.19 Dot lokal =====
-        eq("322 versi basis",Logic.VERSI,"3.41");
-        eq("322 versionCode basis",Logic.VERSION_CODE,53);
+        eq("322 versi basis",Logic.VERSI,"3.42");
+        eq("322 versionCode basis",Logic.VERSION_CODE,54);
         eq("319 nama kosong fallback",Logic.normalNamaAsisten("  "),"RusaAi");
         eq("319 nama rapikan",Logic.normalNamaAsisten("  Rara   Rusa \n"),"Rara Rusa");
         ok("319 nama cap 24",Logic.normalNamaAsisten("abcdefghijklmnopqrstuvwxyz0123").length()<=24);
@@ -1304,8 +1304,8 @@ public class LogicTest {
             saran320.size()==1&&"sepele".equals(saran320.get(0)[5]));
 
         // ===== 3.21 (a) status kondisi Beranda dari data nyata =====
-        eq("322 versi (blok 321)",Logic.VERSI,"3.41");
-        eq("322 versionCode (blok 321)",Logic.VERSION_CODE,53);
+        eq("322 versi (blok 321)",Logic.VERSI,"3.42");
+        eq("322 versionCode (blok 321)",Logic.VERSION_CODE,54);
         long now321=System.currentTimeMillis();
         java.util.List<String[]> stKosong=Logic.statusBeranda(false,false,"","",
             false,"[]","[]","[]","[]","[]",now321);
@@ -1568,8 +1568,8 @@ public class LogicTest {
 
 
         // ===== 3.22 performa =====
-        eq("322 versi",Logic.VERSI,"3.41");
-        eq("322 versionCode",Logic.VERSION_CODE,53);
+        eq("322 versi",Logic.VERSI,"3.42");
+        eq("322 versionCode",Logic.VERSION_CODE,54);
         // Cache deterministik
         String hashA=Logic.hashDataSumber(produkAwal,"[]","[]","[]","{}","2026-12-29");
         eq("322 hash stabil",hashA,
@@ -1809,8 +1809,8 @@ public class LogicTest {
                     ||xl.contains("jembatan")) katalog323=false;
         }
         ok("323 string permukaan bebas MCP/alat/jembatan",katalog323);
-        eq("323 versi",Logic.VERSI,"3.41");
-        eq("323 versionCode",Logic.VERSION_CODE,53);
+        eq("323 versi",Logic.VERSI,"3.42");
+        eq("323 versionCode",Logic.VERSION_CODE,54);
         // fitur tetap: A2A + kontrak kirim/hapus/publish ditegakkan
         eq("323 a2a keputusan bawaan antre",
             Logic.a2aKeputusan(Logic.aturanDefault(),true),"antre");
@@ -1991,8 +1991,8 @@ public class LogicTest {
                     ||xl.contains("jembatan")) katalog324=false;
         }
         ok("324 string permukaan bebas jargon/MCP",katalog324);
-        eq("325 versi",Logic.VERSI,"3.41");
-        eq("325 versionCode basis naik 38",Logic.VERSION_CODE,53);
+        eq("325 versi",Logic.VERSI,"3.42");
+        eq("325 versionCode basis naik 38",Logic.VERSION_CODE,54);
 
 
         // --- 3.25 avatar karakter Dots ---
@@ -2225,8 +2225,8 @@ public class LogicTest {
 
         // ===== 3.26 privasi Colab + antrean FIFO + kanal + riset +
         // komputer + suara lokal + status Dots =====
-        eq("326 versi",Logic.VERSI,"3.41");
-        eq("326 versionCode",Logic.VERSION_CODE,53);
+        eq("326 versi",Logic.VERSI,"3.42");
+        eq("326 versionCode",Logic.VERSION_CODE,54);
         // --- label Privat + payload Colab/agent tersaring deterministik ---
         String ing326="[{\"id\":1,\"teks\":\"Alamat rumah rahasia Jalan Kenanga 9\","
             +"\"status\":\"aktif\",\"privat\":true},"
@@ -2822,8 +2822,8 @@ public class LogicTest {
 
         // ===== 3.27 UI/UX proporsional + chat + komputer + ZIP +
         // riwayat terpisah =====
-        eq("327 versi",Logic.VERSI,"3.41");
-        eq("327 versionCode",Logic.VERSION_CODE,53);
+        eq("327 versi",Logic.VERSI,"3.42");
+        eq("327 versionCode",Logic.VERSION_CODE,54);
         // Token desain: skala spasi, tipografi bertingkat, radius
         // seragam, target sentuh, kontras.
         ok("327 spasi hanya skala 4/8/12/16/24",
@@ -3094,8 +3094,8 @@ public class LogicTest {
 
 
         // ===== 3.28 perbaikan visual HP nyata + status presisi =====
-        eq("328 versi",Logic.VERSI,"3.41");
-        eq("328 versionCode",Logic.VERSION_CODE,53);
+        eq("328 versi",Logic.VERSI,"3.42");
+        eq("328 versionCode",Logic.VERSION_CODE,54);
         // Layout komposer: hitung lebar token, tidak ada terpotong
         // di layar sempit 360dp.
         eq("328 lebar dalam komposer 360",
@@ -3330,8 +3330,8 @@ public class LogicTest {
                     "Mulai cepat")));
 
         // --- 3.29 avatar gambar rusa bawaan ---
-        eq("329 versi (diganti 330)",Logic.VERSI,"3.41");
-        eq("329 versionCode (diganti 330)",Logic.VERSION_CODE,53);
+        eq("329 versi (diganti 330)",Logic.VERSI,"3.42");
+        eq("329 versionCode (diganti 330)",Logic.VERSION_CODE,54);
         eq("329 sumber avatar 2 pilihan",Logic.daftarSumberAvatar().length,2);
         eq("329 pilihan utama gambar bawaan",
             Logic.daftarSumberAvatar()[0],"Gambar rusa (bawaan)");
@@ -3444,8 +3444,8 @@ public class LogicTest {
 
 
         // --- 3.30 brankas akun lokal terenkripsi ---
-        eq("330 versi",Logic.VERSI,"3.41");
-        eq("330 versionCode naik 1 dari 3.29",Logic.VERSION_CODE,53);
+        eq("330 versi",Logic.VERSI,"3.42");
+        eq("330 versionCode naik 1 dari 3.29",Logic.VERSION_CODE,54);
         eq("330 iterasi PBKDF2 tinggi",Logic.ITERASI_PBKDF2_330,600000);
         ok("330 penjelasan tanpa pintu belakang",
             Logic.penjelasanAkun330().contains("Tidak ada pintu belakang")
@@ -3823,8 +3823,8 @@ public class LogicTest {
 
         // ===== 3.32 Personal Agent: L0-L4, kendali, metadata, registry =====
         {
-            eq("332 versi",Logic.VERSI,"3.41");
-            eq("332 versionCode",Logic.VERSION_CODE,53);
+            eq("332 versi",Logic.VERSI,"3.42");
+            eq("332 versionCode",Logic.VERSION_CODE,54);
             eq("332 L0 baca",Logic.levelKewenangan332("riset",
                 "pantau harga rak")[0],"L0");
             eq("332 L1 draf",Logic.levelKewenangan332("konten",
@@ -4022,8 +4022,8 @@ public class LogicTest {
 
 
             // ---------- 3.33 Qwen terbundel ----------
-            eq("333 versi",Logic.VERSI,"3.41");
-            eq("333 versionCode",Logic.VERSION_CODE,53);
+            eq("333 versi",Logic.VERSI,"3.42");
+            eq("333 versionCode",Logic.VERSION_CODE,54);
             eq("333 asset nama",Logic.MODEL_ASSET_333,"qwen25-05b-q8.task");
             eq("333 ukuran model",Logic.MODEL_UKURAN_333,546660344L);
             ok("333 sha model bentuk",
@@ -4076,8 +4076,8 @@ public class LogicTest {
 
         // ===== 3.34 Google OAuth PKCE + MCP generik + katalog =====
         {
-            eq("334 versi",Logic.VERSI,"3.41");
-            eq("334 versionCode",Logic.VERSION_CODE,53);
+            eq("334 versi",Logic.VERSI,"3.42");
+            eq("334 versionCode",Logic.VERSION_CODE,54);
             // PKCE: verifier dari byte acak, challenge S256 deterministik
             byte[] acak334=new byte[48];
             new java.util.Random(7).nextBytes(acak334);
@@ -4317,8 +4317,8 @@ public class LogicTest {
 
         // ===== 3.35 perbaikan QC P1 + gerbang aliran data =====
         {
-            eq("335 versi",Logic.VERSI,"3.41");
-            eq("335 versionCode",Logic.VERSION_CODE,53);
+            eq("335 versi",Logic.VERSI,"3.42");
+            eq("335 versionCode",Logic.VERSION_CODE,54);
             // P1: nama bukan bukti baca
             ok("335 search_and_delete_all bukan baca",
                 !Logic.mcpToolBaca334(
@@ -4577,8 +4577,8 @@ public class LogicTest {
                 !Logic.ragHashCocok336("abc".getBytes(
                     java.nio.charset.StandardCharsets.UTF_8),
                     "00"));
-            eq("336 versi",Logic.VERSI,"3.41");
-            eq("336 version code",Logic.VERSION_CODE,53);
+            eq("336 versi",Logic.VERSI,"3.42");
+            eq("336 version code",Logic.VERSION_CODE,54);
         }
 
 
@@ -4777,8 +4777,8 @@ public class LogicTest {
             ok("337 status drive belum terhubung jujur",
                 Logic.rag337StatusDrive(false,"")
                     .contains("Belum terhubung Drive"));
-            eq("337 versi", Logic.VERSI, "3.41");
-            eq("337 version code", Logic.VERSION_CODE,53);
+            eq("337 versi", Logic.VERSI, "3.42");
+            eq("337 version code", Logic.VERSION_CODE,54);
         }
 
 
@@ -4891,8 +4891,8 @@ public class LogicTest {
                 lama338);
             ok("338 izin lama pin sama bertahan",
                 ringkasLagi338.contains("\"aktif\":true"));
-            eq("338 versi",Logic.VERSI,"3.41");
-            eq("338 versionCode",Logic.VERSION_CODE,53);
+            eq("338 versi",Logic.VERSI,"3.42");
+            eq("338 versionCode",Logic.VERSION_CODE,54);
         }
 
 
@@ -5387,8 +5387,8 @@ public class LogicTest {
                 &&!Logic.bolehSimpanIngatan340(
                     (String)Logic.profil340("rahasia")
                         .get("ingatanMode"),true));
-            eq("341 versi",Logic.VERSI,"3.41");
-            eq("341 versionCode",Logic.VERSION_CODE,53);
+            eq("341 versi",Logic.VERSI,"3.42");
+            eq("341 versionCode",Logic.VERSION_CODE,54);
         }
 
 
@@ -5488,6 +5488,90 @@ public class LogicTest {
             eq("341 hapus persistensi kosong",
                 StatistikPemakaian.dariSerialisasi(st341.serialisasi())
                     .jumlahKejadian(),0);
+        }
+        // ===== 3.42 cacat visual screenshot HP nyata 29 Des 19:07
+        {
+            // tema gelap efektif dari pilihan/sistem
+            ok("342 tema dark gelap",Logic.temaGelap342("dark",false));
+            ok("342 tema light terang",!Logic.temaGelap342("light",true));
+            ok("342 tema system ikut sistem gelap",
+                Logic.temaGelap342("system",true));
+            ok("342 tema system ikut sistem terang",
+                !Logic.temaGelap342("system",false));
+            ok("342 tema asing jadi system",
+                Logic.temaGelap342("neon",true));
+            // chip mengikuti tema: gelap bukan krem terang 3.28
+            int[] netralGelap=Logic.warnaIndikator342("netral",true);
+            int[] netralTerang=Logic.warnaIndikator342("netral",false);
+            ok("342 chip netral gelap bukan krem",
+                netralGelap[1]!=Logic.WARNA_PERMUKAAN2_327
+                &&netralGelap[1]==0xFF262626);
+            ok("342 chip netral terang tetap token lama",
+                netralTerang[1]==Logic.WARNA_PERMUKAAN2_327);
+            ok("342 chip siap gelap permukaan gelap",
+                Logic.warnaIndikator342("siap",true)[1]==0xFF14301C);
+            ok("342 kontras chip semua keadaan+tema AA",
+                Logic.kontrasIndikator342());
+            // tautan aksen: teal gelap di latar gelap digeser lulus AA
+            int aksenGelap=Logic.warnaAksenTeks342(0xFF003845,0xFF1A1A1A);
+            ok("342 aksen teal di gelap berubah",
+                aksenGelap!=0xFF003845);
+            ok("342 aksen teal di gelap kontras AA",
+                Logic.kontrasRatio(aksenGelap,0xFF1A1A1A)>=4.5);
+            ok("342 aksen sudah lulus tidak diubah",
+                Logic.warnaAksenTeks342(0xFF0D0D0D,0xFFFFFFFF)
+                    ==0xFF0D0D0D);
+            int aksenTerang=Logic.warnaAksenTeks342(0xFFFFC107,0xFFFFFFFF);
+            ok("342 aksen kuning di terang kontras AA",
+                Logic.kontrasRatio(aksenTerang,0xFFFFFFFF)>=4.5);
+            // semua aksen pilihan user lulus di kedua tema
+            String[] aksenSemua={"Teal rusa","Hijau daun","Biru langit",
+                "Ungu anggur","Oranye senja","Merah bata","Kuning kunyit",
+                "Cokelat kayu","Abu batu","Pink lembut"};
+            boolean aksenLulus=true;
+            for(String a:aksenSemua) for(boolean gelap:
+                    new boolean[]{false,true}){
+                int latar=Logic.palet339(gelap?"dark":"light",gelap)[1];
+                if(Logic.kontrasRatio(Logic.warnaAksenTeks342(
+                        Logic.aksenArgb(a),latar),latar)<4.5)
+                    aksenLulus=false;
+            }
+            ok("342 semua aksen user AA kedua tema",aksenLulus);
+            // tombol kirim: kosong abu jelas, terisi/sibuk biru
+            ok("342 kirim kosong gelap abu bukan biru",
+                Logic.warnaTombolKirim342(false,false,true)[0]
+                    ==0xFF2A2A2A);
+            ok("342 kirim kosong terang abu bukan biru",
+                Logic.warnaTombolKirim342(false,false,false)[0]
+                    ==0xFFE4E4E4);
+            ok("342 kirim terisi biru",
+                Logic.warnaTombolKirim342(true,false,true)[0]
+                    ==0xFF1F6FAD
+                &&Logic.warnaTombolKirim342(true,false,false)[0]
+                    ==0xFF1F6FAD);
+            ok("342 kirim sibuk stop biru",
+                Logic.warnaTombolKirim342(false,true,true)[0]
+                    ==0xFF1F6FAD);
+            ok("342 kontras panah kirim aktif AA",
+                Logic.kontrasTombolKirim342());
+            ok("342 kirim kosong tetap mati logika",
+                !Logic.tombolKirimAktif339(false,"")
+                &&Logic.tombolKirimAktif339(false,"halo"));
+            // latar lembut + galat mengikuti tema, kontras AA
+            ok("342 latar mikrofon gelap bukan merah muda terang",
+                Logic.warnaLatarLembut342("mikrofon",true)==0xFF3D1717
+                &&Logic.warnaLatarLembut342("mikrofon",false)
+                    ==0xFFF6E3E3);
+            ok("342 kontras latar lembut+galat AA",
+                Logic.kontrasLatarLembut342());
+            // komposer ringkas + padding bawah konten
+            eq("342 tinggi komposer min",Logic.tinggiKomposerMin342(),116);
+            ok("342 komposer ringkas sentuh >=48",
+                Logic.komposerRingkas342());
+            ok("342 padding bawah konten cukup",
+                Logic.PADDING_BAWAH_KONTEN_342>=32);
+            eq("342 versi",Logic.VERSI,"3.42");
+            eq("342 versionCode",Logic.VERSION_CODE,54);
         }
 
         System.out.println("\nHASIL: " + pass + " PASS, " + fail + " FAIL");
