@@ -1,0 +1,22 @@
+# Set RUSAAI_DOMAIN, RUSAAI_ENROLL_VPN_IP (exact authenticated private peer),
+# RUSAAI_ENROLL_SECRET in root-owned Caddy service env. NO access log.
+{
+	admin off
+}
+{$RUSAAI_DOMAIN} {
+	route {
+		@enroll {
+			method POST
+			path /api/flow/pair
+			remote_ip {$RUSAAI_ENROLL_VPN_IP:192.0.2.255}
+		}
+		reverse_proxy @enroll 127.0.0.1:8787 {
+			header_up X-RusaAi-Enrollment {$RUSAAI_ENROLL_SECRET}
+		}
+		@app path /health /api/flow/pair /api/flow/status /api/flow/chat /api/flow/wake /api/flow/projects /api/flow/events /api/flow/events-ticket
+		reverse_proxy @app 127.0.0.1:8787 {
+			header_up -X-RusaAi-Enrollment
+		}
+		respond 404
+	}
+}

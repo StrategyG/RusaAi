@@ -1,0 +1,35 @@
+[Unit]
+Description=RusaAi VPS CPU GGUF worker
+After=rusaai-plane.service
+Wants=rusaai-plane.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=rusaai-worker
+Group=rusaai-worker
+WorkingDirectory=/opt/rusaai
+EnvironmentFile=/etc/rusaai/worker.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/rusaai/.venv/bin/python /opt/rusaai/mode-flow-control-plane/vps/worker.py
+UMask=0077
+LimitCORE=0
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+TasksMax=64
+MemoryMax=5G
+
+[Install]
+WantedBy=multi-user.target

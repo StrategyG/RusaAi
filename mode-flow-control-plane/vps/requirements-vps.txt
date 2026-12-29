@@ -1,0 +1,2 @@
+# Explicit candidate pin; native wheel/build must be verified on target.
+llama-cpp-python==0.3.18

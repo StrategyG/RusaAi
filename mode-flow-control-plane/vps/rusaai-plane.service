@@ -1,0 +1,34 @@
+[Unit]
+Description=RusaAi VPS Mode Flow control plane
+After=network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=rusaai-plane
+Group=rusaai-plane
+WorkingDirectory=/opt/rusaai
+EnvironmentFile=/etc/rusaai/plane.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/rusaai/mode-flow-control-plane/vps/plane.py
+StateDirectory=rusaai-plane
+StateDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+TasksMax=96
+
+[Install]
+WantedBy=multi-user.target
