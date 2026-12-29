@@ -64,7 +64,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - uses: actions/upload-artifact@v4
         with:
-          name: rusaai-3.46-debug-source-only-no-model
+          name: rusaai-3.47-debug-source-only-no-model
           path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Lint
@@ -177,10 +177,17 @@ jobs:
             done
           done
           echo 'NATIVE EMULATOR SMOKE MATRIX 6/6 PASS (UI-only, no inference or ARM64)'
+          python3 test/flow_fixture347.py --port 8765 >native-ui-evidence/flow-fixture.log 2>&1 &
+          FIXTURE_PID=$!
+          trap 'kill "$FIXTURE_PID" 2>/dev/null || true; adb -s emulator-5554 reverse --remove tcp:8765 || true; adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
+          adb -s emulator-5554 reverse tcp:8765 tcp:8765
+          adb -s emulator-5554 shell cmd uimode night no
+          adb -s emulator-5554 shell wm size 412x800
+          python3 test/flow-smoke347.py --serial emulator-5554 --port 8765 --out native-ui-evidence/flow | tee native-ui-evidence/flow-smoke.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.46-native-ui-evidence
+          name: rusaai-3.47-native-ui-evidence
           path: android-ondevice/native-ui-evidence/
           if-no-files-found: warn
           retention-days: 14

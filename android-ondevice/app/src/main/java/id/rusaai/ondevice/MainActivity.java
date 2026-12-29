@@ -112,6 +112,16 @@ public class MainActivity extends Activity {
     private int maxTokens = 1024;
     // Mode Flow (control plane) — URL live default, tetap bisa diubah user.
     private static final String FLOW_DEFAULT_URL = "https://rusaai-flow-dd7c4.containers.snapdeploy.app";
+    private volatile String committedFlowBase347="";
+    private final java.util.concurrent.atomic.AtomicLong flowEpoch347=new java.util.concurrent.atomic.AtomicLong();
+    private Button flowEndpointSave347;
+    private final class FlowContext347 {
+        final String base; final long epoch; final boolean requireMode;
+        FlowContext347(boolean requireMode){this.base=flowBase();this.epoch=flowEpoch347.get();this.requireMode=requireMode;}
+        boolean fresh(){return epoch==flowEpoch347.get()&&base.equals(committedFlowBase347)
+            &&!destroyed343&&!chatSementara339&&!terkunci330()&&!jedaAgen332()
+            &&resumed343&&(!requireMode||flowMode);}
+    }
     private volatile boolean flowOnline = false;
     private volatile boolean flowChecked = false;
     private LinearLayout tabsBar, composerBox, pageBox;
@@ -1201,10 +1211,8 @@ public class MainActivity extends Activity {
         wizBtnRow=new LinearLayout(this); wizBtnRow.setOrientation(LinearLayout.HORIZONTAL);
         wizBtnRow.setVisibility(View.GONE);
         Button wizCopy=smallBtn("Salin kode",()->{
-            if(pairCode.isEmpty()) return;
-            ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-            if(cm!=null) cm.setPrimaryClip(ClipData.newPlainText("kode RusaAi",pairCode));
-            Toast.makeText(this,"Kode disalin",Toast.LENGTH_SHORT).show();
+            if(pairCode.isEmpty()||!Logic.kodeMasihBerlaku(pairCode,pairExpiryMs,System.currentTimeMillis()))return;
+            salinTeks339(pairCode);
         });
         wizBtnRow.addView(wizCopy,new LinearLayout.LayoutParams(0,dp(56),1f));
         Button wizColab=smallBtn("Buka Colab",()->openColab());
@@ -1231,34 +1239,43 @@ public class MainActivity extends Activity {
             setMeta("Siap dipakai. Tulis pesan."); });
         flowCard.addView(wizChat,new LinearLayout.LayoutParams(-1,dp(60)));
         // Tindakan kecil: cek manual, bangunkan, detail teknis
-        LinearLayout wizSmall=new LinearLayout(this); wizSmall.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout wizSmall=new LinearLayout(this); wizSmall.setOrientation(LinearLayout.VERTICAL);
         wizSmall.setGravity(Gravity.CENTER); wizSmall.setPadding(0,dp(8),0,0);
         flowEndpoint=new EditText(this); flowEndpoint.setHint("Alamat sambungan");
-        flowEndpoint.setText(prefs.getString("endpoint",FLOW_DEFAULT_URL));
+        String savedFlow347=prefs.getString("endpoint",FLOW_DEFAULT_URL);
+        try{committedFlowBase347=FlowTransport347.base(savedFlow347);}
+        catch(Exception e){committedFlowBase347="";}
+        flowEndpoint.setText(savedFlow347);
+        flowEndpoint.setContentDescription("Alamat sambungan");
         flowEndpoint.setHintTextColor(MUTED); flowEndpoint.setTextColor(TEXT); flowEndpoint.setTextSize(16);
         flowEndpoint.setSingleLine(true);
         flowEndpoint.setBackground(round(SURFACE2,Logic.RADIUS_ISIAN_327,BORDER)); flowEndpoint.setPadding(dp(12),dp(12),dp(12),dp(12));
         flowEndpoint.setVisibility(View.GONE);
-        flowEndpoint.setOnFocusChangeListener((v,hasFocus)->{
-            if(hasFocus) return;
-            try{ flowBase(); saveFlowPrefs();
-                Toast.makeText(this,"Alamat sambungan tersimpan",Toast.LENGTH_SHORT).show();
-            }catch(Exception e){
-                Toast.makeText(this,"Alamat sambungan tidak valid. Periksa di Detail.",Toast.LENGTH_LONG).show();
-            }
-        });
+        flowEndpointSave347=smallBtn("Simpan alamat",()->simpanAlamatFlow347());
+        flowEndpointSave347.setVisibility(View.GONE);
         wizSmall.addView(textBtn("Pakai Di HP ini",()->{
             setMode(false);
-            Toast.makeText(this,"Mode Di HP ini. Pesan/draf Anda tetap ada.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Mode Di HP ini. Pesan/draf Anda tetap ada.",Toast.LENGTH_SHORT).show();
         }));
         wizSmall.addView(textBtn("Batalkan kode",()->{
-            clearPairCode(); wizardAwal();
+            batalkanFlow347();clearPairCode();wizardAwal();
             Toast.makeText(this,"Kode dibatalkan di HP ini.",Toast.LENGTH_SHORT).show();
         }));
-        wizSmall.addView(textBtn("Detail",()->
-            flowEndpoint.setVisibility(flowEndpoint.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE)));
+        wizSmall.addView(textBtn("Periksa status",()->flowCheckStatus(false)));
+        wizSmall.addView(textBtn("Putuskan Flow",()->new AlertDialog.Builder(this)
+            .setTitle("Putuskan Flow?")
+            .setMessage("Kunci dan kode Flow di HP ini dihapus. Server/Colab tidak dimatikan dan kunci di server tidak dicabut otomatis.")
+            .setPositiveButton("Putuskan",(d,w)->{
+                cabutFlow347();Toast.makeText(this,"Koneksi Flow di HP ini diputuskan.",Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("Batal",null).show()));
+        wizSmall.addView(textBtn("Detail",()->{
+            boolean buka=flowEndpoint.getVisibility()!=View.VISIBLE;
+            flowEndpoint.setVisibility(buka?View.VISIBLE:View.GONE);
+            flowEndpointSave347.setVisibility(buka?View.VISIBLE:View.GONE);
+        }));
         flowCard.addView(wizSmall);
         flowCard.addView(flowEndpoint);
+        flowCard.addView(flowEndpointSave347);
         refreshFeatureStatus();
 
         // Kartu status/unduhan profesional
@@ -1876,18 +1893,22 @@ public class MainActivity extends Activity {
             runOnUiThread(()->Toast.makeText(this,
                 "Kode tidak bisa disimpan aman di HP ini. Jangan tutup app sebelum selesai menyambung.",
                 Toast.LENGTH_LONG).show());
-        sp.edit().putLong("pair_expiry",pairExpiryMs).apply();
+        sp.edit().putLong("pair_expiry",pairExpiryMs)
+            .putString("pair_endpoint347",committedFlowBase347).commit();
     }
     private void clearPairCode(){
         pairCode=""; pairExpiryMs=0;
         getSharedPreferences("rusaai_flow",MODE_PRIVATE).edit()
-            .remove("pair_code").remove("pair_expiry").apply();
+            .remove("pair_code").remove("pair_expiry").remove("pair_endpoint347")
+            .remove("device_token_pending").remove("device_token_pending_endpoint347").commit();
     }
     private void restorePairCode(){
         SharedPreferences sp=getSharedPreferences("rusaai_flow",MODE_PRIVATE);
         String kode=getSecret("rusaai_flow","pair_code");
         long exp=sp.getLong("pair_expiry",0);
-        if(Logic.kodeMasihBerlaku(kode,exp,System.currentTimeMillis())){
+        if(committedFlowBase347.equals(sp.getString("pair_endpoint347",""))
+                &&!committedFlowBase347.isEmpty()&&Logic.kodeMasihBerlaku(kode,exp,System.currentTimeMillis())
+                &&!tokenTerikat347("device_token_pending").isEmpty()){
             pairCode=kode; pairExpiryMs=exp;
             if(wizCode!=null) wizCode.setText(Logic.kodeTampil(kode));
         } else if(kode!=null&&!kode.isEmpty()) clearPairCode();
@@ -1933,11 +1954,12 @@ public class MainActivity extends Activity {
         boolean bound=deviceToken()!=null&&!deviceToken().isEmpty();
         runOnUiThread(()->wizPrimary.setText("Sambungkan"));
         showWizard(1,"Sambungkan HP ini",
-            "Tambahan saja \u2014 Di HP ini tetap utama. Ketuk Sambungkan untuk membuat kode.");
+            "Tambahan saja — Di HP ini tetap utama. Ketuk Sambungkan untuk membuat kode. Tujuan: "
+            +(committedFlowBase347.isEmpty()?"belum diatur":committedFlowBase347));
     }
     private void wizardMenunggu(){
         showWizard(2,"Tempel kode ini di Colab",
-            "Kode tersalin di HP ini, belum sampai ke Colab. Buka Colab, jalankan notebook, lalu tempel kode ini di sana.");
+            "Kode belum sampai ke Colab. Ketuk Salin kode, buka Colab, jalankan notebook, lalu tempel kode di sana.");
         startWizardTick();
     }
     private void wizardTersambung(){
@@ -1954,7 +1976,7 @@ public class MainActivity extends Activity {
         stopWizardTick(); wizTickCount=0;
         wizTick=new Runnable(){
             @Override public void run(){
-                if(!flowMode) return;
+                if(!flowMode||destroyed343||terkunci330()||chatSementara339||!resumed343) return;
                 wizTickCount++;
                 if(!pairCode.isEmpty()&&pairExpiryMs>0){
                     long sisa=(pairExpiryMs-System.currentTimeMillis())/1000;
@@ -1967,7 +1989,8 @@ public class MainActivity extends Activity {
                     }
                     pairInfo.setText("Berlaku "+Logic.formatCountdown(sisa)+" lagi · sekali pakai");
                 }
-                if(!flowOnline&&wizTickCount%5==0&&!flowBusy) flowCheckStatus(true);
+                if(!flowOnline&&wizTickCount%5==0&&!flowBusy
+                        &&(!deviceToken().isEmpty()||!pendingToken347().isEmpty())) flowCheckStatus(true);
                 wizHandler.postDelayed(this,1000);
             }
         };
@@ -2047,6 +2070,7 @@ public class MainActivity extends Activity {
         showPanel(name);
     }
     private void showPanel(String name){
+        if(flowMode&&!"Chat".equals(name)&&!"Mode Flow".equals(name))setMode(false);
         if(!"Chat".equals(name)) batalMedia343();
         if(!"Beranda".equals(name)) stopMascot();
         if("Mode Flow".equals(name)){ showPage("Chat"); setMode(true); return; }
@@ -3802,6 +3826,7 @@ public class MainActivity extends Activity {
             .putString("antrean_kerja",r[3])
             .putBoolean("agen_jeda_332",!"lanjut".equals(mode))
             .commit();
+        if(!"lanjut".equals(mode)){batalkanFlow347();if(flowChatBusy)batalChat342();}
         simpanCheckpointTugas();
         catatKronik("kendali","Kendali agen: "+mode,
             r[4]+" tugas berubah status; data tidak dihapus.");
@@ -3857,7 +3882,7 @@ public class MainActivity extends Activity {
                     +"semua agent luar dinonaktifkan. Data lokal utuh; "
                     +"sambungkan lagi lewat wizard bila perlu.")
                 .setPositiveButton("Cabut akses",(d,w)->{
-                    clearPairCode();
+                    cabutFlow347();
                     dashPrefs().edit().remove("pernah_pairing")
                         .putString("status_server_terakhir","")
                         .putString("status_server_waktu","").commit();
@@ -4977,13 +5002,14 @@ public class MainActivity extends Activity {
                 privasiCard.addView(barisAg);
             }
         }catch(Exception ignored){}
-        if(pernahPairing()){
+        if(pernahPairing()||getSharedPreferences("rusaai_flow",MODE_PRIVATE).contains("device_token")
+                ||getSharedPreferences("rusaai_flow",MODE_PRIVATE).contains("device_token_pending")){
             Button putusColab=smallBtn("Putuskan sambungan Colab",()->
                 konfirmasiHapus("Putuskan sambungan Colab?",
                     "Kunci perangkat di HP ini dihapus. Notebook Colab "
                     +"tidak dimatikan dari sini; sambungkan lagi lewat "
                     +"wizard bila perlu.",()->{
-                        clearPairCode();
+                        cabutFlow347();
                         dashPrefs().edit().remove("pernah_pairing")
                             .putString("status_server_terakhir","")
                             .putString("status_server_waktu","").commit();
@@ -7517,14 +7543,18 @@ public class MainActivity extends Activity {
             String[] keluar=Logic.proyekKeluar326(loadArr("proyek").toString(),
                 dashPrefs().getString("ingatan","[]"),
                 dashPrefs().getString("catatan_rusaai","[]"));
-            pratinjauKiriman("Colab (sambungan tambahan)",
-                "mengirim "+keluar[1]+" proyek dan menarik balasan proyek. "
+            if(!saveFlowPrefs()||deviceToken().isEmpty()||!izinKirimFlow347()){
+                Toast.makeText(this,"Sambungkan Flow dan periksa izin kirim.",Toast.LENGTH_LONG).show();return;}
+            final FlowContext347 flowCtx=new FlowContext347(false);
+            final String projectBody=Logic.payloadProyekFlow347(keluar[0]);
+            pratinjauKiriman("Colab · "+flowCtx.base,
+                "mengirim "+keluar[1]+" proyek dan menarik proyek baru saja (lokal tidak ditimpa). "
                 +keluar[2]+" proyek Privat ditahan di HP ini.",
-                keluar[3],
+                projectBody,
                 "Kirim "+keluar[1]+" proyek ke Colab ("+keluar[2]
                     +" proyek Privat ditahan)",
                 null,
-                auditId->syncProjects(keluar[0],auditId));
+                auditId->syncProjects(projectBody,auditId,flowCtx));
         }));
         pageBox.addView(cp);
     }
@@ -7533,11 +7563,12 @@ public class MainActivity extends Activity {
         try{ a.put(idx,o); }catch(Exception ignored){}
         saveArr(key,a);
     }
-    private void syncProjects(String proyekKeluarJson,String auditId){
+    private void syncProjects(String proyekKeluarJson,String auditId,FlowContext347 ctx){
         if(syncBusy){ auditHasil(auditId,"Belum terkirim: kirim proyek lain sedang berjalan");
             Toast.makeText(this,"Kirim proyek sedang berjalan — satu permintaan saja",Toast.LENGTH_LONG).show(); return; }
-        if(deviceToken()==null||deviceToken().isEmpty()){
-            auditHasil(auditId,"Belum terkirim: sambungan Colab belum tersambung");
+        final String auth=deviceToken();
+        if(!ctx.fresh()||!izinKirimFlow347()||auth.isEmpty()){
+            auditHasil(auditId,"Belum terkirim: sambungan Colab belum tersambung atau konteks berubah");
             Toast.makeText(this,"Sambungkan dulu di Lainnya → Sambungan",Toast.LENGTH_LONG).show();
             return;
         }
@@ -7547,30 +7578,37 @@ public class MainActivity extends Activity {
             String status;
             boolean terkirim=false;
             try{
-                if(!ensureServerAwake()) throw new Exception("sambungan tidak menjawab");
-                JSONObject body=new JSONObject().put("projects",
-                    new JSONArray(proyekKeluarJson));
-                Resp r=http("POST","/api/flow/projects",body.toString(),30000);
+                if(!ensureServerAwake(ctx)||!auth.equals(deviceToken())||!izinKirimFlow347()) throw new Exception("sambungan tidak menjawab atau kunci berubah");
+                JSONObject body=new JSONObject(proyekKeluarJson);
+                Resp r=http(ctx,"POST","/api/flow/projects",proyekKeluarJson,30000,auth);
                 if(r.code==404) throw new Exception("fitur ini belum aktif");
                 if(r.code!=200) throw new Exception(errOf(r,"kirim proyek gagal"));
                 terkirim=true;
-                Resp g=http("GET","/api/flow/projects",null,30000);
+                if(!ctx.fresh()||!auth.equals(deviceToken()))throw new IOException("konteks berubah");
+                Resp g=http(ctx,"GET","/api/flow/projects",null,30000,auth);
                 if(g.code!=200||g.json==null)
                     throw new Exception("terkirim, tetapi menarik balasan gagal: "+errOf(g,"tarik proyek gagal"));
+                if(!ctx.fresh()||!auth.equals(deviceToken()))throw new IOException("konteks berubah");
                 JSONArray remote=g.json.optJSONArray("projects");
+                if(remote==null)throw new IOException("respons proyek tidak sah");
                 int sebelum=loadArr("proyek").length();
-                String gabung=Logic.gabungProyekJson(loadArr("proyek").toString(),
-                    remote==null?"[]":remote.toString());
-                saveArr("proyek",new JSONArray(gabung));
+                String gabung;
+                synchronized(storeLock){
+                    if(!ctx.fresh()||!auth.equals(deviceToken())||!izinKirimFlow347())throw new IOException("konteks berubah");
+                    gabung=Logic.gabungProyekFlow347(loadArr("proyek").toString(),remote.toString());
+                    if(!dashPrefs().edit().putString("proyek",gabung).commit()||!gabung.equals(dashPrefs().getString("proyek","")))
+                        throw new IOException("hasil tarik belum terverifikasi");
+                }
                 int sesudah=new JSONArray(gabung).length();
                 status="Terkirim "+Logic.formatWaktuTampil(Logic.nowStr())+" · terkirim "
                     +body.getJSONArray("projects").length()+" proyek, "
                     +Math.max(0,sesudah-sebelum)+" proyek baru ditarik.";
             }catch(Exception e){
-                status=(terkirim?"Terkirim, tarik gagal ":"Belum terkirim ")
-                    +Logic.formatWaktuTampil(Logic.nowStr())+" · "+e.getMessage()
-                    +" · daftar proyek tetap tersimpan di HP ini.";
+                status=(terkirim?"Kirim dikonfirmasi; tarik belum terverifikasi ":"Hasil kiriman belum terverifikasi ")
+                    +Logic.formatWaktuTampil(Logic.nowStr())
+                    +" · tidak diulang otomatis; daftar lokal tetap ada.";
             }finally{ syncBusy=false; }
+            if(!ctx.fresh())return;
             auditHasil(auditId,status);
             dashPrefs().edit().putString("proyek_sync_status",status).apply();
             final String st=status;
@@ -9920,7 +9958,7 @@ public class MainActivity extends Activity {
             chatSementara339?"Keluar chat sementara"
                 :"Chat sementara (tidak disimpan)",
             Logic.labelKekuatan339(kekuatan339()),
-            "Sesuaikan RusaAi"};
+            "Sesuaikan RusaAi","Sambungan Flow (opsional)"};
         new AlertDialog.Builder(this)
             .setTitle("Tambah / tindakan")
             .setItems(label,(d,w)->{
@@ -9930,7 +9968,8 @@ public class MainActivity extends Activity {
                         keluarChatSementara339(false);
                     else masukChatSementara339(); }
                 else if(w==3) dialogKekuatan339();
-                else showPanel("Sesuaikan");
+                else if(w==4) showPanel("Sesuaikan");
+                else showPanel("Mode Flow");
             }).setNegativeButton("Batal",null).show();
     }
     private void perbaruiTombolKirim339(){
@@ -10217,6 +10256,8 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Chat sementara hanya di HP ini. Keluar dulu untuk memakai sambungan.",Toast.LENGTH_LONG).show();
             return;
         }
+        if(flow&&terkunci330())return;
+        if(flowMode!=flow){batalkanFlow347();if(flowChatBusy)batalChat342();}
         flowMode=flow;
         tabLocal.setText(flow?"Di HP ini":"● Di HP ini");
         tabFlow.setText(flow?"● Sambungan":"Sambungan");
@@ -10235,7 +10276,7 @@ public class MainActivity extends Activity {
             if(flowOnline) wizardTersambung();
             else if(!pairCode.isEmpty()&&pairExpiryMs>System.currentTimeMillis()) wizardMenunggu();
             else { wizardAwal(); startWizardTick(); }
-            if(!flowBusy) flowCheckStatus(true);
+            if(!flowBusy&&(!deviceToken().isEmpty()||!pendingToken347().isEmpty())) flowCheckStatus(true);
         } else { stopWizardTick(); setMeta(""); }
     }
     private void updateSendEnabled(){
@@ -10360,27 +10401,55 @@ public class MainActivity extends Activity {
                 chatSementara339?"Sementara · tidak disimpan":flowMode?"Sambungan opsional":"Lokal · privat");
         });
     }
-    /** Alamat sambungan apa adanya; tidak valid = error jelas, bukan diganti diam-diam. */
     private String flowBase(){
-        return Logic.normalizeFlowUrl(flowEndpoint.getText().toString());
+        if(committedFlowBase347.isEmpty())throw new IllegalArgumentException("Simpan alamat sambungan HTTPS yang sah");
+        return committedFlowBase347;
+    }
+    private void batalkanFlow347(){
+        flowEpoch347.incrementAndGet(); flowOnline=false;flowLastOnlineMs=0;pairDiminta=false;
+    }
+    private void cabutFlow347(){
+        batalkanFlow347();
+        synchronized(storeLock){
+            clearPairCode();
+            getSharedPreferences("rusaai_flow",MODE_PRIVATE).edit()
+                .remove("device_token").remove("device_token_endpoint347").remove("token").commit();
+        }
+        if(flowChatBusy)batalChat342();
+        dashPrefs().edit().remove("pernah_pairing").commit();
+        if(flowMode) setMode(false);
+    }
+    private void simpanAlamatFlow347(){
+        final String baru;
+        try{baru=FlowTransport347.base(flowEndpoint.getText().toString());}
+        catch(Exception e){flowEndpoint.setError(e.getMessage());return;}
+        if(baru.equals(committedFlowBase347)){flowEndpoint.setText(baru);return;}
+        if(flowBusy||flowChatBusy||syncBusy){Toast.makeText(this,"Tunggu atau hentikan sambungan yang berjalan dulu.",Toast.LENGTH_LONG).show();return;}
+        new AlertDialog.Builder(this).setTitle("Ganti alamat Flow?")
+            .setMessage("Alamat tujuan: "+baru+". Kunci dan kode lama akan dihapus dari HP ini; Anda harus menyambungkan lagi.")
+            .setPositiveButton("Simpan alamat",(d,w)->{
+                if(terkunci330()||chatSementara339||destroyed343||flowBusy||flowChatBusy||syncBusy)return;
+                cabutFlow347();
+                if(!getSharedPreferences("rusaai_flow",MODE_PRIVATE).edit().putString("endpoint",baru).commit()){
+                    Toast.makeText(this,"Alamat belum tersimpan.",Toast.LENGTH_LONG).show();return;}
+                committedFlowBase347=baru;flowEndpoint.setText(baru);
+                setMode(true);
+                flowEndpoint.setVisibility(View.GONE);flowEndpointSave347.setVisibility(View.GONE);
+                wizardAwal();
+            }).setNegativeButton("Batal",null).show();
     }
     private boolean saveFlowPrefs(){
-        String base;
-        try{ base=flowBase(); }
-        catch(Exception e){
-            flowOnline=false;
-            runOnUiThread(()->{
-                flowEndpoint.setVisibility(View.VISIBLE);
-                wizardGagal("Alamat sambungan tidak valid",
-                    "Periksa alamatnya di Detail, lalu coba lagi. Alamat lama tidak diubah.","Coba lagi");
-            });
-            updateSendEnabled();
-            return false;
+        try{
+            String committed=flowBase();
+            if(flowEndpoint!=null&&flowEndpoint.getVisibility()==View.VISIBLE
+                    &&!FlowTransport347.base(flowEndpoint.getText().toString()).equals(committed))
+                throw new IllegalArgumentException("Simpan alamat baru dulu");
+            return true;
         }
-        getSharedPreferences("rusaai_flow",MODE_PRIVATE).edit()
-            .putString("endpoint",base)
-            .remove("token").apply();
-        return true;
+        catch(Exception e){flowOnline=false;runOnUiThread(()->{
+            flowEndpoint.setVisibility(View.VISIBLE);flowEndpointSave347.setVisibility(View.VISIBLE);
+            wizardGagal("Alamat sambungan tidak valid","Simpan alamat yang sah di Detail.","Coba lagi");
+        });return false;}
     }
     // Brankas token: kunci AES di Android Keystore, token tersimpan terenkripsi.
     private javax.crypto.SecretKey vaultKey() throws Exception {
@@ -10432,7 +10501,9 @@ public class MainActivity extends Activity {
             String tersimpan=Logic.enkripsiToken(plain,vaultKey());
             if(akunAda330()&&dek330!=null)
                 tersimpan=Logic.enkripsi330(dek330,key,tersimpan);
-            sp.edit().putString(key,tersimpan).apply();
+            if(!sp.edit().putString(key,tersimpan).commit()||!tersimpan.equals(sp.getString(key,""))){
+                vaultError="penyimpanan kunci tidak terverifikasi";return false;
+            }
             vaultError=""; return true;
         }catch(Exception e){
             vaultError="kunci tidak bisa dikunci aman di HP ini";
@@ -10454,52 +10525,47 @@ public class MainActivity extends Activity {
         if(!vaultError.isEmpty()) return "belum terkunci penuh ("+vaultError+")";
         return enc?"terkunci aman":"belum terkunci penuh";
     }
-    private String deviceToken(){ return getSecret("rusaai_flow","device_token"); }
-
+    private String tokenTerikat347(String key){
+        SharedPreferences p=getSharedPreferences("rusaai_flow",MODE_PRIVATE);
+        String raw=p.getString(key,"");
+        if(!Logic.tokenTerenkripsi(raw)&&!Logic.terenkripsi330(raw))return "";
+        return FlowTransport347.boundToken(committedFlowBase347,p.getString(key+"_endpoint347",""),getSecret("rusaai_flow",key));
+    }
+    private String deviceToken(){return tokenTerikat347("device_token");}
+    private String pendingToken347(){
+        boolean berlaku=Logic.kodeMasihBerlaku(pairCode,pairExpiryMs,System.currentTimeMillis());
+        return berlaku?tokenTerikat347("device_token_pending"):"";
+    }
+    private boolean simpanTokenFlow347(String key,String token,FlowContext347 ctx){
+        synchronized(storeLock){
+            if(!ctx.fresh())return false;
+            try{FlowTransport347.token(token);}catch(Exception e){return false;}
+            if(!putSecret("rusaai_flow",key,token))return false;
+            if(!ctx.fresh()){
+                getSharedPreferences("rusaai_flow",MODE_PRIVATE).edit().remove(key).remove(key+"_endpoint347").commit();
+                return false;
+            }
+            return getSharedPreferences("rusaai_flow",MODE_PRIVATE).edit()
+                .putString(key+"_endpoint347",ctx.base).commit()&&token.equals(tokenTerikat347(key));
+        }
+    }
     // ---- HTTP control plane ----
     private static class Resp { int code; String body=""; JSONObject json=null; }
-    private Resp http(String method,String path,String jsonBody,int readTimeoutMs) throws Exception {
-        HttpURLConnection c=(HttpURLConnection)new URL(flowBase()+path).openConnection();
-        c.setRequestMethod(method);
-        c.setConnectTimeout(15000); c.setReadTimeout(readTimeoutMs);
-        c.setRequestProperty("Accept","application/json");
-        String dt=deviceToken();
-        if(dt!=null && !dt.isEmpty() && path.startsWith("/api/flow/")){
-            if(!Logic.isSecureEndpoint(flowBase()))
-                throw new Exception("token perangkat tidak dikirim lewat http non-loopback; pakai URL https://");
-            c.setRequestProperty("Authorization","Bearer "+dt);
-        }
-        if(jsonBody!=null){
-            c.setDoOutput(true);
-            c.setRequestProperty("Content-Type","application/json");
-            try(OutputStream os=c.getOutputStream()){ os.write(jsonBody.getBytes(StandardCharsets.UTF_8)); }
-        }
-        Resp r=new Resp(); r.code=c.getResponseCode();
-        InputStream in=r.code>=400?c.getErrorStream():c.getInputStream();
-        if(in!=null){
-            StringBuilder sb=new StringBuilder();
-            try(BufferedReader br=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){
-                String line; while((line=br.readLine())!=null) sb.append(line);
-            }
-            r.body=sb.toString();
-        }
-        try{ r.json=new JSONObject(r.body); }catch(Exception ignored){ r.json=null; }
+    private Resp http(FlowContext347 ctx,String method,String path,String jsonBody,int readTimeoutMs,String auth) throws Exception {
+        FlowTransport347.Response response=FlowTransport347.request(ctx.base,method,path,jsonBody,auth,readTimeoutMs,ctx::fresh);
+        Resp r=new Resp();r.code=response.status;r.body=response.body;
+        try{r.json=new JSONObject(r.body);}catch(Exception ignored){}
         return r;
     }
-    /** Container gratis bisa tidur: 503/HTML non-JSON = server sedang bangun, BUKAN terhubung.
-     *  Ping /health terbatas (8x, jeda 10 dtk). Mengembalikan true hanya bila
-     *  /health menjawab JSON; itu membuktikan server hidup, BUKAN chat Flow siap. */
-    private boolean ensureServerAwake(){
-        for(int i=1;i<=8;i++){
+    private boolean ensureServerAwake(FlowContext347 ctx){
+        // GET health may be retried; no credential and no request body.
+        for(int i=1;i<=3&&ctx.fresh();i++){
             try{
-                Resp r=http("GET","/health",null,20000);
-                if(r.json!=null && r.code==200) return true;
-                if(!flowQuiet) setFlowStatus("Sedang menyambung… tunggu sebentar.");
-            }catch(Exception e){
-                if(!flowQuiet) setFlowStatus("Sedang menyambung… mencoba lagi.");
-            }
-            if(i<8){ try{ Thread.sleep(10000); }
-                catch(InterruptedException ie){ Thread.currentThread().interrupt(); return false; } }
+                Resp r=http(ctx,"GET","/health",null,5000,"");
+                if(r.json!=null&&r.code==200)return true;
+            }catch(Exception ignored){}
+            if(ctx.fresh()&&!flowQuiet)setFlowStatus("Server belum menjawab. Tunggu sebentar.");
+            if(i<3&&ctx.fresh())try{Thread.sleep(1500);}catch(InterruptedException e){Thread.currentThread().interrupt();return false;}
         }
         return false;
     }
@@ -10507,37 +10573,27 @@ public class MainActivity extends Activity {
         if(r.json!=null && r.json.has("error")) return r.json.optString("error",fallback);
         return fallback+" (HTTP "+r.code+")";
     }
-    private void applyFlowState(JSONObject flow){
-        String state=flow!=null?flow.optString("state",""):"";
+    private void applyFlowState(FlowContext347 ctx,Resp response,String auth,boolean pending){
+        if(!ctx.fresh())return;
+        String state=response.json==null?"":response.json.optString("state","");
         boolean sebelumnyaOnline=flowOnline;
-        flowOnline=Logic.statusAktifDariRespons(200,state);
-        if(flowOnline&&!sebelumnyaOnline)
-            periksaRisetSemua(false,"Colab bangun");
-        String label=Logic.flowStateLabel(state);
-        if(flowOnline) simpanStatusServer("bangun");
-        else if("TIDUR".equals(label)) simpanStatusServer("tidur");
-        else if("SEDANG BANGUN".equals(label)) simpanStatusServer("sedang-bangun");
-        if(flowOnline){ flowLastOnlineMs=System.currentTimeMillis();
-            // Binding terbukti online: token pending baru boleh menggantikan lama.
-            String pending=getSecret("rusaai_flow","device_token_pending");
-            if(pending!=null&&!pending.isEmpty()){
-                putSecret("rusaai_flow","device_token",pending);
-                putSecret("rusaai_flow","device_token_pending","");
-            }
+        boolean ready=FlowTransport347.ready(response.code,state,auth);
+        if(ready&&pending){
+            // Only a status request authenticated with the exact pending
+            // token can activate that token. Old ONLINE is not proof.
+            ready=auth.equals(pendingToken347())&&simpanTokenFlow347("device_token",auth,ctx);
+        }else if(ready) ready=auth.equals(deviceToken());
+        flowOnline=ready;String label=Logic.flowStateLabel(state);
+        if(ready){
+            flowLastOnlineMs=System.currentTimeMillis();simpanStatusServer("bangun");
             dashPrefs().edit().putBoolean("pernah_pairing",true).apply();
-            catatRusaai("sambungan","Sambungan Colab aktif terbukti dari respons nyata "
-                +Logic.todayKey()+".");
-            clearPairCode(); wizardTersambung(); }
-        else if(wizState==2){
-            if("TIDUR".equals(label)) runOnUiThread(()->wizWait.setText(
-                "Notebook belum jalan. Buka Colab, jalankan notebook, tempel kode. App mengecek otomatis."));
-        }
-        else if("TIDUR".equals(label)) wizardAwal();
-        else if("SEDANG BANGUN".equals(label))
-            showWizard(2,"Sedang menyambung","Tunggu, app mengecek otomatis.");
-        else wizardGagal("Gagal. Coba lagi",
-            "Ketuk Coba lagi.","Coba lagi");
-        updateSendEnabled(); refreshFeatureStatus();
+            if(!sebelumnyaOnline)catatRusaai("sambungan","Sambungan Colab aktif terbukti dari respons autentik "+Logic.todayKey()+".");
+            clearPairCode();wizardTersambung();
+        }else if(!pendingToken347().isEmpty()){
+            wizardMenunggu();
+        }else if("TIDUR".equals(label)){simpanStatusServer("tidur");wizardAwal();}
+        else wizardGagal("Belum tersambung","Periksa status atau buat kode baru.","Periksa lagi");
+        updateSendEnabled();refreshFeatureStatus();
     }
     private void flowBlocked(){
         flowOnline=false; simpanStatusServer("belum");
@@ -10547,208 +10603,151 @@ public class MainActivity extends Activity {
     }
     private void flowCheckStatus(){ flowCheckStatus(false); }
     private void flowCheckStatus(boolean quiet){
-        if(flowBusy){ if(!quiet){ flowQuiet=false;
-            showWizard(2,"Sedang menyambung","Tunggu sebentar, app sedang menyambung."); } return; }
-        flowBusy=true; flowQuiet=quiet;
-        if(!quiet) setFlowStatus("Sedang menyambung…");
+        if(flowBusy||!flowMode||chatSementara339||terkunci330()||destroyed343||jedaAgen332())return;
+        if(!saveFlowPrefs())return;
+        final FlowContext347 ctx=new FlowContext347(true);
+        if(!ctx.fresh())return;
+        String pending=pendingToken347(),active=deviceToken();
+        final boolean usingPending=!pending.isEmpty();
+        final String auth=usingPending?pending:active;
+        if(auth.isEmpty()){flowOnline=false;wizardAwal();updateSendEnabled();return;}
+        flowBusy=true;flowQuiet=quiet;
+        if(!quiet)setFlowStatus("Sedang menyambung…");
         flowExec.execute(()->{
             try{
-                if(!saveFlowPrefs()) return;
-                if(!ensureServerAwake()){
-                    flowOnline=false;
-                    if(wizState!=2) wizardGagal("Gagal. Coba lagi",
-                        "Periksa internet, lalu ketuk Coba lagi.",
-                        "Coba lagi");
-                    updateSendEnabled(); return;
-                }
-                if(deviceToken()==null || deviceToken().isEmpty()){
-                    flowOnline=false;
-                    if(wizState!=2) wizardAwal();
-                    updateSendEnabled(); return;
-                }
-                Resp r=http("GET","/api/flow/status",null,30000);
-                if(r.code==401){ flowBlocked(); return; }
-                if(r.code!=200||r.json==null){
-                    flowOnline=false;
-                    if(wizState!=2) wizardGagal("Gagal. Coba lagi",
-                        "Ketuk Coba lagi.","Coba lagi");
-                    updateSendEnabled(); return;
-                }
-                applyFlowState(r.json);
+                if(!ensureServerAwake(ctx))throw new IOException("Server tidak menjawab");
+                Resp r=http(ctx,"GET","/api/flow/status",null,15000,auth);
+                if(!ctx.fresh())return;
+                if(r.code==401){if(usingPending)clearPairCode();flowBlocked();return;}
+                if(r.code!=200||r.json==null)throw new IOException("Status tidak sah");
+                applyFlowState(ctx,r,auth,usingPending);
             }catch(Exception e){
-                flowOnline=false;
-                if(wizState!=2) wizardGagal("Gagal. Coba lagi",
-                    "Periksa internet, lalu ketuk Coba lagi.","Coba lagi");
-            }finally{ flowBusy=false; flowQuiet=false; flowChecked=true; updateSendEnabled(); refreshFeatureStatus();
-                if(pairDiminta){ pairDiminta=false; flowPair(); } }
+                if(ctx.fresh()){
+                    flowOnline=false;
+                    if(!pendingToken347().isEmpty())wizardMenunggu();
+                    else wizardGagal("Gagal. Coba lagi","Server belum terbukti aktif.","Periksa lagi");
+                }
+            }finally{flowBusy=false;flowQuiet=false;flowChecked=true;updateSendEnabled();refreshFeatureStatus();}
         });
     }
     private void flowWake(){
-        if(flowBusy){ flowQuiet=false;
-            showWizard(2,"Sedang menyambung","Tunggu sebentar, app sedang menyambung."); return; }
-        flowBusy=true;
-        setFlowStatus("Sedang menyambung…");
+        if(flowBusy||!flowMode||!saveFlowPrefs())return;
+        final FlowContext347 ctx=new FlowContext347(true);final String auth=deviceToken();
+        if(!ctx.fresh()||auth.isEmpty()){wizardAwal();return;}
+        flowBusy=true;setFlowStatus("Sedang menyambung…");
         flowExec.execute(()->{
             try{
-                if(!saveFlowPrefs()) return;
-                if(!ensureServerAwake()){
-                    flowOnline=false;
-                    wizardGagal("Gagal. Coba lagi",
-                        "Periksa internet, lalu ketuk Coba lagi.","Coba lagi");
-                    return;
+                if(!ensureServerAwake(ctx))throw new IOException("Server tidak menjawab");
+                Resp r=http(ctx,"POST","/api/flow/wake","{}",30000,auth);
+                if(!ctx.fresh())return;
+                if(r.code==401){flowBlocked();return;}
+                if(r.code!=200||r.json==null)throw new IOException("Bangunkan gagal");
+                if("ready".equals(r.json.optString("action",""))){
+                    // Wake reply alone is not authenticated STATUS proof.
+                    Resp status=http(ctx,"GET","/api/flow/status",null,15000,auth);
+                    applyFlowState(ctx,status,auth,false);return;
                 }
-                if(deviceToken()==null||deviceToken().isEmpty()){
-                    flowOnline=false; wizardAwal(); return;
-                }
-                Resp r=http("POST","/api/flow/wake","{}",30000);
-                if(r.code==401){ flowBlocked(); return; }
-                if(r.code!=200||r.json==null){
-                    wizardGagal("Gagal. Coba lagi","Ketuk Sambungkan.","Sambungkan"); return;
-                }
-                String action=r.json.optString("action","");
-                if("ready".equals(action)){ applyFlowState(r.json); return; }
-                flowOnline=false; updateSendEnabled();
+                flowOnline=false;updateSendEnabled();
                 String nb=r.json.optString("notebook_url","");
-                if(nb!=null && !nb.isEmpty() && !"null".equals(nb)){
-                    setFlowStatus("Jalankan sekali (tombol ▶), lalu kembali ke sini.");
-                    runOnUiThread(()->{ try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(nb))); }
-                        catch(Exception e){ Toast.makeText(this,"Gagal membuka. Coba lagi.",Toast.LENGTH_LONG).show(); } });
-                }else{
-                    setFlowStatus("Jalankan sekali (tombol ▶), lalu kembali ke sini.");
-                    runOnUiThread(()->openColab());
-                }
-            }catch(Exception e){
-                flowOnline=false;
-                wizardGagal("Gagal. Coba lagi","Periksa internet, lalu ketuk Coba lagi.","Coba lagi");
-            }finally{ flowBusy=false; updateSendEnabled();
-                if(pairDiminta){ pairDiminta=false; flowPair(); } }
+                runOnUiThread(()->{
+                    if(!ctx.fresh())return;
+                    if(FlowTransport347.officialNotebook(nb))
+                        new AlertDialog.Builder(this).setTitle("Buka notebook Colab?")
+                            .setMessage("Anda akan membuka situs Colab resmi. Jalankan notebook sendiri.")
+                            .setPositiveButton("Buka Colab",(d,w)->{
+                                if(ctx.fresh())try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(nb)));}
+                                catch(Exception e){Toast.makeText(this,"Browser belum tersedia",Toast.LENGTH_LONG).show();}
+                            }).setNegativeButton("Batal",null).show();
+                    else openColab();
+                });
+            }catch(Exception e){if(ctx.fresh()){flowOnline=false;wizardGagal("Gagal. Coba lagi","Server belum terbukti siap.","Periksa lagi");}}
+            finally{flowBusy=false;updateSendEnabled();}
         });
     }
     private void flowPair(){
-        if(flowBusy){
-            // Cek latar (mis. baru membuka Sambungan) sedang jalan: jangan diam
-            // di Langkah 1 — tampilkan status dan antrekan pembuatan kode.
-            if(!flowPairing) pairDiminta=true;
-            flowQuiet=false;
-            showWizard(2,"Sedang menyambung","Tunggu sebentar, app sedang menyambung.");
-            return;
-        }
+        if(flowBusy||!flowMode||!saveFlowPrefs())return;
+        final FlowContext347 ctx=new FlowContext347(true);if(!ctx.fresh())return;
         SharedPreferences sp=getSharedPreferences("rusaai_flow",MODE_PRIVATE);
-        long now=System.currentTimeMillis();
-        long winStart=sp.getLong("pair_window_start",0);
+        long now=System.currentTimeMillis(),winStart=sp.getLong("pair_window_start",0);
         int attempts=sp.getInt("pair_attempts",0);
-        if(now-winStart>600000){ winStart=now; attempts=0; }
+        if(now-winStart>600000||now<winStart){winStart=now;attempts=0;}
         if(!Logic.kodeBolehBuat(attempts,5)){
-            String[] pm=Logic.pemulihanUntuk("terlalu-sering");
-            wizardGagal(pm[0],pm[1],pm[2]); return;
+            String[] pm=Logic.pemulihanUntuk("terlalu-sering");wizardGagal(pm[0],pm[1],pm[2]);return;
         }
-        final long winStartF=winStart; final int attemptsF=attempts;
-        flowBusy=true; flowPairing=true;
-        showWizard(2,"Sedang menyambung","Tunggu sebentar, bisa sampai 1 menit.");
+        final long winStartF=winStart;final int attemptsF=attempts;final String old=deviceToken();
+        flowBusy=true;flowPairing=true;flowOnline=false;clearPairCode();
+        showWizard(2,"Sedang menyambung","Menyiapkan kode pairing.");
         flowExec.execute(()->{
             try{
-                if(!saveFlowPrefs()) return;
-                boolean wasBound=deviceToken()!=null&&!deviceToken().isEmpty();
-                if(!ensureServerAwake()){
-                    wizardGagal("Gagal. Coba lagi",
-                        "Kode belum dibuat. Periksa internet, coba lagi.","Coba lagi");
-                    return;
-                }
-                Resp r=http("POST","/api/flow/pair","{}",30000);
-                if(r.code==401){ flowBlocked(); return; }
-                if(r.code==200 && r.json!=null && r.json.has("pairing_code")){
-                    // Kuota dihitung hanya sesudah kode benar-benar dibuat.
-                    sp.edit().putLong("pair_window_start",winStartF)
-                        .putInt("pair_attempts",attemptsF+1).apply();
-                    if(r.json.has("device_token")){
-                        String tokenBaru=r.json.getString("device_token");
-                        // Token lama tidak ditimpa sebelum binding terbukti online.
-                        String kunciTujuan=wasBound?"device_token_pending":"device_token";
-                        if(!putSecret("rusaai_flow",kunciTujuan,tokenBaru)){
-                            wizardGagal("Kunci tidak bisa disimpan aman",
-                                "Sambungan dibatalkan agar kunci tidak tersimpan terbuka di HP ini. "
-                                +"Mode Di HP ini tetap bisa dipakai.","Coba lagi");
-                            return;
-                        }
-                    }
-                    final String pc=r.json.getString("pairing_code");
-                    final int secs=r.json.optInt("berlaku_detik",600);
-                    pairCode=pc; pairExpiryMs=System.currentTimeMillis()+secs*1000L; persistPairCode();
-                    runOnUiThread(()->{
-                        ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                        if(cm!=null) cm.setPrimaryClip(ClipData.newPlainText("kode RusaAi",pc));
-                        wizCode.setText(Logic.kodeTampil(pc));
-                        pairInfo.setText("Berlaku "+Logic.formatCountdown(secs)+" lagi · sekali pakai");
-                    });
-                    wizardMenunggu();
-                }else{
-                    wizardGagal("Gagal. Coba lagi","Kode belum dibuat. Ketuk Coba lagi.","Coba lagi");
-                }
-            }catch(Exception e){
-                wizardGagal("Gagal. Coba lagi","Periksa internet, lalu ketuk Coba lagi.","Coba lagi");
-            }finally{ flowBusy=false; flowPairing=false; updateSendEnabled(); }
+                if(!ensureServerAwake(ctx))throw new IOException("Server tidak menjawab");
+                // Rate-limit before POST; timeout must not silently reset attempts.
+                if(!sp.edit().putLong("pair_window_start",winStartF).putInt("pair_attempts",attemptsF+1).commit())
+                    throw new IOException("Kuota pairing tidak tersimpan");
+                Resp r=http(ctx,"POST","/api/flow/pair","{}",30000,old);
+                if(!ctx.fresh())return;
+                if(r.code==401){flowBlocked();return;}
+                if(r.code!=200||r.json==null)throw new IOException("Kode belum dibuat");
+                String pc=r.json.optString("pairing_code","");
+                int secs=r.json.optInt("berlaku_detik",0);
+                String fresh=r.json.optString("device_token","");
+                if(!FlowTransport347.codeValid(pc,secs)||!simpanTokenFlow347("device_token_pending",fresh,ctx))
+                    throw new IOException("Kode atau kunci pairing tidak sah; belum tersimpan aman");
+                if(!ctx.fresh())return;
+                pairCode=pc;pairExpiryMs=System.currentTimeMillis()+secs*1000L;persistPairCode();
+                runOnUiThread(()->{if(ctx.fresh()){
+                    wizCode.setText(Logic.kodeTampil(pc));pairInfo.setText("Berlaku "+Logic.formatCountdown(secs)+" lagi · sekali pakai");
+                }});
+                wizardMenunggu();
+            }catch(Exception e){if(ctx.fresh()){clearPairCode();flowOnline=false;wizardGagal("Gagal. Coba lagi","Kode atau kunci belum terverifikasi. Coba lagi.","Coba lagi");}}
+            finally{flowBusy=false;flowPairing=false;updateSendEnabled();}
         });
     }
-    private void sendFlow(String display,String q,String auditId){
-        if(chatSementara339){
-            auditHasil(auditId,"Ditolak: chat sementara tidak boleh kirim ke luar");
-            return;
-        }
-        flowChatBusy=true; generating=true; updateSendEnabled();
+    private boolean izinKirimFlow347(){
+        return !"tolak".equals(periksaKontrak("kirim","Colab")[0]);
+    }
+    private void sendFlow(String display,String q,String auditId,FlowContext347 ctx){
+        final String auth=deviceToken();
+        if(!ctx.fresh()||!izinKirimFlow347()||!FlowTransport347.maySend(flowMode,chatSementara339,terkunci330(),jedaAgen332(),destroyed343,ctx.epoch,flowEpoch347.get(),flowOnline,auth)){
+            auditHasil(auditId,"Tidak dikirim: konteks/ikatan/status berubah");return;}
+        flowChatBusy=true;generating=true;updateSendEnabled();
         final long gen=++chatGenId;
-        addUser(display); currentAssistant=addAssistant(
-            namaAsisten()+" sedang menjawab…");
-        final long t0=System.currentTimeMillis();
+        addUser(display);final TextView target=addAssistant(namaAsisten()+" sedang menjawab…");currentAssistant=target;
+        long t0=System.currentTimeMillis();
         flowExec.execute(()->{
             try{
-                int retryFlow=0;
-                Resp r=http("POST","/api/flow/chat",
-                    new JSONObject().put("message",q).toString(),130000);
-                if(r.code==503 && r.json==null){
-                    setFlowStatus("Sedang menyambung… pesan Anda menunggu.");
-                    if(ensureServerAwake()){
-                        retryFlow=1;
-                        r=http("POST","/api/flow/chat",
-                            new JSONObject().put("message",q).toString(),130000);
-                    }
-                }
-                final int retryCatat=retryFlow;
-                final String reply; final boolean gagalOnline;
-                String isi=r.code==200&&r.json!=null?r.json.optString("reply",""):"";
-                if(r.code==200 && r.json!=null && !isi.trim().isEmpty()){
-                    reply=isi; gagalOnline=false;
-                }else if(r.code==200){
-                    reply="Sambungan menjawab kosong — pesan belum terjawab. Coba lagi.";
-                    gagalOnline=true;
-                }else if(r.code==401){ flowBlocked(); reply="Belum tersambung. Ketuk Sambungkan."; gagalOnline=true; }
-                else if(r.code==503){ flowOnline=false; applyFlowState(r.json); reply="Belum tersambung. Ketuk Sambungkan, lalu jalankan di sana."; gagalOnline=true; }
-                else { reply="Gagal. Coba lagi sebentar lagi."; gagalOnline=true; }
-                if(gen!=chatGenId) return; // dibatalkan user: abaikan hasil
-                if(!gagalOnline) catatPesan327("asisten",reply);
-                runOnUiThread(()->{ if(currentAssistant!=null){ currentAssistant.setText(reply);
-                    tambahAksiKeGelembung339(currentAssistant); } scrollDown();
-                    if(gagalOnline&&input.getText().toString().trim().isEmpty()){
-                        input.setText(display); input.setSelection(display.length()); } });
-                auditHasil(auditId,gagalOnline
-                    ?"Gagal/belum terjawab dari Colab"
-                    :"Terkirim ke Colab dan dijawab");
-                catatPerf("Sambungan",System.currentTimeMillis()-t0,
-                    !gagalOnline,retryCatat,false,"sambungan");
-                setMeta(gagalOnline
-                    ?"Belum terjawab. Draf dipulihkan."
-                    :"Dijawab sambungan · "+String.format(java.util.Locale.ROOT,"%.1f",(System.currentTimeMillis()-t0)/1000.0)+" dtk");
+                if(!ctx.fresh()||!izinKirimFlow347()||gen!=chatGenId||!auth.equals(deviceToken())||!flowOnline)
+                    throw new IOException("Konteks berubah sebelum kirim");
+                // Never resend a non-idempotent POST, even on 503/timeouts.
+                FlowTransport347.Response response=FlowTransport347.request(ctx.base,"POST","/api/flow/chat",
+                    new JSONObject().put("message",q).toString(),auth,130000,
+                    ()->ctx.fresh()&&izinKirimFlow347()&&gen==chatGenId&&auth.equals(deviceToken()));
+                JSONObject data=null;try{data=new JSONObject(response.body);}catch(Exception ignored){}
+                String isi=response.status==200&&data!=null?data.optString("reply",""):"";
+                boolean success=response.status==200&&!isi.trim().isEmpty();
+                if(!ctx.fresh()||gen!=chatGenId)return;
+                if(success)catatPesan327("asisten",isi);
+                else{flowOnline=false;runOnUiThread(()->{if(ctx.fresh())wizardGagal("Belum terjawab","Periksa status dahulu sebelum mencoba lagi.","Periksa lagi");});}
+                final String reply=success?isi:"Belum terjawab. Periksa sambungan sebelum mengirim ulang — tidak dikirim ulang otomatis.";
+                runOnUiThread(()->{if(ctx.fresh()&&gen==chatGenId){
+                    target.setText(reply);tambahAksiKeGelembung339(target);scrollDown();
+                    if(!success&&input.getText().toString().trim().isEmpty()){input.setText(display);input.setSelection(display.length());}
+                }});
+                auditHasil(auditId,success?"Respons Colab diterima":"Hasil belum terverifikasi; tidak diulang otomatis");
+                catatPerf("Sambungan",System.currentTimeMillis()-t0,success,0,false,"sambungan");
+                setMeta(success?"Dijawab sambungan":"Belum terjawab. Draf dipulihkan.");
             }catch(Exception e){
-                auditHasil(auditId,"Gagal terkirim ke Colab: "+e.getMessage());
-                if(gen!=chatGenId) return;
-                catatPerf("Sambungan",System.currentTimeMillis()-t0,
-                    false,0,false,"sambungan");
-                runOnUiThread(()->{ if(currentAssistant!=null)
-                        currentAssistant.setText("Gagal. Periksa internet, lalu coba lagi.");
-                    if(input.getText().toString().trim().isEmpty()){
-                        input.setText(display); input.setSelection(display.length()); } });
+                if(!ctx.fresh()||gen!=chatGenId)return;
+                auditHasil(auditId,"Hasil belum diketahui; tidak diulang otomatis");
+                flowOnline=false;
+                catatPerf("Sambungan",System.currentTimeMillis()-t0,false,0,false,"sambungan");
+                runOnUiThread(()->{if(ctx.fresh()&&gen==chatGenId){
+                    target.setText("Sambungan gagal. Periksa status. Hasil kiriman belum diketahui.");
+                    if(input.getText().toString().trim().isEmpty()){input.setText(display);input.setSelection(display.length());}
+                    wizardGagal("Belum terjawab","Periksa status sebelum kirim ulang.","Periksa lagi");
+                }});
                 setMeta("Belum terjawab. Draf dipulihkan.");
             }finally{
-                if(gen==chatGenId){ flowChatBusy=false; generating=false; }
+                if(gen==chatGenId){flowChatBusy=false;generating=false;}
                 updateSendEnabled();
             }
         });
@@ -11610,7 +11609,7 @@ public class MainActivity extends Activity {
                 flowEndpoint.setVisibility(View.VISIBLE);
                 return false;
             }
-            if(!flowOnline){
+            if(!flowOnline||deviceToken().isEmpty()||Logic.statusBasi(flowLastOnlineMs,System.currentTimeMillis(),300000)){
                 Toast.makeText(this,"Belum tersambung — ketuk Sambungkan",Toast.LENGTH_LONG).show();
                 return false;
             }
@@ -11621,23 +11620,29 @@ public class MainActivity extends Activity {
                 dashPrefs().getString("ingatan","[]"),
                 dashPrefs().getString("catatan_rusaai","[]"),
                 aturanSaya(),qTetap);
-            pratinjauKiriman("Colab (sambungan tambahan)",
+            if(!izinKirimFlow347()){
+                Toast.makeText(this,"Kontrak izin menolak kiriman ke Colab.",Toast.LENGTH_LONG).show();return false;}
+            final FlowContext347 flowCtx=new FlowContext347(true);
+            pratinjauKiriman("Colab · "+flowCtx.base,
                 "menjawab pesan chat Anda. Konteks relevan yang ikut: "
                 +payload[2]+" karakter; "+payload[3]
                 +" data Privat ditahan di HP ini.",
                 payload[0],
                 "Pesan chat ke Colab: "+excerpt(qTetap,120),
-                ()->{ input.setText(qTetap);
-                    input.setSelection(qTetap.length());
-                    setMeta("Kiriman ke Colab ditolak. Draf Anda tetap di kotak tulis."); },
+                ()->{ if(flowCtx.fresh()&&!chatSementara339&&!terkunci330()&&input.getText().toString().trim().isEmpty()){
+                        input.setText(qTetap);input.setSelection(qTetap.length());
+                    }
+                    setMeta("Kiriman ke Colab ditolak. Tidak ada yang dikirim."); },
                 auditId->{
-                    if(chatSementara339){
-                        auditHasil(auditId,"Ditolak: chat sementara aktif");
+                    if(!flowCtx.fresh()||!izinKirimFlow347()||!flowOnline||deviceToken().isEmpty()
+                            ||Logic.statusBasi(flowLastOnlineMs,System.currentTimeMillis(),300000)){
+                        auditHasil(auditId,"Tidak dikirim: sambungan atau konteks berubah");
+                        if(!terkunci330()&&!chatSementara339&&input.getText().toString().trim().isEmpty())input.setText(qTetap);
                         return;
                     }
                     promptUlang339=qTetap;
                     saveHistory(qTetap); catatPesanTerkirim(qTetap);
-                    sendFlow(displayTetap,payload[0],auditId);
+                    sendFlow(displayTetap,payload[0],auditId,flowCtx);
                     clearAttachment();
                 });
             return true;
@@ -11863,6 +11868,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onPause(){
         resumed343=false;
+        batalkanFlow347();if(flowChatBusy)batalChat342();
         batalMedia343();
         pergiMs330=System.currentTimeMillis();
         stopWizardTick(); stopMascot();
@@ -12827,6 +12833,7 @@ public class MainActivity extends Activity {
      *  DEK dari memori dan tampilkan layar kunci. */
     private void kunciSekarang330(){
         if(!akunAda330()||dek330==null) return;
+        batalkanFlow347();
         batalMedia343();
         if(chatSementara339) keluarChatSementara339(false);
         batalChat342();
@@ -14213,8 +14220,8 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.46";
-    static final int VERSION_CODE=60;
+    static final String VERSI="3.47";
+    static final int VERSION_CODE=61;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));
@@ -14317,13 +14324,7 @@ class Logic {
         return base;
     }
     /** Alamat Flow: http non-loopback ditolak sejak disimpan (M17). */
-    static String normalizeFlowUrl(String raw){
-        String base=normalizeBaseUrl(raw);
-        if(base.startsWith("http://")&&!isSecureEndpoint(base))
-            throw new IllegalArgumentException(
-                "Alamat sambungan harus https:// (http hanya localhost untuk uji lokal)");
-        return base;
-    }
+    static String normalizeFlowUrl(String raw){return FlowTransport347.base(raw);}
     /** Token hanya boleh lewat HTTPS, kecuali loopback/emulator untuk uji lokal. */
     static boolean isSecureEndpoint(String url){
         if(url==null) return false;
@@ -16719,6 +16720,50 @@ class Logic {
             }
         }
         return stringifyJson(new java.util.ArrayList<>(byKey.values()));
+    }
+    static String payloadProyekFlow347(String redacted){
+        java.util.List<Object> rows=new java.util.ArrayList<>();
+        for(Object o:parseListAman(redacted)){
+            if(!(o instanceof java.util.Map))continue;
+            java.util.Map<?,?> m=(java.util.Map<?,?>)o;
+            java.util.Map<String,Object> row=new java.util.LinkedHashMap<>();
+            for(String k:new String[]{"id","nama","catatan","updated_at"})if(m.containsKey(k))row.put(k,m.get(k));
+            rows.add(row);
+        }
+        java.util.Map<String,Object> body=new java.util.LinkedHashMap<>();body.put("projects",rows);
+        return stringifyJson(body);
+    }
+    /** Incoming data never overwrites existing local records (especially private records). */
+    static String gabungProyekFlow347(String local,String remote){
+        Object parsed=parseJson(remote);
+        if(!(parsed instanceof java.util.List)||((java.util.List<?>)parsed).size()>200)
+            throw new IllegalArgumentException("Respons proyek tidak sah");
+        Object own=parseJson(local);
+        if(!(own instanceof java.util.List))throw new IllegalArgumentException("Data lokal tidak sah");
+        java.util.List<Object> out=new java.util.ArrayList<>((java.util.List<?>)own);
+        java.util.Set<Long> ids=new java.util.HashSet<>();
+        java.util.Set<String> names=new java.util.HashSet<>();
+        for(Object e:out){
+            if(e instanceof java.util.Map&&((java.util.Map<?,?>)e).get("id") instanceof Number)
+                ids.add(((Number)((java.util.Map<?,?>)e).get("id")).longValue());
+            names.add(strField(e,"nama").trim().toLowerCase(java.util.Locale.ROOT));
+        }
+        for(Object e:(java.util.List<?>)parsed){
+            if(!(e instanceof java.util.Map))throw new IllegalArgumentException("Butir proyek tidak sah");
+            java.util.Map<?,?> m=(java.util.Map<?,?>)e;
+            Object id=m.get("id"),name=m.get("nama"),note=m.get("catatan"),updated=m.get("updated_at");
+            if(!(id instanceof Number)||((Number)id).longValue()<=0
+                    ||((Number)id).doubleValue()!=((Number)id).longValue()
+                    ||!(name instanceof String)||((String)name).trim().isEmpty()||((String)name).length()>300
+                    ||!(note instanceof String)||((String)note).length()>20000||!(updated instanceof String)||((String)updated).length()>40)
+                throw new IllegalArgumentException("Skema proyek tidak sah");
+            long pk=((Number)id).longValue();String nm=((String)name).trim().toLowerCase(java.util.Locale.ROOT);
+            if(ids.contains(pk)||names.contains(nm))continue;
+            java.util.Map<String,Object> row=new java.util.LinkedHashMap<>();
+            row.put("id",pk);row.put("nama",name);row.put("catatan",note);row.put("updated_at",updated);row.put("privat",true);
+            out.add(row);ids.add(pk);names.add(nm);
+        }
+        return stringifyJson(out);
     }
     // ---------- Pipeline intent 3.14: usulan -> resolver -> validator ->
     // policy (Aturan saya) -> executor -> verifier ----------

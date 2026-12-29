@@ -2,7 +2,7 @@
 """Non-destructive UI smoke checks on a dedicated, empty Android test device.
 
 No installation, uninstall, clear-data, account, or network operations.
-Requires an explicitly selected serial and separate test profile with the 3.46 pilot.
+Requires an explicitly selected serial and separate test profile with the 3.47 pilot.
 No message is sent. Captures only the ordinary (non-temporary) screens.
 """
 import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
@@ -72,13 +72,13 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=60\b",pkg) is not None,"Pilot versionCode 60 not installed")
+    require(re.search(r"\bversionCode=61\b",pkg) is not None,"Pilot versionCode 61 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.46-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
+        require("3.47-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")

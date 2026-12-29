@@ -1,0 +1,60 @@
+"""Disposable loopback Android Flow API fixture; no external traffic/model."""
+import argparse, json, threading, hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+TOKEN="fixture-347-device-token-synthetic"
+CODE="347123"
+state={"state":"sleeping","pair":0,"status":0,"chat":0,"auth_errors":0,"health_auth":0}
+lock=threading.Lock()
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):pass
+    def reply(self,code,body):
+        raw=json.dumps(body,ensure_ascii=False).encode()
+        self.send_response(code);self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
+    def authorized(self):
+        if self.headers.get("Authorization")=="Bearer "+TOKEN:return True
+        with lock:state["auth_errors"]+=1
+        self.reply(401,{"error":"fixture unauthorized"});return False
+    def do_GET(self):
+        if self.path=="/health":
+            if self.headers.get("Authorization"):
+                with lock:state["health_auth"]+=1
+            self.reply(200,{"ok":True});return
+        if self.path=="/test/stats":
+            with lock:data=dict(state)
+            self.reply(200,data);return
+        if self.path=="/api/flow/status":
+            if not self.authorized():return
+            with lock:state["status"]+=1;v=state["state"]
+            self.reply(200,{"state":v});return
+        self.reply(404,{"error":"unknown"})
+    def do_POST(self):
+        length=int(self.headers.get("Content-Length","0"))
+        if length>1000000:self.reply(413,{"error":"large"});return
+        try:data=json.loads(self.rfile.read(length) or b"{}")
+        except Exception:self.reply(400,{"error":"bad json"});return
+        if self.path=="/test/state":
+            if data.get("state") not in ("online","sleeping"):self.reply(400,{"error":"bad state"});return
+            with lock:state["state"]=data["state"]
+            self.reply(200,{"ok":True});return
+        if self.path=="/api/flow/pair":
+            with lock:state["pair"]+=1;state["state"]="sleeping"
+            self.reply(200,{"pairing_code":CODE,"device_token":TOKEN,"berlaku_detik":600});return
+        if self.path=="/api/flow/chat":
+            if not self.authorized():return
+            with lock:state["chat"]+=1;v=state["state"]
+            if v!="online":self.reply(503,{"state":"sleeping"});return
+            message=data.get("message")
+            if not isinstance(message,str) or not message.startswith("QC_FLOW_347_SYNTHETIC"):
+                self.reply(400,{"error":"unexpected payload"});return
+            with lock:state["last_sha"]=hashlib.sha256(message.encode()).hexdigest()
+            self.reply(200,{"reply":"FLOW_FIXTURE_OK"});return
+        if self.path=="/api/flow/wake":
+            if not self.authorized():return
+            self.reply(200,{"action":"notebook","notebook_url":"https://colab.research.google.com/drive/fixture"});return
+        self.reply(404,{"error":"unknown"})
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--port",type=int,default=8765);a=p.parse_args()
+    ThreadingHTTPServer(("127.0.0.1",a.port),Handler).serve_forever()

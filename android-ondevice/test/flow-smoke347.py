@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""UI-only Android Flow integration using only loopback fixture and synthetic data."""
+import argparse, hashlib, json, pathlib, subprocess, time, re, urllib.request
+import importlib.util
+spec=importlib.util.spec_from_file_location("smoke",pathlib.Path(__file__).with_name("device-smoke.py"))
+smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(smoke)
+require=smoke.require;node=smoke.node;has=smoke.has;center=smoke.center
+def run(serial,port,out):
+    adb=["adb","-s",serial]
+    def call(*args,timeout=25,binary=False):
+        p=subprocess.run(adb+list(args),check=True,timeout=timeout,capture_output=True)
+        return p.stdout if binary else p.stdout.decode("utf-8","replace")
+    require(serial.startswith("emulator-"),"Only disposable emulator")
+    require(call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1","Not an emulator")
+    pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
+    require("3.47-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    base=f"http://127.0.0.1:{port}"
+    def fixture(path,body=None):
+        req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={"Content-Type":"application/json"})
+        with urllib.request.urlopen(req,timeout=5) as r:return json.loads(r.read())
+    def stats():return fixture("/test/stats")
+    def state(v):fixture("/test/state",{"state":v})
+    out.mkdir(parents=True,exist_ok=True)
+    def inspect():
+        try:return smoke.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
+        except smoke.Failed:
+            path="/data/local/tmp/rusaai-flow-qc.xml"
+            try:
+                call("shell","uiautomator","dump",path)
+                return smoke.xml_root(call("exec-out","cat",path))
+            finally:call("shell","rm","-f",path)
+    def wait(pred,label,seconds=35):
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            try:
+                r=inspect()
+                if pred(r):return r
+            except Exception:pass
+            time.sleep(1)
+        # evidence of first unexpected state; only synthetic emulator
+        (out/"failure.png").write_bytes(call("exec-out","screencap","-p",binary=True))
+        raise smoke.Failed(label)
+    def tap(n):
+        x,y=center(n);call("shell","input","tap",str(x),str(y))
+    def find(label,by="text",scroll=False,seconds=35):
+        if not scroll:return wait(lambda r:node(r,label,by)is not None,"Missing "+label,seconds)
+        for _ in range(7):
+            try:
+                r=inspect();n=node(r,label,by)
+                if n is not None:return r
+            except Exception:pass
+            call("shell","input","swipe","208","635","208","250","350")
+            time.sleep(.25)
+        return wait(lambda r:node(r,label,by)is not None,"Missing "+label,seconds)
+    def press(label,by="text",scroll=False):
+        r=find(label,by,scroll);tap(node(r,label,by))
+    def shot(name):
+        png=call("exec-out","screencap","-p",binary=True);require(png.startswith(b"\x89PNG"),"Bad image");(out/name).write_bytes(png)
+    # Clear only disposable test app, never an actual device.
+    call("shell","pm","clear","id.rusaai.ondevice")
+    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    time.sleep(3)
+    r=wait(lambda x:node(x,"Lewati","text") is not None or node(x,"Kotak tulis pesan") is not None,"Initial UI")
+    if node(r,"Lewati","text") is not None:tap(node(r,"Lewati","text"))
+    press("+ Lampiran/tindakan","content-desc")
+    press("Sambungan Flow (opsional)")
+    # No request just from opening unbound Flow.
+    require(stats()["pair"]==0 and stats()["status"]==0 and stats()["chat"]==0,"Unexpected auto request")
+    press("Detail",scroll=True)
+    r=find("Alamat sambungan","content-desc",scroll=True);tap(node(r,"Alamat sambungan"))
+    call("shell","input","keyevent","123")
+    call("shell","input","keyevent",*(["67"]*100))
+    call("shell","input","text",base)
+    # Hide keyboard without leaving the panel.
+    call("shell","input","keyevent","4")
+    press("Simpan alamat",scroll=True)
+    r=wait(lambda x:has(x,"Ganti alamat Flow?"),"Address confirmation missing")
+    require(has(r,base),"Wrong destination preview")
+    press("Simpan alamat")
+    # Return scroll top for pairing.
+    for _ in range(4):call("shell","input","swipe","208","220","208","640","300")
+    press("Sambungkan",scroll=True)
+    wait(lambda x:has(x,"Tempel kode ini di Colab"),"Pair code not shown",60)
+    require(stats()["pair"]==1,"Pair not exactly once")
+    shot("01-pairing.png")
+    print("FLOW PASS: explicit address confirmation and one pairing (fixture)")
+    # Simulate notebook becoming online via local fixture control, not real Colab.
+    state("online")
+    wait(lambda x:has(x,"Siap dipakai"),"Authenticated status did not go online",65)
+    require(stats()["status"]>=1 and stats()["auth_errors"]==0 and stats()["health_auth"]==0,"Auth or health leak")
+    shot("02-online-fixture.png");print("FLOW PASS: pending token authenticated; health anonymous")
+    # Send preview, reject first; then approve exact synthetic content.
+    press("Kotak tulis pesan","content-desc")
+    call("shell","input","text","QC_FLOW_347_SYNTHETIC")
+    press("Kirim","content-desc")
+    r=wait(lambda x:has(x,"Pratinjau kiriman") and has(x,base),"Destination preview missing")
+    press("Tolak")
+    require(stats()["chat"]==0,"Rejected chat was sent")
+    press("Kirim","content-desc")
+    r=wait(lambda x:has(x,"Pratinjau kiriman"),"Second preview missing")
+    preview=next((n.get("text","") for n in r.iter("node") if "Yang dikirim persis:" in n.get("text","")),"")
+    require("Yang dikirim persis:\n" in preview and "\n\nData berlabel Privat" in preview,"Exact payload preview not readable")
+    expected=hashlib.sha256(preview.split("Yang dikirim persis:\n",1)[1].split("\n\nData berlabel Privat",1)[0].encode()).hexdigest()
+    press("Setujui")
+    wait(lambda x:has(x,"FLOW_FIXTURE_OK"),"Fixture answer missing",60)
+    require(stats()["chat"]==1 and stats().get("last_sha")==expected,"Approved payload differed or chat was repeated")
+    print("FLOW PASS: reject sends zero; approve sends once and receives reply")
+    # Force 503 after successful online proof. Never retry automatically.
+    state("sleeping")
+    press("Kotak tulis pesan","content-desc")
+    call("shell","input","text","QC_FLOW_347_SYNTHETIC")
+    press("Kirim","content-desc")
+    press("Setujui")
+    wait(lambda x:has(x,"Belum terjawab") and has(x,"QC_FLOW_347_SYNTHETIC"),"Failure did not show/recover draft",60)
+    require(stats()["chat"]==2,"Ambiguous POST was repeated")
+    print("FLOW PASS: 503 no resend, draft recovery")
+    # Return to local mode while preserving draft and no extra request.
+    r=wait(lambda x:node(x,"Sambungan; ketuk kembali lokal") is not None,"Local switch missing")
+    tap(node(r,"Sambungan; ketuk kembali lokal"))
+    wait(lambda x:node(x,"Kekuatan jawaban lokal") is not None,"Local mode missing")
+    require(stats()["chat"]==2,"Local switch triggered remote chat")
+    print("FLOW PASS: return to local without sending")
+    # Revoke directly via wizard; do not contact fixture after reopening without token.
+    press("+ Lampiran/tindakan","content-desc");press("Sambungan Flow (opsional)")
+    press("Putuskan Flow",scroll=True)
+    press("Putuskan")
+    wait(lambda x:node(x,"Kekuatan jawaban lokal") is not None,"Revoke failed to return local")
+    before=stats()["status"]
+    press("+ Lampiran/tindakan","content-desc");press("Sambungan Flow (opsional)")
+    time.sleep(7)
+    require(stats()["status"]==before,"Revoked token used after reopen")
+    print("FLOW PASS: device credential revoke, no automatic status after reopening")
+    print("FLOW NATIVE SMOKE: 6/6 PASS (local synthetic server, not Colab live)")
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--port",type=int,default=8765);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args()
+    try:run(a.serial,a.port,a.out)
+    except Exception as e:print("FLOW BLOCKED / FAIL:",e);raise

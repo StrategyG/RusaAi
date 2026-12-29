@@ -1,0 +1,63 @@
+# Mode Flow 3.47 — penguatan dan QC
+
+Baseline Android RusaAi 3.46, model lokal Qwen tetap sama. Mode Flow
+adalah tambahan opt-in pengguna; bukan Google Flow, bukan komputer selalu
+aktif, tidak membuat akun atau layanan cloud baru.
+
+## Temuan dan koreksi
+1. Token lama sebelumnya dapat terpakai ketika alamat server berubah.
+   Sekarang server dipilih melalui konfirmasi alamat eksplisit, canonical
+   origin HTTPS tanpa path/query/fragment/kredensial (HTTP hanya loopback).
+   Kunci terenkripsi terikat origin. Token lama tanpa bukti ikatan tidak
+   digunakan; pengguna perlu pairing ulang. Ganti alamat mencabut kunci
+   lokal, kode dan pending token.
+2. Tombol putus dahulu hanya menghapus kode dan status. Sekarang token aktif
+   dan pending serta metadata ikatannya dihapus, epoch sambungan berubah,
+   hasil operasi lama diabaikan. Ini **pemutusan lokal**, bukan revokasi
+   server atau pemadaman notebook. Tombol Putuskan Flow tersedia langsung.
+3. Respons status lama tidak boleh mengaktifkan token pending. Kode 6 digit
+   berlaku 1–600 detik, token pending disimpan terenkripsi, promosi token
+   hanya sesudah status HTTP 200 ONLINE dengan token pending itu sendiri.
+   Health tidak mengirim token; health sukses bukan bukti Colab siap.
+4. Redirect HTTP ditolak, body/request maksimum 1 MB, koneksi ditutup,
+   timeout dibatasi, status/response diikat origin dan epoch. Health GET
+   boleh diulang maksimal 3, POST chat tidak pernah otomatis diulang pada
+   503 atau timeout, sebab permintaan mungkin sudah sampai.
+5. Persetujuan kiriman menampilkan origin yang sebenarnya dan isi persis.
+   Mode berganti, lock, pause, chat sementara, Kill Switch, kontrak tolak
+   atau koneksi berubah membatalkan request yang belum terkirim dan hasil
+   yang basi; pemrosesan di server yang sudah menerima tidak dapat ditarik.
+6. Alamat notebook dari respons dibatasi situs HTTPS Colab resmi dan
+   pembukaan melalui konfirmasi. Kode pairing tidak lagi otomatis disalin.
+7. Proyek keluar disaring Privat dan field dibatasi, preview JSON persis;
+   proyek remote baru diperlakukan sebagai data, disimpan Privat, tidak
+   menimpa proyek lokal (termasuk data Privat). Tidak ada kirim ulang otomatis.
+8. Mode Flow lebih mudah ditemukan dari menu + Chat. Detail alamat harus
+   disimpan eksplisit. Membuka Flow tanpa ikatan tidak melakukan status
+   ke server lama/default otomatis. Mode Lokal tetap default.
+
+## Uji
+- `bash test/run-jvm.sh`: regresi, statistik, tindak lanjut, dan
+  `FlowTransport347Test`: HTTP nyata ke server fixture loopback termasuk
+  validasi origin, auth, health tanpa token, kode, status, 401/no token,
+  redirect, response/payload limit, POST 503 satu kali, cancel, proyek Privat.
+- CI Android: build ARM64 source-only, lint, signing synthetic, smoke UI
+  emulator Android 35 x86_64 6 konfigurasi; fitur 3.46 tetap diuji.
+- `flow_fixture347.py` berjalan **hanya di runner disposable** pada 127.0.0.1,
+  `adb reverse` ke 127.0.0.1 emulator. `flow-smoke347.py` menguji alamat
+  eksplisit, pairing, autentikasi pending, preview isi/tujuan dan reject,
+  pengiriman satu kali/reply, 503/fallback draft, kembali lokal, putus
+  lokal. Seluruh data dan token fixture sintetis, tanpa akun/pengguna asli.
+- Mode Flow Android dan `webapp/flow.py` Python lama adalah jalur berbeda.
+  Implementasi server yang digunakan Colab/SnapDeploy tidak terdapat
+  dalam checkout ini. Uji fixture tidak membuktikan protokol backend nyata
+  yang di-host cocok. Tidak melakukan probe ke endpoint default, masuk
+  ke akun Google, mengeksekusi notebook, membuka tunnel, atau menambah biaya.
+
+## Gate live yang tersisa
+Pengguna perlu memberikan akses notebook/control plane yang memang
+diizinkan dan perangkat ARM64 untuk menguji pasangan kode, token,
+LIVE ONLINE, jawaban nyata, koneksi tidur, revokasi server terpisah,
+dan privasi dari Mode Lokal. Jangan mengirim token atau kode pairing
+melalui chat. Jangan klaim full Dot parity atau production-ready dari
+hasil fixture dan emulator.
