@@ -43,6 +43,7 @@ def run(serial,port,out):
         # evidence of first unexpected state; only synthetic emulator
         (out/"failure.png").write_bytes(call("exec-out","screencap","-p",binary=True))
         print("Fixture counters:",stats())
+        (out/"flow-keystore-diagnostics.txt").write_text(call("shell","logcat","-d","-s","RusaAiFlow:W","*:S"))
         raise smoke.Failed(label)
     def tap(n):
         x,y=center(n);call("shell","input","tap",str(x),str(y))

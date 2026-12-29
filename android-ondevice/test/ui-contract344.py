@@ -71,4 +71,5 @@ check('committedFlowBase347' in src and 'device_token_endpoint347' in src,'endpo
 check('remove("device_token").remove("device_token_endpoint347")' in src,'local revoke deletes token')
 check('FlowTransport347.request(ctx.base,"POST","/api/flow/chat"' in src,'Flow chat uses single guarded transport')
 check('FlowContext347 flowCtx=new FlowContext347(true)' in src and 'Colab · "+flowCtx.base' in src,'Flow preview pinned to committed destination')
+check('c.init(javax.crypto.Cipher.ENCRYPT_MODE,kunci);\n        byte[] iv=c.getIV();' in src,'Keystore-generated random GCM IV, no caller IV')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

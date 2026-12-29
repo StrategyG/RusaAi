@@ -10533,7 +10533,8 @@ public class MainActivity extends Activity {
             }
             vaultError=""; return true;
         }catch(Exception e){
-            vaultError="kunci tidak bisa dikunci aman di HP ini";
+            vaultError="kunci tidak bisa dikunci aman di HP ini ("+e.getClass().getSimpleName()+")";
+            android.util.Log.w("RusaAiFlow","Penyimpanan kunci: "+e.getClass().getSimpleName());
             return false;
         }
     }
@@ -10739,7 +10740,9 @@ public class MainActivity extends Activity {
                     wizCode.setText(Logic.kodeTampil(pc));pairInfo.setText("Berlaku "+Logic.formatCountdown(secs)+" lagi · sekali pakai");
                 }});
                 wizardMenunggu();
-            }catch(Exception e){if(ctx.fresh()){clearPairCode();flowOnline=false;wizardGagal("Gagal. Coba lagi","Kode atau kunci belum terverifikasi. Coba lagi.","Coba lagi");}}
+            }catch(Exception e){if(ctx.fresh()){clearPairCode();flowOnline=false;
+                String reason=vaultError.isEmpty()?"Kode atau kunci belum terverifikasi. Coba lagi.":vaultError+". Coba lagi.";
+                wizardGagal("Gagal. Coba lagi",reason,"Coba lagi");}}
             finally{flowBusy=false;flowPairing=false;updateSendEnabled();}
         });
     }
@@ -15524,10 +15527,12 @@ class Logic {
     }
     static String enkripsiToken(String plain,javax.crypto.SecretKey kunci) throws Exception {
         if(plain==null||plain.isEmpty()) return "";
-        byte[] iv=new byte[12]; new java.security.SecureRandom().nextBytes(iv);
+        // AndroidKeyStore requires provider-generated random IV when randomized
+        // encryption is enabled. Do not weaken the key to allow caller IVs.
         javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(javax.crypto.Cipher.ENCRYPT_MODE,kunci,
-            new javax.crypto.spec.GCMParameterSpec(128,iv));
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE,kunci);
+        byte[] iv=c.getIV();
+        if(iv==null||iv.length!=12)throw new java.security.GeneralSecurityException("IV provider tidak sah");
         byte[] ct=c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
         java.util.Base64.Encoder b64=java.util.Base64.getEncoder();
         return "v1:"+b64.encodeToString(iv)+":"+b64.encodeToString(ct);
