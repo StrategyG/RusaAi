@@ -220,6 +220,41 @@ public class MainActivity extends Activity {
     private SharedPreferences uiPrefs339(){
         return getSharedPreferences("rusaai_ui339",MODE_PRIVATE);
     }
+    // 3.41 statistik pemakaian lokal (modul Dot, QC Muse):
+    // metadata saja di prefs lokal; chat sementara tidak dicatat.
+    private StatistikPemakaian statistik341=null;
+    private StatistikPemakaian statistik341(){
+        if(statistik341==null){
+            try{ statistik341=StatistikPemakaian.dariSerialisasi(
+                uiPrefs339().getString("statistik341","")); }
+            catch(Exception e){ statistik341=new StatistikPemakaian(); }
+        }
+        return statistik341;
+    }
+    private void simpanStatistik341(){
+        try{ uiPrefs339().edit().putString("statistik341",
+            statistik341().serialisasi()).apply(); }
+        catch(Exception ignored){}
+    }
+    private int bateraiPersen341(){
+        double b=bacaPerangkat340()[3];
+        return b<0?-1:(int)Math.round(b);
+    }
+    /** Catat satu jawaban chat lokal selesai. Sementara = tidak
+     *  dicatat sama sekali. Gagal catat tidak mengganggu chat. */
+    private void catatStatistik341(boolean sementara,String profil,
+            String kekuatan,int panjangKarakter,long durasiMs,
+            int bateraiAwal){
+        if(!Logic.bolehCatatStatistik341(sementara)) return;
+        try{
+            statistik341().catat(System.currentTimeMillis(),
+                Logic.profilStatistik341(profil),kekuatan,
+                Math.max(0,panjangKarakter),
+                Math.max(0,Math.min(durasiMs,86400000L)),
+                bateraiAwal,bateraiPersen341());
+            simpanStatistik341();
+        }catch(Exception ignored){}
+    }
     private String tema339(){
         return Logic.normalTema339(uiPrefs339()
             .getString("tema","system"));
@@ -4364,6 +4399,32 @@ public class MainActivity extends Activity {
         pageBox.addView(card("Pemakaian",
             Logic.statusPemakaian339(flowMode,flowOnline,
                 modelState,kekuatan339())));
+        // 3.41 statistik pemakaian lokal (modul Dot)
+        long offset341=java.util.TimeZone.getDefault()
+            .getOffset(System.currentTimeMillis());
+        LinearLayout stat341=card("Statistik pemakaian lokal",
+            Logic.ringkasanStatistik341(statistik341(),offset341));
+        Button salinStat341=smallBtn("Salin ringkasan JSON",()->{
+            salinTeks339(statistik341().eksporJson(offset341));
+            Toast.makeText(this,"Ringkasan statistik disalin "
+                +"(metadata saja, tanpa isi chat).",
+                Toast.LENGTH_LONG).show();
+        });
+        stat341.addView(salinStat341);
+        Button hapusStat341=smallBtn("Hapus statistik",()->
+            new AlertDialog.Builder(this)
+                .setTitle("Hapus statistik?")
+                .setMessage("Semua metadata statistik pemakaian "
+                    +"lokal di HP ini dihapus. Riwayat chat dan "
+                    +"ingatan tidak disentuh.")
+                .setPositiveButton("Hapus",(d,w)->{
+                    statistik341().hapusSemua();
+                    simpanStatistik341();
+                    showPanel("Sesuaikan");
+                })
+                .setNegativeButton("Batal",null).show());
+        stat341.addView(hapusStat341);
+        pageBox.addView(stat341);
     }
 
     // ===== Profil RusaAi gaya Dot: komputer, terjadwal, aturan, aktivitas, tinjauan =====
@@ -11284,8 +11345,11 @@ public class MainActivity extends Activity {
         // Konteks bersama masuk prompt lokal; ke sambungan hanya versi tersaring Privat sesudah pratinjau.
         String[] konteks=konteksUntuk(q);
         modelLastUseMs=System.currentTimeMillis();
-        String[] lvl339=Logic.levelKekuatan339(
-            kekuatanEfektif340());
+        final String kekuatan341=kekuatanEfektif340();
+        final boolean sementara341=chatSementara339;
+        final String profil341=cfgStr340("profileId","kustom");
+        final int bateraiAwal341=bateraiPersen341();
+        String[] lvl339=Logic.levelKekuatan339(kekuatan341);
         String sistem="Kamu "+namaAsisten()+", asisten berbahasa Indonesia yang ringkas dan jujur. "
             +Logic.instruksiKepribadian340(kepribadian339())+" "
             +Logic.instruksiPanjang340(panjang340())+" "
@@ -11351,10 +11415,19 @@ public class MainActivity extends Activity {
                                         panjang340())+".");
                                 updateSendEnabled();
                             });
+                            catatStatistik341(sementara341,
+                                profil341,kekuatan341,potong.length(),
+                                System.currentTimeMillis()-t0,
+                                bateraiAwal341);
                             resetSessionSegar();
                             return;
                         }
                         if(done){
+                            if(chars[0]>0) catatStatistik341(
+                                sementara341,profil341,kekuatan341,
+                                chars[0],
+                                System.currentTimeMillis()-t0,
+                                bateraiAwal341);
                             double sec=(System.currentTimeMillis()-t0)/1000.0;
                             modelLastUseMs=System.currentTimeMillis();
                             String teksPenuh=penuh.toString().trim();
@@ -13775,8 +13848,8 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.40";
-    static final int VERSION_CODE=52;
+    static final String VERSI="3.41";
+    static final int VERSION_CODE=53;
     // ---------- 3.33: Qwen terbundel di APK ----------
     static final String MODEL_ASSET_333="qwen25-05b-q8.task";
     static final long MODEL_UKURAN_333=546660344L;
@@ -25945,6 +26018,69 @@ class Logic {
             case "rahasia": return "Chat Rahasia";
             default: return "Kustom";
         }
+    }
+    // ===== 3.41 statistik pemakaian lokal (modul Dot, QC Muse) =====
+    /** Petakan profileId RusaAi ke id modul StatistikPemakaian:
+     *  sehari->harian (nama modul Dot), sisanya sama; id asing
+     *  menjadi kustom agar pencatatan tidak gagal/mengarang. */
+    static String profilStatistik341(String profileId){
+        switch(profileId==null?"":profileId){
+            case "hemat": case "belajar": case "kerja":
+            case "fokus": case "rahasia": return profileId;
+            case "sehari": case "harian": return "harian";
+            default: return "kustom";
+        }
+    }
+    /** Chat sementara TIDAK PERNAH dicatat statistik. Profil
+     *  rahasia di luar mode sementara hanya metadata modul. */
+    static boolean bolehCatatStatistik341(boolean chatSementara){
+        return !chatSementara;
+    }
+    static String labelProfilStatistik341(String id){
+        return "harian".equals(id)?"Teman Sehari-hari"
+            :labelProfil340(id);
+    }
+    /** Ringkasan bahasa awam untuk panel Sesuaikan. */
+    static String ringkasanStatistik341(StatistikPemakaian st,
+            long zonaOffsetMs){
+        if(st==null||st.jumlahKejadian()==0)
+            return "Belum ada statistik. Statistik mencatat "
+                +"metadata jawaban chat lokal (profil, kecepatan, "
+                +"panjang) di HP ini saja, tanpa isi chat. Chat "
+                +"sementara tidak dicatat.";
+        StringBuilder b=new StringBuilder();
+        b.append("Total ").append(st.jumlahKejadian())
+            .append(" jawaban chat lokal tercatat (metadata saja, "
+                +"tanpa isi chat; chat sementara tidak dicatat).");
+        for(StatistikPemakaian.RingkasanProfil r
+                :st.ringkasanPerProfil().values()){
+            if(r.jumlahKejadian==0) continue;
+            b.append("\n• ").append(labelProfilStatistik341(
+                    r.profilId)).append(": ")
+                .append(r.jumlahKejadian).append(" jawaban, "
+                    +"rata-rata ")
+                .append(String.format(java.util.Locale.US,
+                    "%.1f",r.rataRataDurasiMs/1000.0))
+                .append(" dtk, total ").append(r.totalKarakter)
+                .append(" karakter");
+            if(r.totalPenurunanBaterai>0)
+                b.append(", baterai turun terukur ")
+                    .append(r.totalPenurunanBaterai)
+                    .append("% (selisih persen terukur, bukan "
+                        +"energi presisi)");
+        }
+        java.util.Map<String,StatistikPemakaian.RingkasanHari>
+            perHari=st.ringkasanPerHari(zonaOffsetMs);
+        java.util.List<StatistikPemakaian.RingkasanHari> hari=
+            new java.util.ArrayList<>(perHari.values());
+        b.append("\nHari terakhir:");
+        for(int i=Math.max(0,hari.size()-7);i<hari.size();i++){
+            StatistikPemakaian.RingkasanHari h=hari.get(i);
+            b.append("\n• ").append(h.tanggal).append(": ")
+                .append(h.jumlahKejadian).append(" jawaban, ")
+                .append(h.totalKarakter).append(" karakter");
+        }
+        return b.toString();
     }
     static String[] daftarKepribadian340(){
         return new String[]{"ringkas","ramah","tegas","kreatif",

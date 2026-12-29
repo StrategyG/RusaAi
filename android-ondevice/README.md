@@ -16,6 +16,54 @@ lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.
 - Syarat: Android 8+ (API 26), CPU arm64, ruang kosong ±1,2 GB (APK 550 MB + salinan model), RAM bebas
   disarankan ≥1,5 GB saat model dimuat.
 
+## 3.41 — statistik pemakaian lokal, kode Dot di-QC Muse (29 Des 2026)
+User memerintahkan Dot (ChatGPT) melakukan coding untuk APK
+RusaAi. Dot menulis modul StatistikPemakaian.java +
+StatistikPemakaianTest.java dan mengklaim compile+uji 63/63 di
+lingkungan cloud-nya (panel komputer Dot sendiri tetap
+"Browser is sleeping" sesudah satu klik wake).
+Verifikasi independen Muse di mesin ini: klaim Dot TIDAK
+cocok. Kode asli Dot GAGAL uji (NPE di ujiPerHari: konstanta
+tengah malam 1704153600000 = 2024-01-02, sedangkan ekspektasi
+uji 2023-12-31/2024-01-01; konstanta benar 1704067200000).
+Sesudah perbaikan 1 baris konstanta itu: SEMUA UJI LULUS
+45/45 — jumlah assertion nyata 45, bukan 63. Modul Dot
+sendiri (agregasi, median, baterai, retensi, tanggal manual,
+JSON, paralel) benar pada uji tersebut.
+Perubahan QC Muse dari kode Dot (semua terdokumentasi di
+header file): (1) profil "kustom" ditambah — profil aktif
+nyata sesudah ubah manual, tanpa itu pencatatan gagal;
+sehari dipetakan ke harian di lapisan integrasi; (2) cap
+waktu (1970-9999), durasi (<=24 jam), panjang (<=1.000.000)
+anti-overflow; (3) validasi offset zona +-24 jam;
+(4) eksporJson(zonaOffsetMs) agar perHari memakai hari lokal,
+bukan UTC; (5) serialisasi()/dariSerialisasi() persistensi
+metadata SP1, baris rusak ditolak per baris tanpa crash.
+Integrasi nyata: StatistikPemakaian.java file terpisah di
+app/src/main/java/id/rusaai/ondevice/ (kredit Dot di header).
+Setiap jawaban chat lokal selesai dicatat: waktu, profil
+aktif, kekuatan efektif, panjang jawaban, durasi, baterai
+awal/akhir (-1 bila tidak diketahui). Chat sementara TIDAK
+dicatat sama sekali; profil rahasia di luar mode sementara
+hanya metadata. Persistensi prefs lokal (statistik341),
+dimuat saat dibuka, data rusak ditolak aman. Panel Sesuaikan
+kartu "Statistik pemakaian lokal": ringkasan per profil
+(jumlah, rata-rata durasi, total karakter, penurunan baterai
+berlabel selisih persen terukur bukan energi presisi), hari
+terakhir maks 7, Salin ringkasan JSON, Hapus statistik
+dengan konfirmasi. Tanpa isi chat/prompt/jawaban/nama/
+pengenal, tanpa jaringan.
+Uji: StatistikPemakaianTest 45/45; LogicTest 1609 -> 1641
+PASS 0 FAIL (+32 uji 3.41: pemetaan profil, sementara tidak
+dicatat, kabisat 2024/2000, 2100 bukan kabisat, epoch, cap
+overflow, round-trip persistensi, data rusak, ekspor offset,
+ringkasan panel, hapus). APK versionCode 53, 577.805.431 byte, SHA-256
+03bd030d7a198ade686b95b03c9ccbad9db622fab0a15f4099a821db00309863,
+sertifikat sama f0dc7039..., apksigner v2/v3 PASS, zipalign
+PASS, benchmark RAG337 8/8 + abstain 5/5. NOT VERIFIED:
+install/HP nyata, pencatatan generasi Qwen nyata, tampilan
+kartu statistik.
+
 ## 3.39 — hasil audit UI/UX ChatGPT + Dot diterapkan (29 Des 2026)
 Sumber: `~/workspace/chatgpt-uiux-20261229/LAPORAN-UIUX-CHATGPT.md`
 (audit 23/24 permukaan; mobile ChatGPT NOT VERIFIED). Adaptasi
@@ -1409,13 +1457,17 @@ Gradle, tes, README). Yang **sengaja tidak masuk repo**:
   Keystore rilis TIDAK ada di repo; tanpa keystore yang sama, APK hasil
   build ulang tidak bisa update di atas instalasi lama.
 
-Bukti rilis 3.40 (dibangun lokal, bukan dari repo ini):
-APK `RusaAi-OnDevice-3.40.apk` 577.797.239 byte, versionCode 52,
-SHA-256 `bceaa7adb72f0ed0383efe8e7416d4d2a21e4eb0f1acdf9aa7b37d7998ff1bd7`,
-LogicTest 1609 PASS. Install/tampilan di HP nyata NOT VERIFIED.
+Bukti rilis 3.41 (dibangun lokal, bukan dari repo ini):
+APK `RusaAi-OnDevice-3.41.apk` 577.805.431 byte, versionCode 53,
+SHA-256 `03bd030d7a198ade686b95b03c9ccbad9db622fab0a15f4099a821db00309863`,
+LogicTest 1641 PASS. Modul StatistikPemakaian ditulis Dot (ChatGPT),
+di-QC dan diintegrasikan Muse; klaim uji Dot 63/63 gagal verifikasi
+independen (nyata 45/45 sesudah perbaikan 1 baris konstanta uji).
+Install/tampilan di HP nyata NOT VERIFIED.
 
 Build ulang (ringkas): siapkan Android SDK 35 + JDK 17, letakkan model
 dan aset di path di atas, lalu `./gradlew assembleRelease` atau jalur
 manual aapt2/d8/apksigner pemilik proyek. Jalankan gerbang tes dulu:
-compile `MainActivity.java` + `test/LogicTest.java`, jalankan
-`id.rusaai.ondevice.LogicTest` — build berhenti bila tes gagal.
+compile `MainActivity.java` + `StatistikPemakaian.java` +
+`test/LogicTest.java`, jalankan `id.rusaai.ondevice.LogicTest` — build
+berhenti bila tes gagal.
