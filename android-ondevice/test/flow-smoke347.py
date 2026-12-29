@@ -5,7 +5,7 @@ import importlib.util
 spec=importlib.util.spec_from_file_location("smoke",pathlib.Path(__file__).with_name("device-smoke.py"))
 smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(smoke)
 require=smoke.require;node=smoke.node;has=smoke.has;center=smoke.center
-def run(serial,port,out):
+def run(serial,port,out,vps=False):
     adb=["adb","-s",serial]
     def call(*args,timeout=25,binary=False):
         p=subprocess.run(adb+list(args),check=True,timeout=timeout,capture_output=True)
@@ -13,7 +13,7 @@ def run(serial,port,out):
     require(serial.startswith("emulator-"),"Only disposable emulator")
     require(call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1","Not an emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.47-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    require("3.48-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
     base=f"http://127.0.0.1:{port}"
     def fixture(path,body=None):
         req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={"Content-Type":"application/json"})
@@ -85,7 +85,8 @@ def run(serial,port,out):
     # Return scroll top for pairing.
     for _ in range(4):call("shell","input","swipe","208","205","208","535","300")
     press("Sambungkan",scroll=True)
-    wait(lambda x:has(x,"Tempel kode ini di Colab"),"Pair code not shown",60)
+    r=wait(lambda x:has(x,"VPS belum siap" if vps else "Tempel kode ini di Colab"),"Pair UI not shown",60)
+    if vps:require(not has(r,"Buka Colab") and not has(r,"347123"),"VPS should not expose code or notebook action")
     require(stats()["pair"]==1,"Pair not exactly once")
     shot("01-pairing.png")
     print("FLOW PASS: explicit address confirmation and one pairing (fixture)")
@@ -137,13 +138,18 @@ def run(serial,port,out):
     press("+ Lampiran/tindakan","content-desc");press("Sambungan Flow (opsional)")
     # Actual v1.10 re-pair response does not repeat device_token.
     for _ in range(3):call("shell","input","swipe","208","205","208","535","300")
-    wait(lambda x:has(x,"Sambungkan HP ini"),"Bound sleeping mode did not recover",45)
-    press("Sambungkan",scroll=True)
-    wait(lambda x:has(x,"Tempel kode ini di Colab"),"Re-pair without repeated token failed",60)
-    require(stats()["pair"]==2,"Re-pair not exactly once")
+    if vps:
+        wait(lambda x:has(x,"VPS belum siap"),"VPS sleeping status missing",45)
+        press("Periksa lagi",scroll=True)
+        require(stats()["pair"]==1,"VPS reconnect must not create another enrollment")
+    else:
+        wait(lambda x:has(x,"Sambungkan HP ini"),"Bound sleeping mode did not recover",45)
+        press("Sambungkan",scroll=True)
+        wait(lambda x:has(x,"Tempel kode ini di Colab"),"Re-pair without repeated token failed",60)
+        require(stats()["pair"]==2,"Re-pair not exactly once")
     state("online")
     wait(lambda x:has(x,"Siap dipakai"),"Re-pair status did not return ONLINE",65)
-    print("FLOW PASS: v1.10 re-pair with existing endpoint-bound token")
+    print("FLOW PASS: VPS automatic reconnect without new enrollment" if vps else "FLOW PASS: v1.10 re-pair with existing endpoint-bound token")
     press("+ Lampiran/tindakan","content-desc")
     press("Putuskan Flow")
     press("Putuskan")
@@ -154,8 +160,8 @@ def run(serial,port,out):
     time.sleep(7)
     require(stats()["status"]==before,"Revoked token used after reopen")
     print("FLOW PASS: device credential revoke, no automatic status after reopening")
-    print("FLOW NATIVE SMOKE: 8/8 PASS (local synthetic server, not Colab live)")
+    print("VPS NATIVE SMOKE: 8/8 PASS (local synthetic server, not VM live)" if vps else "FLOW NATIVE SMOKE: 8/8 PASS (local synthetic server, not Colab live)")
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--port",type=int,default=8765);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args()
-    try:run(a.serial,a.port,a.out)
+    p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--port",type=int,default=8765);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--vps",action="store_true");a=p.parse_args()
+    try:run(a.serial,a.port,a.out,a.vps)
     except Exception as e:print("FLOW BLOCKED / FAIL:",e);raise

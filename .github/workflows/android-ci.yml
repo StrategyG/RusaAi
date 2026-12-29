@@ -79,7 +79,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - uses: actions/upload-artifact@v4
         with:
-          name: rusaai-3.47-debug-source-only-no-model
+          name: rusaai-3.48-debug-source-only-no-model
           path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Lint
@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [flow, ui]
+        suite: [flow, vps, ui]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -183,15 +183,17 @@ jobs:
           adb -s emulator-5554 shell input keyevent 82
           adb -s emulator-5554 install app/build/outputs/apk/debug/app-debug.apk
           ADB=(adb -s emulator-5554)
-          if [ "${{ matrix.suite }}" = flow ]; then
+          if [ "${{ matrix.suite }}" != ui ]; then
+          EXTRA=()
+          if [ "${{ matrix.suite }}" = vps ]; then EXTRA=(--vps); fi
           "${ADB[@]}" shell wm density 160
-          python3 test/flow_fixture347.py --port 8765 >native-ui-evidence/flow-fixture.log 2>&1 &
+          python3 test/flow_fixture347.py --port 8765 "${EXTRA[@]}" >native-ui-evidence/flow-fixture.log 2>&1 &
           FIXTURE_PID=$!
           trap 'kill "$FIXTURE_PID" 2>/dev/null || true; adb -s emulator-5554 reverse --remove tcp:8765 || true; adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
           adb -s emulator-5554 reverse tcp:8765 tcp:8765
           adb -s emulator-5554 shell cmd uimode night no
           adb -s emulator-5554 shell wm size 412x800
-          python3 test/flow-smoke347.py --serial emulator-5554 --port 8765 --out native-ui-evidence/flow | tee native-ui-evidence/flow-smoke.log
+          python3 test/flow-smoke347.py --serial emulator-5554 --port 8765 --out native-ui-evidence/flow "${EXTRA[@]}" | tee native-ui-evidence/flow-smoke.log
           kill "$FIXTURE_PID" 2>/dev/null || true
           adb -s emulator-5554 reverse --remove tcp:8765
           adb -s emulator-5554 shell pm clear id.rusaai.ondevice
@@ -213,7 +215,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.47-native-${{ matrix.suite }}-evidence
+          name: rusaai-3.48-native-${{ matrix.suite }}-evidence
           path: android-ondevice/native-ui-evidence/
           if-no-files-found: warn
           retention-days: 14

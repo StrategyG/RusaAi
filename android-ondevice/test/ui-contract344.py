@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 61' in gradle and '3.47-ondevice' in gradle,'version gate')
+check('versionCode = 62' in gradle and '3.48-ondevice' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
@@ -70,6 +70,6 @@ check('micBtn=new android.widget.ImageButton(this)' in src and 'micBtn.setImageR
 check('committedFlowBase347' in src and 'device_token_endpoint347' in src,'endpoint-bound Flow credentials')
 check('remove("device_token").remove("device_token_endpoint347")' in src,'local revoke deletes token')
 check('FlowTransport347.request(ctx.base,"POST","/api/flow/chat"' in src,'Flow chat uses single guarded transport')
-check('FlowContext347 flowCtx=new FlowContext347(true)' in src and 'Colab · "+flowCtx.base' in src,'Flow preview pinned to committed destination')
+check('FlowContext347 flowCtx=new FlowContext347(true)' in src and 'flowVps348()?"VPS":"Flow"' in src and '+flowCtx.base' in src,'Flow preview pinned to committed destination')
 check('c.init(javax.crypto.Cipher.ENCRYPT_MODE,kunci);\n        byte[] iv=c.getIV();' in src,'Keystore-generated random GCM IV, no caller IV')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

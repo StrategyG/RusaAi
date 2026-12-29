@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN="fixture-347-device-token-synthetic"
 CODE="347123"
-state={"state":"sleeping","pair":0,"status":0,"chat":0,"auth_errors":0,"health_auth":0,"force_503":False}
+state={"runtime":"colab","state":"sleeping","pair":0,"status":0,"chat":0,"auth_errors":0,"health_auth":0,"force_503":False}
 lock=threading.Lock()
 
 class Handler(BaseHTTPRequestHandler):
@@ -28,7 +28,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/api/flow/status":
             if not self.authorized():return
             with lock:state["status"]+=1;v=state["state"]
-            self.reply(200,{"state":v});return
+            self.reply(200,{"state":v,"runtime":state["runtime"]});return
         self.reply(404,{"error":"unknown"})
     def do_POST(self):
         length=int(self.headers.get("Content-Length","0"))
@@ -46,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
             with lock:bound=state["pair"]>0
             if bound and not self.authorized():return
             with lock:state["pair"]+=1;state["state"]="sleeping"
-            body={"pairing_code":CODE,"berlaku_detik":300,"persistensi":"tersimpan"}
+            body={"pairing_code":CODE,"berlaku_detik":300,"persistensi":"tersimpan","runtime":state["runtime"]}
             if not bound:body["device_token"]=TOKEN
             self.reply(200,body);return
         if self.path=="/api/flow/chat":
@@ -68,5 +68,6 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200,{"action":"notebook","notebook_url":"https://colab.research.google.com/drive/fixture"});return
         self.reply(404,{"error":"unknown"})
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--port",type=int,default=8765);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--port",type=int,default=8765);p.add_argument("--vps",action="store_true");a=p.parse_args()
+    if a.vps:state["runtime"]="vps"
     ThreadingHTTPServer(("127.0.0.1",a.port),Handler).serve_forever()
