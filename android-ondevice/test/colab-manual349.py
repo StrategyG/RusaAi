@@ -104,7 +104,9 @@ def run(serial,out):
     press("Hasil notebook manual","content-desc")
     call("shell","input","text","QC_COLAB_RESULT_349")
     press("Simpan ke chat lokal")
-    wait(lambda r:has(r,"Hasil Colab · ditempel manual (belum diverifikasi)") and has(r,"QC_COLAB_RESULT_349"),"Manual result not labeled")
+    r=wait(lambda r:has(r,"Hasil Colab · ditempel manual (belum diverifikasi)") and has(r,"QC_COLAB_RESULT_349"),"Manual result not labeled")
+    require(not has(r,"Ada yang bisa saya bantu?"),"Welcome obscures imported result")
+    require(has(r,"QC_COLAB_FREE_349"),"Draft lost after importing result")
     shot("03-result-local.png");print("COLAB PASS: pasted result stored locally and labeled unverified")
     print("COLAB MANUAL NATIVE SMOKE 5/5 PASS (offline synthetic emulator; no Google login or runtime)")
 

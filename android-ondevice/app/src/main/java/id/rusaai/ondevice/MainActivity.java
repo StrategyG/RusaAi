@@ -1966,9 +1966,25 @@ public class MainActivity extends Activity {
             if(!bolehColabManual349()){dialog.dismiss();return;}
             String isi=hasil.getText().toString().trim();
             if(isi.isEmpty()||isi.length()>32000){hasil.setError("Isi hasil 1–32.000 karakter.");return;}
+            // Close the result keyboard, not the user's preserved chat draft.
+            android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)
+                getSystemService(INPUT_METHOD_SERVICE);
+            if(imm!=null)imm.hideSoftInputFromWindow(hasil.getWindowToken(),0);
             dialog.dismiss();if(flowMode)setMode(false);showPage("Chat");
+            if(input!=null){
+                input.clearFocus();
+                if(imm!=null)imm.hideSoftInputFromWindow(input.getWindowToken(),0);
+            }
+            if(sambutan343!=null&&sambutan343.getParent()==chatBox)
+                chatBox.removeView(sambutan343);
+            final long gen=chatGenId;
             addAssistant("Hasil Colab · ditempel manual (belum diverifikasi)\n"+isi);
             setMeta("Hasil manual disimpan di chat lokal · tidak dikirim lagi.");
+            // IME resize can happen after the bubble is laid out; reveal it once
+            // the keyboard closes, but never scroll an unrelated conversation.
+            scroll.postDelayed(()->{
+                if(!destroyed343&&gen==chatGenId&&"Chat".equals(currentPage))scrollDown();
+            },350);
         }));
         dialog.show();
     }
