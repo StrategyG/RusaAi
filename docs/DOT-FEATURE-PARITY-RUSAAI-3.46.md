@@ -64,3 +64,28 @@ smoke fitur baru di emulator x86_64 sekali pakai dengan data sintetis.
 Fitur list/summary/reply diuji tanpa model di emulator; model Qwen asli
 ARM64, izin sistem, baterai dan integrasi eksternal harus diuji terpisah.
 Release tetap fail-closed: aset RAG asli, pin sertifikat dan uji HP fisik.
+
+## Bukti hasil 30 Desember 2026 WIB
+Source commit `359237c4c77af3e2775703618557db18aa355245`,
+[CI #15](https://github.com/StrategyG/RusaAi/actions/runs/52546732043)
+kedua job selesai sukses.
+
+- JVM regresi 1687 PASS, 0 FAIL; statistik 45/45; TindakLanjut346 47/47
+  (juga dieksekusi langsung dengan javac 17); source UI 47/47;
+  fixture parser 7/7, piksel 2/2; signing sintetis 5/5; lint 0 error, 324 warning.
+- Android 35 x86_64 native UI 6/6, 320/360/412dp x terang/gelap.
+- Native fitur baru 7/7: summary kosong, command eksplisit membuat daftar,
+  selesai, persist setelah force-stop/restart, buka lagi/tertahan, batal hapus
+  dan hapus terkonfirmasi, summary dengan pesan asli serta kutipan tanpa kirim.
+  Bukti screenshot/smoke artifact 18154679002, ZIP SHA256
+  `4e344dbafe5962077df1a53d6e48334f4f9634ccceab52c772615bcc4c29476e`.
+- APK pilot ARM64 dari artifact CI 18155476637 (ZIP SHA256
+  `1e91476961eceeea5b2aa41a79f0d11fbe42ac80f670a40005fe10b585cea662`).
+  Model asli yang sesuai pin disertakan, APK size 576401081 byte,
+  SHA256 `fcdd0435e836b540feeb2d28b65f076e73c1727ade45cf818324874827f9134c`,
+  zipalign 16KB, debug signing v2/v3 terverifikasi. Key uji baru; tidak untuk
+  upgrade resmi atau pilot lama dengan key berbeda.
+- Katalog 25 kategori: 12 ada, 9 sebagian, 4 belum tersedia.
+  **100% PASS hanya suite yang dijalankan, bukan kesetaraan seluruh Dot.**
+  Uji fisik ARM64, inferensi Qwen, suara, alarm, font/TalkBack, daya,
+  RAG resmi dan signing pemilik tetap gerbang produksi terpisah.
