@@ -20,6 +20,16 @@ public final class KeamananLokal350Test{
         ok(!KeamananLokal350.manifestSama(b,new byte[]{1,2,4}));
         ok(!KeamananLokal350.manifestSama(null,b));
         ok(!KeamananLokal350.manifestSama(new byte[0],new byte[0]));
-        System.out.println("RESOURCE & RAG TRUST: "+n+"/"+n+" PASS");
+        ok(!KeamananLokal350.izinProaktif(true,true,false));
+        ok(!KeamananLokal350.izinProaktif(false,true,true));
+        ok(!KeamananLokal350.izinProaktif(true,false,true));
+        ok(KeamananLokal350.izinProaktif(true,true,true));
+        ok("mati".equals(KeamananLokal350.izinHeartbeat(false,true,"15")));
+        ok("mati".equals(KeamananLokal350.izinHeartbeat(true,false,"15")));
+        ok("15".equals(KeamananLokal350.izinHeartbeat(true,true,"15")));
+        ok(!KeamananLokal350.pertahankanIzinHeartbeat(true,"60","15"));
+        ok(!KeamananLokal350.pertahankanIzinHeartbeat(false,"60","60"));
+        ok(KeamananLokal350.pertahankanIzinHeartbeat(true,"60","60"));
+        System.out.println("RESOURCE, RAG & CONSENT: "+n+"/"+n+" PASS");
     }
 }

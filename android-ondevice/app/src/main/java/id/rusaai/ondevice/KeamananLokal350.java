@@ -12,6 +12,15 @@ final class KeamananLokal350 {
         if(ekstraksi&&ruang>=0&&ruang<650) return "Butuh minimal 650 MB ruang bebas untuk menyiapkan model lokal.";
         return "";
     }
+    static boolean izinProaktif(boolean configValid,boolean usulan,boolean setuju){
+        return configValid&&usulan&&setuju;
+    }
+    static String izinHeartbeat(boolean proaktif,boolean setuju,String interval){
+        return proaktif&&setuju&&interval!=null ? interval:"mati";
+    }
+    static boolean pertahankanIzinHeartbeat(boolean lamaAktif,String lama,String baru){
+        return lamaAktif&&lama!=null&&!"mati".equals(lama)&&lama.equals(baru);
+    }
     static byte[] bacaBatas(InputStream in,long cap)throws IOException{
         if(in==null||cap<0||cap>64L*1024*1024)throw new IllegalArgumentException("Batas tidak sah");
         ByteArrayOutputStream out=new ByteArrayOutputStream();

@@ -350,14 +350,14 @@ public class MainActivity extends Activity {
     }
     private boolean proaktif339(){
         if(!uiPrefs339().contains("config340"))
-            return uiPrefs339().getBoolean("proaktif",true);
+            return uiPrefs339().getBoolean("proaktif",false);
         return Boolean.TRUE.equals(
             efektif340().get("proaktifEfektif"));
     }
     private String heartbeat339(){
         if(!uiPrefs339().contains("config340"))
-            return Logic.normalHeartbeat339(uiPrefs339()
-                .getString("heartbeat","mati"));
+            return KeamananLokal350.izinHeartbeat(proaktif339(),setujuHeartbeat340(),
+                Logic.normalHeartbeat339(uiPrefs339().getString("heartbeat","mati")));
         return (String)efektif340().get("heartbeatEfektif");
     }
 
@@ -378,7 +378,7 @@ public class MainActivity extends Activity {
         c.put("tema",tema339());
         c.put("noise",Logic.noiseDariAnggaran339(anggaranJson()));
         c.put("proaktifUsulan",
-            uiPrefs339().getBoolean("proaktif",true));
+            uiPrefs339().getBoolean("proaktif",false));
         c.put("heartbeatUsulan",Logic.normalHeartbeat339(
             uiPrefs339().getString("heartbeat","mati")));
         if(!Boolean.TRUE.equals(c.get("proaktifUsulan")))
@@ -386,12 +386,17 @@ public class MainActivity extends Activity {
         return c;
     }
     private boolean setujuProaktif340(){
+        if(uiPrefs339().contains("config340")){
+            try{Logic.validasiKonfig340(uiPrefs339().getString("config340",""));}
+            catch(Exception e){return false;}
+        }
         if(uiPrefs339().contains("setuju_proaktif340"))
             return uiPrefs339().getBoolean("setuju_proaktif340",
                 false);
-        return uiPrefs339().getBoolean("proaktif",true);
+        return uiPrefs339().getBoolean("proaktif",false);
     }
     private boolean setujuHeartbeat340(){
+        if(!setujuProaktif340())return false;
         if(uiPrefs339().contains("setuju_heartbeat340"))
             return uiPrefs339().getBoolean("setuju_heartbeat340",
                 false);
@@ -539,8 +544,11 @@ public class MainActivity extends Activity {
             Logic.validasiKonfig340(Logic.stringifyJson(cfgBaru));
         java.util.Map<String,Object> lama=config340();
         String temaLama=tema339();
-        boolean setujuP=setujuProaktif340();
-        boolean setujuH=setujuHeartbeat340();
+        boolean setujuP=setujuProaktif340()&&Boolean.TRUE.equals(lama.get("proaktifUsulan"))
+            &&Boolean.TRUE.equals(baru.get("proaktifUsulan"));
+        boolean setujuH=KeamananLokal350.pertahankanIzinHeartbeat(
+            setujuP&&setujuHeartbeat340(),(String)lama.get("heartbeatUsulan"),
+            (String)baru.get("heartbeatUsulan"));
         if(aktifkanUsulan){
             if(Boolean.TRUE.equals(baru.get("proaktifUsulan")))
                 setujuP=true;
@@ -594,6 +602,7 @@ public class MainActivity extends Activity {
                     (String)baru.get("instruksiKhusus"))).commit();
         }
         ScheduleReceiver.scheduleHeartbeat339(this);
+        ScheduleReceiver.scheduleCheckin(this);
         refreshBadge339(); refreshHeaderProfil();
         if(kekuatanChip339!=null) kekuatanChip339.setText(
             Logic.labelModeRingkas343(flowMode,kekuatan339()));
@@ -4600,9 +4609,13 @@ public class MainActivity extends Activity {
                 :"Mati — tidak ada check-in/saran proaktif",
             ()->{
             boolean baru=!proaktif339();
-            uiPrefs339().edit().putBoolean("proaktif",baru)
-                .putBoolean("setuju_proaktif340",baru).apply();
+            SharedPreferences.Editor izin=uiPrefs339().edit().putBoolean("proaktif",baru)
+                .putBoolean("setuju_proaktif340",baru);
+            if(!baru) izin.putBoolean("setuju_heartbeat340",false).putString("heartbeat","mati");
+            izin.apply();
             tandaiKustom340("proaktifUsulan",baru);
+            ScheduleReceiver.scheduleHeartbeat339(this);
+            ScheduleReceiver.scheduleCheckin(this);
             Toast.makeText(this,baru
                 ?"Proaktif hidup.":"Proaktif mati — saya diam "
                 +"sampai Anda bertanya.",Toast.LENGTH_LONG).show();
@@ -13688,14 +13701,37 @@ public class MainActivity extends Activity {
         /** Heartbeat 3.39: alarm berkala sesuai interval pilihan
          *  user di Sesuaikan; mati = alarm dibatalkan. Konfigurasi
          *  dibaca dari prefs UI (bukan data sensitif). */
+        private static java.util.Map<String,Object> configReceiver350(SharedPreferences ui){
+            if(ui.contains("config340")){
+                try{return Logic.validasiKonfig340(ui.getString("config340",""));}
+                catch(Exception e){return null;}
+            }
+            java.util.Map<String,Object> cfg=Logic.profil340("kustom");
+            cfg.put("proaktifUsulan",ui.getBoolean("proaktif",false));
+            cfg.put("heartbeatUsulan",Logic.normalHeartbeat339(ui.getString("heartbeat","mati")));
+            return cfg;
+        }
+        private static boolean proaktifReceiver350(SharedPreferences ui){
+            java.util.Map<String,Object> cfg=configReceiver350(ui);
+            return KeamananLokal350.izinProaktif(cfg!=null,
+                cfg!=null&&Boolean.TRUE.equals(cfg.get("proaktifUsulan")),
+                ui.getBoolean("setuju_proaktif340",ui.getBoolean("proaktif",false)));
+        }
+        private static int intervalReceiver350(SharedPreferences ui){
+            java.util.Map<String,Object> cfg=configReceiver350(ui);
+            if(cfg==null) return 0;
+            return Logic.intervalHeartbeat339(KeamananLokal350.izinHeartbeat(
+                proaktifReceiver350(ui),ui.getBoolean("setuju_heartbeat340",
+                    !ui.contains("config340")&&!"mati".equals(Logic.normalHeartbeat339(
+                        ui.getString("heartbeat","mati")))),(String)cfg.get("heartbeatUsulan")));
+        }
         static boolean scheduleHeartbeat339(
                 android.content.Context ctx){
             try{
                 SharedPreferences ui=ctx.getSharedPreferences(
                     "rusaai_ui339",
                     android.content.Context.MODE_PRIVATE);
-                int menit=Logic.intervalHeartbeat339(
-                    ui.getString("heartbeat","mati"));
+                int menit=intervalReceiver350(ui);
                 if(menit<=0){ cancelOne(ctx,HEARTBEAT_ID);
                     return false; }
                 Intent i=intentJadwal(ctx,HEARTBEAT_ID);
@@ -13728,17 +13764,9 @@ public class MainActivity extends Activity {
             SharedPreferences ui=ctx.getSharedPreferences(
                 "rusaai_ui339",
                 android.content.Context.MODE_PRIVATE);
-            java.util.Map<String,Object> cfg;
-            try{ cfg=Logic.validasiKonfig340(
-                ui.getString("config340","")); }
-            catch(Exception e){ cfg=Logic.profil340("kustom");
-                cfg.put("proaktifUsulan",
-                    ui.getBoolean("proaktif",true)); }
-            boolean setuju=ui.contains("setuju_proaktif340")
-                ?ui.getBoolean("setuju_proaktif340",false)
-                :ui.getBoolean("proaktif",true);
-            boolean proaktifEfektif=Boolean.TRUE.equals(
-                cfg.get("proaktifUsulan"))&&setuju;
+            java.util.Map<String,Object> cfg=configReceiver350(ui);
+            if(cfg==null) return new String[]{"ringkasan","Konfigurasi tidak valid"};
+            boolean proaktifEfektif=proaktifReceiver350(ui);
             String hari=Logic.todayKey();
             int terpakai=hari.equals(ui.getString(
                 "notif_hari340",""))
@@ -13787,10 +13815,9 @@ public class MainActivity extends Activity {
             SharedPreferences ui=ctx.getSharedPreferences(
                 "rusaai_ui339",
                 android.content.Context.MODE_PRIVATE);
-            if(!ui.getBoolean("proaktif",true)) return;
+            if(!proaktifReceiver350(ui)) return;
             if(bateraiKritis340(ctx)) return; // hemat baterai
-            int menit=Logic.intervalHeartbeat339(
-                ui.getString("heartbeat","mati"));
+            int menit=intervalReceiver350(ui);
             if(menit<=0) return;
             SharedPreferences prefs=dashStatis330(ctx);
             try{
@@ -13881,6 +13908,8 @@ public class MainActivity extends Activity {
         /** Check-in proaktif: alarm harian opt-in; jeda = alarm dibatalkan. */
         static boolean scheduleCheckin(android.content.Context ctx){
             try{
+                SharedPreferences ui=ctx.getSharedPreferences("rusaai_ui339",android.content.Context.MODE_PRIVATE);
+                if(!proaktifReceiver350(ui)){cancelOne(ctx,CHECKIN_ID);return false;}
                 SharedPreferences prefs=ctx.getSharedPreferences("rusaai_dash",android.content.Context.MODE_PRIVATE);
                 JSONObject ck=new JSONObject(prefs.getString("checkin_asisten","{}"));
                 String jam=ck.optString("jam","08:00");
@@ -13910,7 +13939,7 @@ public class MainActivity extends Activity {
                 SharedPreferences uiCk=ctx.getSharedPreferences(
                     "rusaai_ui339",
                     android.content.Context.MODE_PRIVATE);
-                if(!uiCk.getBoolean("proaktif",true)) return;
+                if(!proaktifReceiver350(uiCk)){ cancelOne(ctx,CHECKIN_ID); return; }
                 JSONObject ck=new JSONObject(prefs.getString("checkin_asisten","{}"));
                 if(ck.optBoolean("jeda",true)) return;
                 scheduleCheckin(ctx); // pasang besok
