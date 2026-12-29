@@ -40,3 +40,24 @@ Test synthetic: 2+3 = 5, 4+3 = 7. Context model 2048 token, output
 maks 256. Belum ada uji runtime Colab Google nyata, login akun, atau
 jaminan keberlanjutan sesi. Free Colab bukan VPS dan tidak digunakan
 untuk backend APK jarak jauh. Tidak ada biaya yang dibuat.
+
+## Mode Flow 3.52 — lanjutkan proyek dari Drive
+[Buka notebook pemulihan proyek](https://colab.research.google.com/github/StrategyG/RusaAi/blob/462746f3c14efd3a58192b81b3c3a82b345a8b72/colab/RusaAi_Flow_Checkpoint.ipynb).
+Dari APK 3.52: + → Colab gratis (interaktif) → Lanjutkan / buat proyek (Drive),
+atau Mode Flow → Lanjutkan proyek · Drive. Login/izin Drive dan Run manual.
+Buat proyek dengan ID unik dan urutan pekerjaan. Gunakan tindakan "Buat draf AI"
+untuk menyimpan hasil Qwen CPU sebagai draf, "Simpan progres" untuk menyimpan
+artefak teks/ID tugas A2A, dan "Selesaikan tahap" setelah bukti diperiksa.
+Tugas selesai tidak ditimpa. Memulihkan proyek menggunakan ID yang sama, bukan
+membuat ulang. Drive terpasang di MyDrive/RusaAi_Flow. Hanya satu runtime penulis.
+Checkpoint merupakan file JSON generasi unik dengan checksum, rantai dan
+pembacaan ulang; hasil hanya terkonfirmasi setelah ditulis dan terbaca kembali
+(sinkronisasi cloud tetap tidak dijamin). Tidak menjalankan kembali tugas
+eksternal secara otomatis. Apabila terputus sebelum hasil tersimpan, tahap
+yang belum tersimpan perlu dilanjutkan/diulang setelah pemeriksaan.
+Kredensial, chat dan proyek privat di APK tidak diekspor secara otomatis.
+Artefak teks dibatasi 16.000 karakter per tugas, bukti 4.000; gunakan
+referensi Drive/GitHub untuk file besar. Tidak ada eksekusi shell dari teks,
+integrasi A2A langsung, VPS atau login otomatis.
+
+Uji lokal yang dapat diulang: `python3 colab/test_checkpoint352.py`.

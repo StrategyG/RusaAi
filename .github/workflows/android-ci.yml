@@ -2,9 +2,9 @@ name: Android on-device CI
 on:
   push:
     branches: ["feat/rusaai-ondevice-*", "dot/ondevice-*"]
-    paths: ["android-ondevice/**", ".github/workflows/android-ci.yml"]
+    paths: ["android-ondevice/**", "colab/**", ".github/workflows/android-ci.yml"]
   pull_request:
-    paths: ["android-ondevice/**", ".github/workflows/android-ci.yml"]
+    paths: ["android-ondevice/**", "colab/**", ".github/workflows/android-ci.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,6 +47,8 @@ jobs:
           cache-read-only: false
       - name: Test JVM
         run: bash test/run-jvm.sh
+      - name: Colab checkpoint recovery (local filesystem, no Google credentials)
+        run: python3 ../colab/test_checkpoint352.py
       - name: UI source contract (not rendered UI)
         run: |
           python3 test/ui-contract344.py
@@ -85,7 +87,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - uses: actions/upload-artifact@v4
         with:
-          name: rusaai-3.51-debug-source-only-no-model
+          name: rusaai-3.52-debug-source-only-no-model
           path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Lint

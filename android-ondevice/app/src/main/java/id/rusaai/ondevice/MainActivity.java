@@ -1227,6 +1227,9 @@ public class MainActivity extends Activity {
             else flowPair();
         });
         flowCard.addView(wizPrimary,new LinearLayout.LayoutParams(-1,dp(60)));
+        Button proyekDrive352=smallBtn("Lanjutkan proyek · Drive",()->bukaProyekDrive352());
+        proyekDrive352.setContentDescription("Lanjutkan proyek Colab dari Google Drive");
+        flowCard.addView(proyekDrive352,new LinearLayout.LayoutParams(-1,dp(56)));
         // Salin kode + Buka Colab
         wizBtnRow=new LinearLayout(this); wizBtnRow.setOrientation(LinearLayout.HORIZONTAL);
         wizBtnRow.setVisibility(View.GONE);
@@ -1893,6 +1896,22 @@ public class MainActivity extends Activity {
     }
     private static final String COLAB_INTERAKTIF349 =
         "https://colab.research.google.com/github/StrategyG/RusaAi/blob/a94328611876ed175932bc7bb27ee7abb2adbc1d/colab/RusaAi_Gratis_Satu_Run.ipynb";
+    // Immutable notebook: no project ID, chat, token, or user data in URI.
+    private static final String COLAB_PROYEK352 =
+        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/462746f3c14efd3a58192b81b3c3a82b345a8b72/colab/RusaAi_Flow_Checkpoint.ipynb";
+    private void bukaProyekDrive352(){
+        if(!bolehColabManual349()){
+            Toast.makeText(this,"Selesaikan tugas atau keluar dari chat sementara/terkunci dulu.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        try{
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(COLAB_PROYEK352)));
+            setMeta("Notebook proyek dibuka · pilih Pulihkan dan ID yang sama, lalu Run. Status Drive belum terverifikasi.");
+        }catch(Exception e){
+            setMeta("Browser belum tersedia. Proyek belum dibuka; tidak ada kiriman.");
+            Toast.makeText(this,"Browser belum tersedia.",Toast.LENGTH_LONG).show();
+        }
+    }
     private boolean bolehColabManual349(){
         return !destroyed343&&!terkunci330()&&!chatSementara339&&!jedaAgen332()
             &&!chatLocalBusy&&!flowChatBusy&&!syncBusy;
@@ -1917,11 +1936,12 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Selesaikan tugas atau keluar dari chat sementara/terkunci dulu.",Toast.LENGTH_LONG).show();return;
         }
         new AlertDialog.Builder(this).setTitle("Colab gratis (interaktif)")
-            .setItems(new String[]{"Buka notebook gratis","Salin draf (manual)","Tempel hasil Colab"},
+            .setItems(new String[]{"Buka notebook gratis","Salin draf (manual)","Tempel hasil Colab","Lanjutkan / buat proyek (Drive)"},
                 (d,w)->{if(!bolehColabManual349())return;
                     if(w==0)bukaColabGratis349();
                     else if(w==1)salinDrafColab349();
-                    else tempelHasilColab349();
+                    else if(w==2)tempelHasilColab349();
+                    else bukaProyekDrive352();
                 }).setNegativeButton("Batal",null).show();
     }
     private void bukaColabGratis349(){
@@ -4987,6 +5007,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams aalp=new LinearLayout.LayoutParams(-1,dp(56));
         aalp.setMargins(0,dp(8),0,0); ambilAlih.setLayoutParams(aalp);
         komp.addView(ambilAlih);
+        komp.addView(smallBtn("Lanjutkan proyek · Drive",()->bukaProyekDrive352()),new LinearLayout.LayoutParams(-1,dp(56)));
         Button aktivitasKomp=smallBtn("Lihat aktivitas komputer",
             ()->showPanel("Komputer"));
         LinearLayout.LayoutParams aklp=
@@ -14425,8 +14446,8 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.51";
-    static final int VERSION_CODE=65;
+    static final String VERSI="3.52";
+    static final int VERSION_CODE=66;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));

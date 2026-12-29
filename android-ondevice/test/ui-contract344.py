@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 65' in gradle and '3.51-ondevice' in gradle,'version gate')
+check('versionCode = 66' in gradle and '3.52-ondevice' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
@@ -81,5 +81,6 @@ check('getBoolean("proaktif",true)' not in src and 'proaktifReceiver350(ui)' in 
 check('izin.putBoolean("setuju_heartbeat340",false)' in src and 'KeamananLokal350.pertahankanIzinHeartbeat' in src,'revoke and interval change require consent')
 check('colabQuick351.setOnClickListener(v->bukaColabLangsung351())' in src and 'new LinearLayout.LayoutParams(dp(56),dp(48))' in src,'one tap direct Colab control and 48dp height')
 check('RusaAi_Gratis_Satu_Run.ipynb' in src and 'Notebook dibuka · login dan Run manual. Belum tersambung otomatis.' in src,'immutable notebook and honest status')
+check('RusaAi_Flow_Checkpoint.ipynb' in src and 'void bukaProyekDrive352()' in src and 'Status Drive belum terverifikasi.' in src,'project recovery notebook and honest status')
 check('colabQuick351.setEnabled(boleh)' in src and 'boolean boleh=bolehColabManual349()' in src,'quick Colab respects temporary/lock/busy gate')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

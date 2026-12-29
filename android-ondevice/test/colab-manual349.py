@@ -16,7 +16,7 @@ def run(serial,out):
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.51-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
+    require("3.52-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
@@ -86,6 +86,22 @@ def run(serial,out):
     call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
     wait(lambda r:has(r,"QC_COLAB_FREE_349"),"Draft not preserved after browser launch")
     print("COLAB PASS: one-tap official browser intent, no draft in URL, draft preserved")
+    # New project entry opens pinned recovery notebook, no draft or identifier.
+    menu();call("logcat","-c");press("Lanjutkan / buat proyek (Drive)")
+    deadline=time.monotonic()+30
+    evidence=""
+    while time.monotonic()<deadline:
+        logs=call("logcat","-d","-s","ActivityTaskManager:I","ActivityManager:I","*:S")
+        evidence="\n".join(line for line in logs.splitlines()
+            if "android.intent.action.VIEW" in line and "RusaAi_Flow_Checkpoint.ipynb" in line)
+        if evidence:break
+        time.sleep(1)
+    require(bool(evidence),"Project resume did not emit pinned notebook VIEW intent")
+    require("QC_COLAB_FREE_349" not in evidence,"Draft leaked in project URL")
+    (out/"project-resume-intent.txt").write_text(evidence+"\n")
+    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    wait(lambda r:has(r,"QC_COLAB_FREE_349"),"Draft not preserved after project launch")
+    print("COLAB PASS: project recovery notebook intent, no draft in URI")
     # Existing menu still provides disclosure before a manual open.
     menu();press("Buka notebook gratis")
     wait(lambda r:has(r,"Buka notebook gratis?") and has(r,"Login Google dan Run sel dilakukan oleh Anda"),"Missing honest login/Run explanation")
@@ -108,7 +124,7 @@ def run(serial,out):
     require(not has(r,"Ada yang bisa saya bantu?"),"Welcome obscures imported result")
     require(has(r,"QC_COLAB_FREE_349"),"Draft lost after importing result")
     shot("03-result-local.png");print("COLAB PASS: pasted result stored locally and labeled unverified")
-    print("COLAB MANUAL NATIVE SMOKE 5/5 PASS (offline synthetic emulator; no Google login or runtime)")
+    print("COLAB MANUAL NATIVE SMOKE 6/6 PASS (offline synthetic emulator; no Google login or runtime)")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args();run(a.serial,a.out)
