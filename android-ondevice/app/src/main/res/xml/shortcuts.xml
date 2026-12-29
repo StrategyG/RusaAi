@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="chat"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_chat"
+        android:shortcutLongLabel="@string/shortcut_chat">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="id.rusaai.ondevice"
+            android:targetClass="id.rusaai.ondevice.MainActivity">
+            <extra android:name="panel" android:value="Beranda" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="jadwal"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_jadwal"
+        android:shortcutLongLabel="@string/shortcut_jadwal">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="id.rusaai.ondevice"
+            android:targetClass="id.rusaai.ondevice.MainActivity">
+            <extra android:name="panel" android:value="Terjadwal" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>
