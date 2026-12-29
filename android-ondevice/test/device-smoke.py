@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Non-destructive UI smoke checks on a dedicated, empty Android test device.
+
+No installation, uninstall, clear-data, account, or network operations.
+Requires an explicitly selected serial and separate test profile with the 3.43 pilot.
+No message is sent. Captures only the ordinary (non-temporary) screens.
+"""
+import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+
+class Failed(RuntimeError): pass
+
+def require(condition, message):
+    if not condition: raise Failed(message)
+
+def xml_root(raw):
+    i=raw.find("<?xml")
+    if i<0: i=raw.find("<hierarchy")
+    j=raw.rfind("</hierarchy>")
+    require(i>=0 and j>=i,"UI hierarchy not returned")
+    return ET.fromstring(raw[i:j+len("</hierarchy>")])
+
+def node(root, label, by="content-desc"):
+    return next((n for n in root.iter("node")
+                 if n.get(by,"").casefold()==label.casefold()),None)
+
+def center(n):
+    require(n is not None,"UI control not found")
+    m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds",""))
+    require(m is not None,"Invalid control bounds")
+    a,b,c,d=map(int,m.groups())
+    require(c>a and d>b,"Control is not visible")
+    return (a+c)//2,(b+d)//2
+
+def has(root, text):
+    return any(text.casefold() in n.get("text","").casefold() for n in root.iter("node"))
+
+def self_test():
+    root=xml_root('junk<?xml version="1.0"?><hierarchy><node text="Percakapan baru" content-desc="Chat sementara" bounds="[10,20][58,68]"/><node text="Sementara · tidak disimpan" /></hierarchy>trailer')
+    assert node(root,"Chat sementara") is not None
+    assert center(node(root,"Chat sementara"))==(34,44)
+    assert has(root,"sementara · tidak disimpan")
+    assert not has(root,"SECRET")
+    try: center(None)
+    except Failed: pass
+    else: raise AssertionError("Missing control accepted")
+    print("UI PARSER: 5/5 PASS (fixtures, not a device test)")
+
+def run(serial, out):
+    adb=["adb","-s",serial]
+    def call(*args, timeout=20, binary=False):
+        p=subprocess.run(adb+list(args),check=True,timeout=timeout,capture_output=True)
+        return p.stdout if binary else p.stdout.decode("utf-8","replace")
+    require(call("get-state").strip()=="device","ADB device is not ready or authorized")
+    pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
+    require(re.search(r"\bversionCode=55\b",pkg) is not None,"Pilot versionCode 55 not installed")
+    require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
+    abi=call("shell","getprop","ro.product.cpu.abilist").strip()
+    require("arm64-v8a" in abi,"This production candidate requires ARM64")
+    root=None
+    def inspect():
+        # /dev/tty outputs hierarchy without leaving chat data on shared storage.
+        raw=call("exec-out","uiautomator","dump","/dev/tty",timeout=25)
+        return xml_root(raw)
+    def wait_for(predicate,message,seconds=20):
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            try:
+                r=inspect()
+                if predicate(r):return r
+            except (Failed,ET.ParseError,subprocess.SubprocessError):pass
+            time.sleep(1)
+        raise Failed(message)
+    def tap(n):
+        x,y=center(n);call("shell","input","tap",str(x),str(y))
+    def screenshot(name):
+        data=call("exec-out","screencap","-p",binary=True)
+        require(data.startswith(b"\x89PNG"),"screenshot is not PNG")
+        (out/name).write_bytes(data)
+    out.mkdir(parents=True,exist_ok=True)
+    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    root=wait_for(lambda r:has(r,"Percakapan baru") and node(r,"Kotak tulis pesan") is not None,
+                  "Open empty pilot Chat and dismiss optional wizard; do not run on personal data.")
+    require(not has(root,"Colab belum tersambung"),"Technical header still visible in Chat")
+    require(node(root,"Buka Sesuaikan RusaAi") is not None,"Settings shortcut missing")
+    require(node(root,"Riwayat percakapan") is not None,"History shortcut missing")
+    screenshot("01-chat-awal.png")
+    print("PASS: empty Chat, compact header, settings/history shortcuts")
+    tap(node(root,"Chat sementara"))
+    root=wait_for(lambda r:has(r,"Sementara · tidak disimpan"),"Temporary mode indicator missing")
+    # ASCII synthetic input, not a message; never press Send.
+    tap(node(root,"Kotak tulis pesan"))
+    marker="RUSA_QA_343_EPHEMERAL"
+    call("shell","input","text",marker)
+    wait_for(lambda r:has(r,marker),"Synthetic temporary draft not entered")
+    call("shell","input","keyevent","4")  # hide keyboard; temporary mode may ask to close
+    root=wait_for(lambda r:node(r,"Tutup chat sementara") is not None or node(r,"Tutup",by="text") is not None,
+                  "Temporary close control missing")
+    if node(root,"Tutup",by="text") is None:
+        tap(node(root,"Tutup chat sementara"))
+        root=wait_for(lambda r:node(r,"Tutup",by="text") is not None,"Temporary confirmation not shown")
+    tap(node(root,"Tutup",by="text"))
+    root=wait_for(lambda r:not has(r,marker) and not has(r,"Sementara · tidak disimpan"),"Temporary draft persisted")
+    require(not has(root,marker),"Temporary marker visible outside temporary mode")
+    print("PASS: temporary draft removed on exit; no send")
+    tap(node(root,"Buka Sesuaikan RusaAi"))
+    root=wait_for(lambda r:has(r,"Sesuaikan") and has(r,"Profil kebutuhan"),"Settings screen not reachable")
+    require(not has(root,marker),"Temporary marker leaked into settings")
+    screenshot("02-sesuaikan.png")
+    print("PASS: settings reachable; screenshots saved")
+    print("DEVICE UI SMOKE PASS (subset only; not model, signing, privacy-at-rest, or production certification)")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--self-test",action="store_true")
+    p.add_argument("--serial")
+    p.add_argument("--isolated-test-device",action="store_true")
+    p.add_argument("--out",type=pathlib.Path,default=pathlib.Path("rusaai-device-evidence"))
+    a=p.parse_args()
+    if a.self_test:self_test()
+    else:
+        require(a.isolated_test_device and a.serial,"Explicit serial and --isolated-test-device required")
+        try:run(a.serial,a.out)
+        except (Failed,subprocess.SubprocessError,ET.ParseError) as e:
+            print("BLOCKED / FAIL:",e);raise SystemExit(1)
