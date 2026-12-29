@@ -42,8 +42,21 @@ def run(serial,out):
         r=wait(lambda r:node(r,text,by) is not None,"Missing "+text)
         tap(node(r,text,by))
     def menu():
-        press("+ Lampiran/tindakan","content-desc")
-        press("Colab gratis (interaktif)")
+        # Android 13+ clipboard preview can temporarily intercept taps over
+        # the composer after an app copies text. Wait for the system overlay,
+        # then retry only if the app menu is still not visible.
+        for attempt in range(3):
+            r=inspect()
+            if node(r,"Colab gratis (interaktif)","text") is not None:
+                tap(node(r,"Colab gratis (interaktif)","text"));return
+            press("+ Lampiran/tindakan","content-desc")
+            deadline=time.monotonic()+8
+            while time.monotonic()<deadline:
+                r=inspect()
+                n=node(r,"Colab gratis (interaktif)","text")
+                if n is not None:tap(n);return
+                time.sleep(.5)
+        raise m.Failed("Colab menu did not open after native clipboard overlay")
     def shot(name):
         (out/name).write_bytes(call("exec-out","screencap","-p",binary=True))
     call("shell","pm","clear","id.rusaai.ondevice")
@@ -66,10 +79,10 @@ def run(serial,out):
     menu();press("Salin draf (manual)");press("Setujui")
     wait(lambda r:has(r,"Draf disalin · belum dikirim ke Google.") and has(r,"QC_COLAB_FREE_349"),"Copy falsely shown as sent")
     shot("02-copy-result.png");print("COLAB PASS: explicit copy, no send, draft preserved")
+    time.sleep(6)  # system clipboard confirmation is not app navigation
     menu();press("Tempel hasil Colab")
     press("Hasil notebook manual","content-desc")
     call("shell","input","text","QC_COLAB_RESULT_349")
-    call("shell","input","keyevent","4")
     press("Simpan ke chat lokal")
     wait(lambda r:has(r,"Hasil Colab · ditempel manual (belum diverifikasi)") and has(r,"QC_COLAB_RESULT_349"),"Manual result not labeled")
     shot("03-result-local.png");print("COLAB PASS: pasted result stored locally and labeled unverified")
