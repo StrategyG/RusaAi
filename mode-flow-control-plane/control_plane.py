@@ -41,7 +41,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 HEARTBEAT_TTL = 45          # detik; heartbeat Colab tiap 15 detik
-VERSI = "1.10"
+VERSI = "1.10.1"
 MAX_BODY = 64 * 1024        # batas body JSON umum
 MAX_BODY_PROJECTS = 1024 * 1024
 MAX_BODY_SETUP = 16 * 1024
@@ -176,11 +176,26 @@ def _endpoint_aman(ep) -> bool:
         u = urlparse(ep)
     except Exception:
         return False
-    if u.username or u.password or not u.hostname:
+    try:
+        port = u.port
+    except ValueError:
+        return False
+    if (u.username is not None or u.password is not None or not u.hostname
+            or u.query or u.fragment or u.path not in ("", "/")
+            or port == 0 or any(ch.isspace() for ch in ep)):
         return False
     if u.scheme == "https":
         return True
     return u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost", "::1")
+
+
+class NoWorkerRedirect(urllib.request.HTTPRedirectHandler):
+    """Never forward the worker secret or request body to a redirected URL."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_WORKER_OPENER = urllib.request.build_opener(NoWorkerRedirect())
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -460,15 +475,19 @@ class Handler(BaseHTTPRequestHandler):
                     or len(pesan) > MAX_MESSAGE:
                 return self._json(400, {"error": "message wajib teks 1-16000 karakter",
                                         "error_code": "message_tidak_valid"})
-            if flow_status()["state"] != "online":
-                return self._json(503, {"error": "Mode Flow tidur: Colab belum hidup, Run cell notebook lalu Cek status", "error_code": "flow_tidur", **flow_status()})
+            with _lock:
+                st = flow_status()
+                target = _state["endpoint"]
+                epoch = _state["epoch"]
+            if st["state"] != "online" or not _endpoint_aman(target):
+                return self._json(503, {"error": "Mode Flow tidur: Colab belum hidup, Run cell notebook lalu Cek status", "error_code": "flow_tidur", **st})
             req = urllib.request.Request(
-                _state["endpoint"] + "/chat",
+                target + "/chat",
                 data=json.dumps({"message": pesan}).encode(),
                 headers={"Content-Type": "application/json",
                          "X-RusaAi-Worker": os.environ["RUSAAI_WORKER_SECRET"]})
             try:
-                with urllib.request.urlopen(req, timeout=120) as r:
+                with _WORKER_OPENER.open(req, timeout=120) as r:
                     mentah = r.read(MAX_RESP_WORKER + 1)
                 if len(mentah) > MAX_RESP_WORKER:
                     return self._json(502, {"error": "respons backend Colab melebihi batas ukuran",
@@ -479,22 +498,20 @@ class Handler(BaseHTTPRequestHandler):
                         or not data["reply"].strip():
                     return self._json(502, {"error": "respons backend Colab tidak sesuai kontrak {reply}",
                                             "error_code": "respons_worker_tidak_valid"})
-                self._json(200, data)
+                reply = {"reply": data["reply"]}
+                if isinstance(epoch, (int, float)):
+                    reply["epoch"] = epoch
+                self._json(200, reply)
             except urllib.error.HTTPError as e:
                 # Error worker diteruskan jujur (status + error_code), bukan
                 # dibungkus jadi jawaban palsu dan tanpa bocor URL/exception.
-                kode, pesan_err = "worker_error", "backend Colab menolak permintaan"
-                try:
-                    data = json.loads(e.read(MAX_RESP_WORKER) or b"{}")
-                    if isinstance(data, dict):
-                        if isinstance(data.get("error_code"), str):
-                            kode = data["error_code"][:64]
-                        if isinstance(data.get("error"), str):
-                            pesan_err = data["error"][:300]
-                except Exception:
-                    pass
+                if 300 <= e.code < 400:
+                    return self._json(502, {"error": "redirect backend Colab ditolak",
+                                            "error_code": "worker_redirect_ditolak"})
+                # Do not expose arbitrary worker diagnostic text or secrets.
                 status = e.code if 400 <= e.code <= 599 else 502
-                self._json(status, {"error": pesan_err, "error_code": kode})
+                self._json(status, {"error": "backend Colab menolak permintaan",
+                                    "error_code": "worker_error"})
             except Exception:
                 self._json(502, {"error": "backend Colab tidak menjawab",
                                  "error_code": "worker_tidak_menjawab"})
