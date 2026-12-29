@@ -1,0 +1,15 @@
+# Rahasia dan state tidak masuk repo
+.env
+*.env
+!config.example.env
+*secret*
+*token*
+*.pem
+*.key
+id_rsa*
+checkpoints/
+state/
+status.json
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
