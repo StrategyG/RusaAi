@@ -64,3 +64,29 @@ yang relevan lulus dengan bukti nyata.
 - 3.45.2 (versionCode 59): mikrofon menjadi ImageButton Android dengan
   vektor dan tint native. Gate screenshot baru mengukur piksel kontras
   ikon pada area mikrofon asli; fixture memastikan area kosong ditolak.
+
+## Hasil final 3.45.2 — 29 Desember 2026
+Source commit `7e741f9fb3c604e8274911365e4d6bca84aeced9`.
+[CI #14](https://github.com/StrategyG/RusaAi/actions/runs/52543219933)
+job ARM64 source-debug dan Android UI-only emulator sukses.
+- JVM 1687/1687, statistik 45/45, signing gate sintetis 5/5.
+- Kontrak source/resource UI 47/47, fixture parser 7/7,
+  fixture piksel 2/2, lint 0 error/324 warning.
+- Native emulator Android 35 x86_64: 6/6 ukuran 320/360/412dp masing-masing
+  terang/gelap. Target pemilih Kekuatan 116/156/208 × 48dp; target sentuh
+  lainnya lulus. Chat sementara, draf dihapus, riwayat, Back dan Sesuaikan lulus.
+- Ikon mikrofon: 132/576 piksel kontras pada area pusat target di keenam
+  konfigurasi (versi 3.45.1 0/576). Screenshot asli diperiksa; ikon tampak.
+- Artifact screenshot/hierarki/log UI 18154526600, ZIP SHA256
+  `9c12dc66808dc1eaf27591d3b2ec18a2147ed3470dd7a08f46aa3a6704b0d502`.
+- Paket pilot ARM64 ber-Qwen lokal diturunkan dari artifact CI #14
+  18152623622 (digest `ee382b6193014b71035ef142c475787177098ec7fae79cd6bf3ac05e66628334`),
+  model hash cocok, zipalign 16 KB dan penandatanganan uji v2/v3 lulus.
+  APK 576401081 byte, SHA256
+  `60b49b38091e24db61a782ce05f53747a35485bdcc242bf91596e02b3945ab6d`.
+  Key uji sama dengan pilot 3.45/3.45.1 di sesi ini, bukan key produksi.
+
+**100% PASS hanya untuk suite yang dieksekusi.** Gate 20 poin penuh masih
+memerlukan referensi UI Dot asli, perangkat ARM64, font scale/TalkBack, uji
+inferensi, suara, upgrade, performa, baterai, data at rest dan gerbang release
+RAG/signing pemilik. Tidak ada klaim pixel-identik atau production-ready.
