@@ -24,6 +24,8 @@
 - Baseline: 1641 PASS, 0 FAIL dan 45/45 statistik.
 - Kandidat: 1656 PASS, 0 FAIL dan 45/45 statistik.
 - JDK 17 SDK Android 35, AAPT2 dan javac sumber Android sukses. Gradle gagal resolve AGP 8.7.3.
+- APK pilot manual arm64: 579429384 byte, SHA-256 `6a2b2435c8ba5cc1aa4acf73b7014087d0270dc25377c3e2c988148498703f3a`; zipalign, signature v2/v3, model bundel lulus. Kunci uji; bukan upgrade 3.41.
+- CI #1: JVM lulus, SDK runner tidak tersedia; workflow SDK diperbaiki.
 - Gate aset: model terverifikasi, manifest RAG resmi tidak ada (exit 1 sesuai harapan).
 - Tidak ada perangkat ARM64 terhubung atau keystore rilis pemilik. Tidak ada publikasi production.
 

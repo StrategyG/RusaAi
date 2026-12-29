@@ -4,6 +4,7 @@ val releaseSigningReady = signingNames.all { !System.getenv(it).isNullOrBlank() 
 android {
     namespace = "id.rusaai.ondevice"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
     defaultConfig {
         applicationId = "id.rusaai.ondevice"
         minSdk = 26

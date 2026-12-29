@@ -52,6 +52,8 @@ perubahan model, atau pengaktifan tool eksternal otomatis.
 | Model publik Qwen | ukuran 546660344 byte dan SHA-256 cocok |
 | Java Android 35 + MediaPipe 0.10.29 | kompilasi sumber berhasil via javac 17 dan aapt2 |
 | Gradle 8.9 assembleDebug | gagal resolve Android Gradle Plugin 8.7.3 di lingkungan Dot (dua percobaan); CI belum dianggap lulus |
+| APK pilot manual | 579429384 byte, SHA-256 `6a2b2435c8ba5cc1aa4acf73b7014087d0270dc25377c3e2c988148498703f3a`, aapt/zipalign/apksigner v2+v3 dan model in-APK valid; tanda tangan uji, debuggable |
+| CI #1 | JVM lulus, SDK tidak terpasang pada runner (`sdkmanager: command not found`); workflow diperbaiki memakai arsip SDK resmi berhash |
 | Gerbang asset produksi | gagal tertutup: manifest RAG v6 resmi belum tersedia |
 | Keystore rilis yang sama dengan 3.41 | belum tersedia; jangan membuat keystore baru untuk upgrade |
 | Instalasi, layar 320/360/412dp, keyboard, TalkBack, tema, Qwen offline, reset/pause/kill, alarm, daya/RAM | belum diuji pada Android ARM64 nyata |
