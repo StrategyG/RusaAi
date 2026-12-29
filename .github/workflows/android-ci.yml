@@ -85,7 +85,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - uses: actions/upload-artifact@v4
         with:
-          name: rusaai-3.48-debug-source-only-no-model
+          name: rusaai-3.49-debug-source-only-no-model
           path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Lint
@@ -116,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [flow, vps, ui]
+        suite: [flow, vps, ui, colab]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -189,7 +189,12 @@ jobs:
           adb -s emulator-5554 shell input keyevent 82
           adb -s emulator-5554 install app/build/outputs/apk/debug/app-debug.apk
           ADB=(adb -s emulator-5554)
-          if [ "${{ matrix.suite }}" != ui ]; then
+          if [ "${{ matrix.suite }}" = colab ]; then
+          "${ADB[@]}" shell wm density 160
+          "${ADB[@]}" shell wm size 412x800
+          "${ADB[@]}" shell cmd uimode night no
+          python3 test/colab-manual349.py --serial emulator-5554 --out native-ui-evidence/colab | tee native-ui-evidence/colab-smoke.log
+          elif [ "${{ matrix.suite }}" != ui ]; then
           EXTRA=()
           if [ "${{ matrix.suite }}" = vps ]; then EXTRA=(--vps); fi
           "${ADB[@]}" shell wm density 160
@@ -221,7 +226,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.48-native-${{ matrix.suite }}-evidence
+          name: rusaai-3.49-native-${{ matrix.suite }}-evidence
           path: android-ondevice/native-ui-evidence/
           if-no-files-found: warn
           retention-days: 14

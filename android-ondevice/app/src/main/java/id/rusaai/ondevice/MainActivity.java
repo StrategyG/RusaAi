@@ -1174,7 +1174,7 @@ public class MainActivity extends Activity {
         flowCard.addView(flowStatus);
         // Panduan jujur 3.10 sebelum Buka Colab (hasil ronde kritik eksternal)
         wizGuide=tv("Sambungkan hanya server milik Anda. VPS yang sudah disiapkan bekerja otomatis saat hidup. "
-            +"Colab interaktif memerlukan login Google dan Run notebook oleh Anda. RusaAi tidak meminta sandi Google. "
+            +"Colab gratis hanya untuk notebook interaktif manual, bukan backend APK. RusaAi tidak meminta sandi Google. "
             +"Sambungan dapat terputus; pilihan Di HP ini selalu tersedia.",16,MUTED,false);
         wizGuide.setLineSpacing(0,1.3f); wizGuide.setPadding(0,0,0,dp(12));
         flowCard.addView(wizGuide);
@@ -1216,7 +1216,7 @@ public class MainActivity extends Activity {
             salinTeks339(pairCode);
         });
         wizBtnRow.addView(wizCopy,new LinearLayout.LayoutParams(0,dp(56),1f));
-        Button wizColab=smallBtn("Buka Colab",()->openColab());
+        Button wizColab=smallBtn("Panduan worker",()->openColab());
         wizColab.setBackground(round(ACCENT,Logic.RADIUS_PIL_327,0)); wizColab.setTextColor(0xFFFFFFFF);
         LinearLayout.LayoutParams wcl=new LinearLayout.LayoutParams(0,dp(56),1f);
         wcl.setMargins(dp(8),0,0,0); wizBtnRow.addView(wizColab,wcl);
@@ -1858,31 +1858,81 @@ public class MainActivity extends Activity {
         b.setPadding(dp(12),dp(12),dp(12),dp(12));
         b.setOnClickListener(v->r.run()); return b;
     }
+    private static final String COLAB_INTERAKTIF349 =
+        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/6336cf8638a9e99d2f978e4a368dca91626132cb/colab/RusaAi_Gratis_Interaktif.ipynb";
+    private boolean bolehColabManual349(){
+        return !destroyed343&&!terkunci330()&&!chatSementara339&&!jedaAgen332()
+            &&!chatLocalBusy&&!flowChatBusy&&!syncBusy;
+    }
     private void openColab(){
-        new AlertDialog.Builder(this).setTitle("Membuka Google Colab")
-            .setMessage("Anda akan pindah ke browser. Sambungan ini butuh akun Google Anda dan menjalankan notebook sendiri di Colab. "
-                +"Colab bisa menampilkan peringatan notebook bukan buatan Google \u2014 pilih Run anyway hanya bila Anda yakin notebook ini milik Anda. "
-                +"Jalankan notebook (tombol \u25b6), lalu tempel kode dari RusaAi di sana: kode tersalin di HP ini, belum otomatis sampai ke Colab. "
-                +"Sambungan bisa tidur/putus. Mode Di HP ini tetap bisa dipakai kapan pun. "
-                +"Sesudah itu kembali ke RusaAi \u2014 status dicek otomatis dari respons nyata, kode tidak hilang.")
-            .setPositiveButton("Buka Colab",(d,w)->bukaUrlColab())
+        new AlertDialog.Builder(this).setTitle("Pilih cara menjalankan Colab")
+            .setMessage("Kode Flow diperlukan hanya untuk worker milik Anda yang mengizinkan sambungan eksternal. "
+                +"Colab gratis tidak dipakai sebagai VPS. Buka notebook interaktif untuk Run manual, tanpa pairing.")
+            .setPositiveButton("Colab gratis (interaktif)",(d,w)->menuColabGratis349())
             .setNegativeButton("Batal",null).show();
     }
-    private void bukaUrlColab(){
-        // Chrome didahulukan (sesi Google biasanya sudah masuk), fallback browser bawaan.
-        // Bukan Chrome Custom Tabs: dependensi androidx.browser tidak ada di build manual proyek ini.
-        String url="https://colab.research.google.com/drive/1E9Z6Svla2E3Xu30jEuKrcbKmppaNCLGP";
-        boolean chromeAda=false;
-        try{ getPackageManager().getPackageInfo("com.android.chrome",0); chromeAda=true; }
-        catch(Exception ignored){}
-        try{
-            Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
-            if("chrome".equals(Logic.pilihBrowser(chromeAda))) i.setPackage("com.android.chrome");
-            startActivity(i);
-        }catch(Exception e){
-            try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); }
-            catch(Exception e2){ Toast.makeText(this,"Tidak bisa membuka browser: "+e2.getMessage(),Toast.LENGTH_LONG).show(); }
+    private void menuColabGratis349(){
+        if(!bolehColabManual349()){
+            Toast.makeText(this,"Selesaikan tugas atau keluar dari chat sementara/terkunci dulu.",Toast.LENGTH_LONG).show();return;
         }
+        new AlertDialog.Builder(this).setTitle("Colab gratis (interaktif)")
+            .setItems(new String[]{"Buka notebook gratis","Salin draf (manual)","Tempel hasil Colab"},
+                (d,w)->{if(!bolehColabManual349())return;
+                    if(w==0)bukaColabGratis349();
+                    else if(w==1)salinDrafColab349();
+                    else tempelHasilColab349();
+                }).setNegativeButton("Batal",null).show();
+    }
+    private void bukaColabGratis349(){
+        new AlertDialog.Builder(this).setTitle("Buka notebook gratis?")
+            .setMessage("Buka situs Google Colab resmi. Login Google dan Run sel dilakukan oleh Anda. "
+                +"Tidak ada VPS, tunnel, login otomatis, atau biaya yang dibuat oleh RusaAi. "
+                +"Jika tautan membutuhkan izin GitHub, unduh notebook lalu upload secara manual.")
+            .setPositiveButton("Buka Colab",(d,w)->{
+                if(!bolehColabManual349())return;
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(COLAB_INTERAKTIF349)));}
+                catch(Exception e){Toast.makeText(this,"Browser belum tersedia.",Toast.LENGTH_LONG).show();}
+            }).setNegativeButton("Batal",null).show();
+    }
+    private void salinDrafColab349(){
+        if(!bolehColabManual349()||!izinKirimFlow347()){
+            Toast.makeText(this,"Izin kiriman belum tersedia.",Toast.LENGTH_LONG).show();return;
+        }
+        final String draf=input.getText().toString();
+        if(draf.trim().isEmpty()||draf.length()>4000){
+            Toast.makeText(this,"Isi draf 1–4000 karakter.",Toast.LENGTH_LONG).show();return;
+        }
+        pratinjauKiriman("Clipboard HP → Google Colab (manual)",
+            "Menyalin draf saja. Riwayat, ingatan dan isi lampiran tidak ikut; Google belum menerima pesan sampai Anda sendiri menempel dan Run.",
+            draf,"Salin draf Colab interaktif",null,auditId->{
+                if(!bolehColabManual349()||!izinKirimFlow347()||!draf.equals(input.getText().toString())){
+                    auditHasil(auditId,"Tidak disalin: konteks atau izin berubah");return;
+                }
+                salinTeks339(draf);
+                auditHasil(auditId,"Disalin manual; kiriman ke Google belum terverifikasi");
+                setMeta("Draf disalin · belum dikirim ke Google.");
+            });
+    }
+    private void tempelHasilColab349(){
+        if(!bolehColabManual349())return;
+        final EditText hasil=field("Tempel hasil notebook di sini");
+        hasil.setSingleLine(false);hasil.setMinLines(4);
+        hasil.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        hasil.setContentDescription("Hasil notebook manual");
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Tempel hasil Colab")
+            .setMessage("Hasil ini berasal dari notebook yang Anda jalankan sendiri. RusaAi tidak dapat memastikan kebenarannya.")
+            .setView(hasil)
+            .setPositiveButton("Simpan ke chat lokal",null)
+            .setNegativeButton("Batal",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+            if(!bolehColabManual349()){dialog.dismiss();return;}
+            String isi=hasil.getText().toString().trim();
+            if(isi.isEmpty()||isi.length()>32000){hasil.setError("Isi hasil 1–32.000 karakter.");return;}
+            dialog.dismiss();if(flowMode)setMode(false);showPage("Chat");
+            addAssistant("Hasil Colab · ditempel manual (belum diverifikasi)\n"+isi);
+            setMeta("Hasil manual disimpan di chat lokal · tidak dikirim lagi.");
+        }));
+        dialog.show();
     }
     /** Kode persisten tahan background kill: tersimpan terenkripsi + kedaluwarsa. */
     private void persistPairCode(){
@@ -1962,8 +2012,8 @@ public class MainActivity extends Activity {
             +(committedFlowBase347.isEmpty()?"belum diatur":committedFlowBase347));
     }
     private void wizardMenunggu(){
-        showWizard(2,"Tempel kode ini di Colab",
-            "Kode belum sampai ke Colab. Ketuk Salin kode, buka Colab, jalankan notebook, lalu tempel kode di sana.");
+        showWizard(2,"Kode untuk worker yang diizinkan",
+            "Gunakan kode hanya pada worker milik Anda yang mengizinkan sambungan eksternal. Colab gratis tidak memerlukan kode; gunakan menu Colab gratis interaktif.");
         startWizardTick();
     }
     private void wizardVpsTidur348(){
@@ -9971,6 +10021,7 @@ public class MainActivity extends Activity {
                 :"Chat sementara (tidak disimpan)",
             Logic.labelKekuatan339(kekuatan339()),
             "Sesuaikan RusaAi","Sambungan Flow (opsional)",
+            "Colab gratis (interaktif)",
             flowMode?"Putuskan Flow":"Lihat kemampuan RusaAi"};
         new AlertDialog.Builder(this)
             .setTitle("Tambah / tindakan")
@@ -9983,6 +10034,7 @@ public class MainActivity extends Activity {
                 else if(w==3) dialogKekuatan339();
                 else if(w==4) showPanel("Sesuaikan");
                 else if(w==5) showPanel("Mode Flow");
+                else if(w==6) menuColabGratis349();
                 else if(flowMode)konfirmasiCabutFlow347();
                 else showPanel("Kemampuan");
             }).setNegativeButton("Batal",null).show();
@@ -14307,8 +14359,8 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.48";
-    static final int VERSION_CODE=62;
+    static final String VERSI="3.49";
+    static final int VERSION_CODE=63;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));

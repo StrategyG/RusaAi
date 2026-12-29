@@ -13,7 +13,7 @@ def run(serial,port,out,vps=False):
     require(serial.startswith("emulator-"),"Only disposable emulator")
     require(call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1","Not an emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.48-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    require("3.49-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
     base=f"http://127.0.0.1:{port}"
     def fixture(path,body=None):
         req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={"Content-Type":"application/json"})
@@ -85,7 +85,7 @@ def run(serial,port,out,vps=False):
     # Return scroll top for pairing.
     for _ in range(4):call("shell","input","swipe","208","205","208","535","300")
     press("Sambungkan",scroll=True)
-    r=wait(lambda x:has(x,"VPS belum siap" if vps else "Tempel kode ini di Colab"),"Pair UI not shown",60)
+    r=wait(lambda x:has(x,"VPS belum siap" if vps else "Kode untuk worker yang diizinkan"),"Pair UI not shown",60)
     if vps:require(not has(r,"Buka Colab") and not has(r,"347123"),"VPS should not expose code or notebook action")
     require(stats()["pair"]==1,"Pair not exactly once")
     shot("01-pairing.png")
@@ -148,7 +148,7 @@ def run(serial,port,out,vps=False):
     else:
         wait(lambda x:has(x,"Sambungkan HP ini"),"Bound sleeping mode did not recover",45)
         press("Sambungkan",scroll=True)
-        wait(lambda x:has(x,"Tempel kode ini di Colab"),"Re-pair without repeated token failed",60)
+        wait(lambda x:has(x,"Kode untuk worker yang diizinkan"),"Re-pair without repeated token failed",60)
         require(stats()["pair"]==2,"Re-pair not exactly once")
     state("online")
     wait(lambda x:has(x,"Siap dipakai"),"Re-pair status did not return ONLINE",65)

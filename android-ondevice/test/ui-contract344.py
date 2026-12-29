@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 62' in gradle and '3.48-ondevice' in gradle,'version gate')
+check('versionCode = 63' in gradle and '3.49-ondevice' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
@@ -72,4 +72,6 @@ check('remove("device_token").remove("device_token_endpoint347")' in src,'local 
 check('FlowTransport347.request(ctx.base,"POST","/api/flow/chat"' in src,'Flow chat uses single guarded transport')
 check('FlowContext347 flowCtx=new FlowContext347(true)' in src and 'flowVps348()?"VPS":"Flow"' in src and '+flowCtx.base' in src,'Flow preview pinned to committed destination')
 check('c.init(javax.crypto.Cipher.ENCRYPT_MODE,kunci);\n        byte[] iv=c.getIV();' in src,'Keystore-generated random GCM IV, no caller IV')
+check('COLAB_INTERAKTIF349' in src and 'Salin draf (manual)' in src and 'Hasil Colab · ditempel manual (belum diverifikasi)' in src,'Colab manual menu and honest result')
+check('Draf disalin · belum dikirim ke Google.' in src and 'pratinjauKiriman("Clipboard HP → Google Colab (manual)"' in src,'Colab exact approval before clipboard')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

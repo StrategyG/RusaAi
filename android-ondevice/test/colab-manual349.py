@@ -1,0 +1,79 @@
+"""Disposable Android UI-only smoke for free manual Colab. Never open website."""
+import argparse
+import importlib.util
+import pathlib
+import subprocess
+import time
+
+spec=importlib.util.spec_from_file_location("smoke",pathlib.Path(__file__).with_name("device-smoke.py"))
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+node,has,center,require=m.node,m.has,m.center,m.require
+
+def run(serial,out):
+    adb=["adb","-s",serial]
+    def call(*args,binary=False):
+        r=subprocess.run(adb+list(args),check=True,timeout=40,capture_output=True)
+        return r.stdout if binary else r.stdout.decode("utf-8","replace")
+    require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
+    pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
+    require("3.49-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
+    out.mkdir(parents=True,exist_ok=True)
+    def inspect():
+        try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
+        except Exception:
+            path="/data/local/tmp/rusaai-colab-qc.xml"
+            try:
+                call("shell","uiautomator","dump",path)
+                return m.xml_root(call("exec-out","cat",path))
+            finally:call("shell","rm","-f",path)
+    def wait(pred,msg,seconds=35):
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            try:
+                r=inspect()
+                if pred(r):return r
+            except Exception:pass
+            time.sleep(.6)
+        (out/"failure.png").write_bytes(call("exec-out","screencap","-p",binary=True))
+        raise m.Failed(msg)
+    def tap(n):
+        x,y=center(n);call("shell","input","tap",str(x),str(y))
+    def press(text,by="text"):
+        r=wait(lambda r:node(r,text,by) is not None,"Missing "+text)
+        tap(node(r,text,by))
+    def menu():
+        press("+ Lampiran/tindakan","content-desc")
+        press("Colab gratis (interaktif)")
+    def shot(name):
+        (out/name).write_bytes(call("exec-out","screencap","-p",binary=True))
+    call("shell","pm","clear","id.rusaai.ondevice")
+    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Initial UI",60)
+    if node(r,"Lewati","text") is not None:tap(node(r,"Lewati","text"))
+    # Confirm docs link, never open browser or login.
+    menu();press("Buka notebook gratis")
+    wait(lambda r:has(r,"Buka notebook gratis?") and has(r,"Login Google dan Run sel dilakukan oleh Anda"),"Missing honest login/Run explanation")
+    press("Batal");print("COLAB PASS: manual login/Run explanation; no browser launch")
+    press("Kotak tulis pesan","content-desc")
+    call("shell","input","text","QC_COLAB_FREE_349")
+    call("shell","input","keyevent","4")
+    menu();press("Salin draf (manual)")
+    r=wait(lambda r:has(r,"Pratinjau kiriman") and has(r,"QC_COLAB_FREE_349"),"Exact preview missing")
+    require(has(r,"Google belum menerima pesan"),"Missing manual transfer disclosure")
+    shot("01-exact-preview.png");press("Tolak")
+    wait(lambda r:has(r,"QC_COLAB_FREE_349"),"Draft disappeared after refusal")
+    print("COLAB PASS: exact user draft, reject preserves it")
+    menu();press("Salin draf (manual)");press("Setujui")
+    wait(lambda r:has(r,"Draf disalin · belum dikirim ke Google.") and has(r,"QC_COLAB_FREE_349"),"Copy falsely shown as sent")
+    shot("02-copy-result.png");print("COLAB PASS: explicit copy, no send, draft preserved")
+    menu();press("Tempel hasil Colab")
+    press("Hasil notebook manual","content-desc")
+    call("shell","input","text","QC_COLAB_RESULT_349")
+    call("shell","input","keyevent","4")
+    press("Simpan ke chat lokal")
+    wait(lambda r:has(r,"Hasil Colab · ditempel manual (belum diverifikasi)") and has(r,"QC_COLAB_RESULT_349"),"Manual result not labeled")
+    shot("03-result-local.png");print("COLAB PASS: pasted result stored locally and labeled unverified")
+    print("COLAB MANUAL NATIVE SMOKE 4/4 PASS (synthetic emulator; no Google login or runtime)")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args();run(a.serial,a.out)
