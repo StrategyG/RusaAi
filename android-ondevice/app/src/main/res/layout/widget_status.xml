@@ -10,7 +10,7 @@
     <ImageView
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:src="@drawable/avatar_rusa_lingkaran"
+        android:src="@drawable/rusa_fallback_foreground"
         android:contentDescription="Avatar rusa RusaAi" />
     <LinearLayout
         android:layout_width="wrap_content"

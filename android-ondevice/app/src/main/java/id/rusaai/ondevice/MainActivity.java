@@ -180,6 +180,7 @@ public class MainActivity extends Activity {
     private volatile long modelLastUseMs=0, modelLoadedAtMs=0, modelUnloadedAtMs=0;
     private volatile boolean modelMemuat=false, modelSudahSapa=false;
     private String pendingChatDisplay="", pendingChatQ="";
+    private long pendingChatGen342=-1;
     private final Handler modelIdleHandler=new Handler(Looper.getMainLooper());
     private Runnable modelIdleTick;
     // 3.26 suara lokal + riset pantauan
@@ -199,11 +200,14 @@ public class MainActivity extends Activity {
     // 3.39 audit UI/UX: chat sementara hanya di memori layar,
     // prompt terakhir yang boleh dibuat ulang, bar sementara.
     private volatile boolean chatSementara339=false;
+    private String drafNormal342="";
     private final java.util.List<String[]> pesanSementara339=
         new java.util.ArrayList<>();
     private LinearLayout tempBar339;
     private TextView kekuatanChip339;
     private volatile String promptUlang339="";
+    private String jawabanUlang342="";
+    private long genUlang342=-1;
     private String zipNamaMenunggu="rusaai-hasil.zip";
 
     private int dp(int v){ return Math.round(v*getResources().getDisplayMetrics().density); }
@@ -223,7 +227,7 @@ public class MainActivity extends Activity {
     // 3.41 statistik pemakaian lokal (modul Dot, QC Muse):
     // metadata saja di prefs lokal; chat sementara tidak dicatat.
     private StatistikPemakaian statistik341=null;
-    private StatistikPemakaian statistik341(){
+    private synchronized StatistikPemakaian statistik341(){
         if(statistik341==null){
             try{ statistik341=StatistikPemakaian.dariSerialisasi(
                 uiPrefs339().getString("statistik341","")); }
@@ -231,7 +235,7 @@ public class MainActivity extends Activity {
         }
         return statistik341;
     }
-    private void simpanStatistik341(){
+    private synchronized void simpanStatistik341(){
         try{ uiPrefs339().edit().putString("statistik341",
             statistik341().serialisasi()).apply(); }
         catch(Exception ignored){}
@@ -242,7 +246,7 @@ public class MainActivity extends Activity {
     }
     /** Catat satu jawaban chat lokal selesai. Sementara = tidak
      *  dicatat sama sekali. Gagal catat tidak mengganggu chat. */
-    private void catatStatistik341(boolean sementara,String profil,
+    private synchronized void catatStatistik341(boolean sementara,String profil,
             String kekuatan,int panjangKarakter,long durasiMs,
             int bateraiAwal){
         if(!Logic.bolehCatatStatistik341(sementara)) return;
@@ -902,13 +906,28 @@ public class MainActivity extends Activity {
                 Toast.LENGTH_LONG).show();
         });
     }
+    /** Clear a pending request before switching conversations; never reuse it in another chat. */
+    private void batalChat342(){
+        chatGenId++;
+        pendingChatGen342=-1;
+        pendingChatDisplay="";
+        pendingChatQ="";
+        chatLocalBusy=false;
+        flowChatBusy=false;
+        generating=false;
+        currentAssistant=null;
+    }
     private void masukChatSementara339(){
         if(chatSementara339) return;
+        drafNormal342=input==null?"":input.getText().toString();
+        batalChat342();
         chatSementara339=true;
+        setMode(false);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        if(input!=null) input.setImeOptions(input.getImeOptions()
+            |android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         pesanSementara339.clear();
         promptUlang339="";
-        chatGenId++; chatLocalBusy=false; flowChatBusy=false;
-        generating=false; currentAssistant=null;
         clearAttachment();
         if(input!=null) input.setText("");
         chatBox.removeAllViews();
@@ -917,18 +936,6 @@ public class MainActivity extends Activity {
             +"dan tidak muncul di daftar chat. Ingatan lama juga "
             +"tidak ikut dipakai. Ketuk Simpan chat bila mau "
             +"menyimpannya sebagai percakapan biasa.");
-        LinearLayout brow=new LinearLayout(this);
-        brow.setOrientation(LinearLayout.HORIZONTAL);
-        brow.setPadding(0,dp(8),0,0);
-        Button simpan=smallBtn("Simpan chat",
-            ()->simpanChatSementara339());
-        brow.addView(simpan,new LinearLayout.LayoutParams(0,dp(52),1f));
-        Button keluar=smallBtn("Keluar chat sementara",
-            ()->keluarChatSementara339(false));
-        LinearLayout.LayoutParams klp=new LinearLayout.LayoutParams(
-            0,dp(52),1f);
-        klp.setMargins(dp(8),0,0,0); brow.addView(keluar,klp);
-        banner.addView(brow);
         chatBox.addView(banner);
         if(tempBar339!=null) tempBar339.setVisibility(View.VISIBLE);
         resetSessionSegar();
@@ -936,8 +943,24 @@ public class MainActivity extends Activity {
         setMeta("Chat sementara aktif — tidak disimpan.");
         refreshChatBar(); updateSendEnabled();
     }
-    private void keluarChatSementara339(boolean sesudahSimpan){
+    private void tutupSementara342(){
+        if(!chatSementara339) return;
+        batalChat342();
+        clearAttachment();
+        if(input!=null) input.setText(""); // watcher still sees temporary mode
         chatSementara339=false;
+        if(!terkunci330()) getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        if(input!=null){
+            input.setImeOptions(input.getImeOptions()
+                &~android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            input.setText(drafNormal342);
+            input.setSelection(input.length());
+        }
+        drafNormal342="";
+        if(tempBar339!=null) tempBar339.setVisibility(View.GONE);
+    }
+    private void keluarChatSementara339(boolean sesudahSimpan){
+        tutupSementara342();
         pesanSementara339.clear();
         promptUlang339="";
         if(tempBar339!=null) tempBar339.setVisibility(View.GONE);
@@ -954,14 +977,20 @@ public class MainActivity extends Activity {
         refreshChatBar(); updateSendEnabled();
     }
     private void simpanChatSementara339(){
+        if(chatLocalBusy||flowChatBusy||pendingChatGen342>=0){
+            Toast.makeText(this,"Tunggu jawaban selesai atau ketuk Stop dulu.",Toast.LENGTH_SHORT).show();
+            return;
+        }
         String[] r;
         synchronized(storeLock){
             r=Logic.simpanChatSementara339(percakapanJson(),
                 new java.util.ArrayList<>(pesanSementara339),
                 System.currentTimeMillis(),Logic.nowStr());
-            if(!r[1].isEmpty())
-                dashPrefs().edit().putString("percakapan",r[0])
-                    .putString("percakapan_aktif",r[1]).commit();
+            if(!r[1].isEmpty()&&!dashPrefs().edit()
+                    .putString("percakapan",r[0]).putString("percakapan_aktif",r[1]).commit()){
+                Toast.makeText(this,"Gagal menyimpan. Chat sementara tetap terbuka.",Toast.LENGTH_LONG).show();
+                return;
+            }
         }
         if(r[1].isEmpty()){
             Toast.makeText(this,"Belum ada pesan untuk disimpan.",
@@ -1006,6 +1035,12 @@ public class MainActivity extends Activity {
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titles.addView(sub);
         headerRow.addView(titles,new LinearLayout.LayoutParams(0,-2,1f));
+        TextView sesuaikan342=tv("⚙",24,TEXT,true);
+        sesuaikan342.setGravity(Gravity.CENTER);
+        sesuaikan342.setContentDescription("Buka Sesuaikan RusaAi");
+        sesuaikan342.setBackground(round(SURFACE2,Logic.RADIUS_PIL_327,0));
+        sesuaikan342.setOnClickListener(v->showPanel("Sesuaikan"));
+        headerRow.addView(sesuaikan342,new LinearLayout.LayoutParams(dp(48),dp(48)));
         headerRow.setContentDescription("Profil RusaAi");
         headerRow.setOnClickListener(v->showPanel("Profil"));
         header.addView(headerRow);
@@ -1014,7 +1049,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams irlp=new LinearLayout.LayoutParams(-1,-2);
         irlp.setMargins(0,dp(8),0,0); indikatorRow.setLayoutParams(irlp);
         indikatorStatus=new TextView[3];
-        String[] indikatorAwal={"Lokal Siap","Colab belum tersambung",
+        String[] indikatorAwal={"Model belum dimuat","Colab belum tersambung",
             "Pekerjaan 0 aktif"};
         for(int i=0;i<3;i++){
             TextView chip=tv(indikatorAwal[i],14,MUTED,true);
@@ -1181,10 +1216,10 @@ public class MainActivity extends Activity {
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100); progress.setProgress(0);
         progressCard.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));
-        deviceInfo=tv("Model lokal Qwen2.5-0.5B terbundel di APK, jalan di chipset HP ini.\n"+deviceProfile(),16,MUTED,false); deviceInfo.setPadding(0,dp(8),0,0);
+        deviceInfo=tv("Model lokal Qwen2.5-0.5B · diproses di chipset HP ini.\n"+deviceProfile(),16,MUTED,false); deviceInfo.setPadding(0,dp(8),0,0);
         deviceInfo.setVisibility(View.GONE);
         Button techDetail=smallBtn("Detail",()->{
-            deviceInfo.setText("Model lokal Qwen2.5-0.5B terbundel di APK, jalan di chipset HP ini.\n"+deviceProfile()
+            deviceInfo.setText("Model lokal Qwen2.5-0.5B · diproses di chipset HP ini.\n"+deviceProfile()
                 +(modelDetail.isEmpty()?"":"\nDetail: "+modelDetail));
             deviceInfo.setVisibility(deviceInfo.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE); });
         modelRetryBtn=smallBtn("Coba lagi",()->{
@@ -1266,6 +1301,7 @@ public class MainActivity extends Activity {
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
         inputRow.setGravity(Gravity.CENTER_VERTICAL);
         input=new EditText(this);
+        input.setSaveEnabled(false); // persist only through the guarded draft path
         input.setHint("Tulis pesan…"); input.setHintTextColor(MUTED);
         input.setTextColor(TEXT); input.setTextSize(Logic.TEKS_ISI_327); input.setBackground(null);
         input.setMinLines(1); input.setMaxLines(4);
@@ -1358,7 +1394,7 @@ public class MainActivity extends Activity {
         // Nav bawah seperti web
         LinearLayout nav=new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundColor(SURFACE); nav.setPadding(0,dp(8),0,dp(12));
-        String[][] items={{"○","Beranda"},{"◐","Chat"},{"▤","Ingatan"},{"✓","Kerja"}};
+        String[][] items={{"○","Beranda"},{"◐","Chat"},{"▤","Ingatan"},{"✓","Aktivitas"}};
         String[] pages={"Beranda","Chat","Ingatan","Kerja"};
         navIcons=new TextView[items.length]; navLabels=new TextView[items.length];
         for(int i=0;i<items.length;i++){
@@ -1377,7 +1413,25 @@ public class MainActivity extends Activity {
             nav.addView(it,new LinearLayout.LayoutParams(0,-2,1f));
         }
         root.addView(nav);
+        // Android 15 edge-to-edge: respect system bars, cutouts and IME.
+        final View root342=root;
+        if(Build.VERSION.SDK_INT>=35){
+            root342.setOnApplyWindowInsetsListener((view,insets)->{
+                android.graphics.Insets bars=insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                    |android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime=insets.getInsets(android.view.WindowInsets.Type.ime());
+                view.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
+                return insets;
+            });
+        }
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(SURFACE);
+        getWindow().getDecorView().setSystemUiVisibility(BG==0xFF0D0D0D?0:
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);
+        if(Build.VERSION.SDK_INT>=35) root342.requestApplyInsets();
         restorePairCode(); restoreDraftCart();
         String draf=dashPrefs().getString("draf_chat","");
         if(draf!=null&&!draf.isEmpty()){ input.setText(draf); input.setSelection(draf.length()); }
@@ -1897,7 +1951,7 @@ public class MainActivity extends Activity {
             currentPage="Chat"; currentPanel="Chat";
             tabsBar.setVisibility(View.GONE);
             flowCard.setVisibility(flowMode?View.VISIBLE:View.GONE);
-            progressCard.setVisibility(flowMode?View.GONE:View.VISIBLE);
+            progressCard.setVisibility(!flowMode&&(modelGagal||modelMemuat)?View.VISIBLE:View.GONE);
             scroll.setVisibility(View.VISIBLE);
             if(chatBar!=null) chatBar.setVisibility(View.VISIBLE);
             refreshChatBar();
@@ -1966,6 +2020,13 @@ public class MainActivity extends Activity {
                 ||"Sesuaikan".equals(currentPanel)){
             showPage("Beranda"); return; }
         if("Percakapan".equals(currentPanel)){ showPage("Chat"); return; }
+        if(chatSementara339&&"Chat".equals(currentPage)){
+            new AlertDialog.Builder(this).setTitle("Tutup chat sementara?")
+                .setMessage("Pesan sementara akan hilang dan tidak disimpan.")
+                .setPositiveButton("Tutup",(d,w)->keluarChatSementara339(false))
+                .setNegativeButton("Batal",null).show();
+            return;
+        }
         if("Chat".equals(currentPage)||"Ingatan".equals(currentPanel)
                 ||"Kerja".equals(currentPanel)||"Worker".equals(currentPanel)){
             showPage("Beranda"); return;
@@ -2146,6 +2207,7 @@ public class MainActivity extends Activity {
     // ===== 3.22 performa: catatan nyata, cache, muat-lepas model =====
     private void catatPerf(String fitur,long ms,boolean ok,int retry,
             boolean cacheHit,String jalur){
+        if(!Logic.bolehSimpan342(chatSementara339)) return;
         synchronized(storeLock){
             dashPrefs().edit().putString("perf_log",Logic.perfCatat(
                 dashPrefs().getString("perf_log","[]"),fitur,ms,ok,retry,
@@ -5712,7 +5774,7 @@ public class MainActivity extends Activity {
     /** Kondisi kosong Chat: panduan mulai cepat — contoh tugas
      *  siap pakai (ketuk mengisi kotak tulis) + Colab bahasa awam. */
     private LinearLayout buatKartuSambutan(){
-        LinearLayout welcome=card("Halo, Tuan Muda.",
+        LinearLayout welcome=card("Halo, ada yang bisa saya bantu?",
             "Tulis pesan di bawah seperti ngobrol biasa, atau ketuk "
             +"contoh tugas ini untuk mengisi kotak tulis:");
         for(String ex:Logic.contohTugas328()){
@@ -5749,14 +5811,16 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         chatBarJudul=tv("Percakapan",Logic.TEKS_ISI_327,TEXT,true);
         chatBarJudul.setSingleLine(true);
-        row.addView(chatBarJudul,new LinearLayout.LayoutParams(0,-2,1f));
+        chatBarJudul.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.addView(chatBarJudul,new LinearLayout.LayoutParams(-1,-2));
+        row.setPadding(0,dp(4),0,0);
         Button baru=smallBtn("＋ Baru",()->percakapanBaru327());
         baru.setContentDescription("Percakapan baru, mulai dari nol");
-        row.addView(baru,new LinearLayout.LayoutParams(-2,dp(48)));
+        row.addView(baru,new LinearLayout.LayoutParams(0,dp(48),1f));
         Button riwayat=smallBtn("Riwayat",()->showPanel("Percakapan"));
         riwayat.setContentDescription("Riwayat percakapan terpisah");
         LinearLayout.LayoutParams rlp=
-            new LinearLayout.LayoutParams(-2,dp(48));
+            new LinearLayout.LayoutParams(0,dp(48),1f);
         rlp.setMargins(dp(8),0,0,0);
         row.addView(riwayat,rlp);
         Button sementara=smallBtn("◐ Sementara",
@@ -5766,7 +5830,7 @@ public class MainActivity extends Activity {
         sementara.setContentDescription(
             "Chat sementara: tidak disimpan ke riwayat/ingatan");
         LinearLayout.LayoutParams slp339=new LinearLayout
-            .LayoutParams(-2,dp(48));
+            .LayoutParams(0,dp(48),1f);
         slp339.setMargins(dp(8),0,0,0);
         row.addView(sementara,slp339);
         bar.addView(row);
@@ -5801,7 +5865,7 @@ public class MainActivity extends Activity {
         row2.addView(sesuaikanChip,sclp);
         bar.addView(row2);
         tempBar339=new LinearLayout(this);
-        tempBar339.setOrientation(LinearLayout.HORIZONTAL);
+        tempBar339.setOrientation(LinearLayout.VERTICAL);
         tempBar339.setGravity(Gravity.CENTER_VERTICAL);
         tempBar339.setBackground(round(SURFACE2,
             Logic.RADIUS_ISIAN_327,BORDER));
@@ -5812,18 +5876,20 @@ public class MainActivity extends Activity {
         tempBar339.setLayoutParams(tblp);
         TextView tempLbl=tv("◐ Chat sementara — tidak disimpan",
             15,TEXT,true);
-        tempBar339.addView(tempLbl,
-            new LinearLayout.LayoutParams(0,-2,1f));
+        tempBar339.addView(tempLbl,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout tempActions342=new LinearLayout(this);
+        tempActions342.setOrientation(LinearLayout.HORIZONTAL);
+        tempBar339.addView(tempActions342);
         Button tempSimpan=smallBtn("Simpan chat",
             ()->simpanChatSementara339());
-        tempBar339.addView(tempSimpan,
-            new LinearLayout.LayoutParams(-2,dp(48)));
+        tempActions342.addView(tempSimpan,
+            new LinearLayout.LayoutParams(0,dp(48),1f));
         Button tempKeluar=smallBtn("Keluar",
             ()->keluarChatSementara339(false));
         LinearLayout.LayoutParams tklp=new LinearLayout
-            .LayoutParams(-2,dp(48));
+            .LayoutParams(0,dp(48),1f);
         tklp.setMargins(dp(8),0,0,0);
-        tempBar339.addView(tempKeluar,tklp);
+        tempActions342.addView(tempKeluar,tklp);
         tempBar339.setVisibility(View.GONE);
         bar.addView(tempBar339);
         TextView subChat=tv(Logic.subjudulTab328("Chat"),
@@ -5864,6 +5930,7 @@ public class MainActivity extends Activity {
     /** Percakapan baru/reset konteks dari nol. Ingatan, kasir, jadwal,
      *  hasil, dan percakapan lama TIDAK dihapus. */
     private void percakapanBaru327(){
+        if(chatSementara339){ keluarChatSementara339(false); return; }
         if(cfgBool340("chatBaruSementara",false)){
             showPage("Chat");
             masukChatSementara339();
@@ -5880,8 +5947,7 @@ public class MainActivity extends Activity {
                         .putString("percakapan_aktif",r[1])
                         .remove("draf_chat").commit();
                 }
-                chatGenId++; chatLocalBusy=false; flowChatBusy=false;
-                generating=false; currentAssistant=null;
+                batalChat342();
                 clearAttachment();
                 if(input!=null) input.setText("");
                 chatBox.removeAllViews();
@@ -5897,11 +5963,11 @@ public class MainActivity extends Activity {
     /** Buka percakapan lama: putar ulang gelembungnya, konteks model
      *  disegarkan, data lain tidak berubah. */
     private void bukaPercakapan327(String id){
+        if(chatSementara339){ tutupSementara342(); pesanSementara339.clear(); promptUlang339=""; }
         java.util.List<String[]> pesan=
             Logic.pesanPercakapan327(percakapanJson(),id);
         dashPrefs().edit().putString("percakapan_aktif",id).commit();
-        chatGenId++; chatLocalBusy=false; flowChatBusy=false;
-        generating=false; currentAssistant=null;
+        batalChat342();
         chatBox.removeAllViews();
         memutarUlangChat=true;
         try{
@@ -9746,7 +9812,11 @@ public class MainActivity extends Activity {
 
     private void setStatus(String s){ runOnUiThread(()->status.setText(s)); }
     private void updateProgress(int p){ runOnUiThread(()->progress.setProgress(p)); }
-    private void showProgress(boolean show){ runOnUiThread(()->progress.setVisibility(show?View.VISIBLE:View.GONE)); }
+    private void showProgress(boolean show){ runOnUiThread(()->{
+        progress.setVisibility(show?View.VISIBLE:View.GONE);
+        if(progressCard!=null) progressCard.setVisibility(!flowMode&&"Chat".equals(currentPage)
+            &&(show||modelGagal)?View.VISIBLE:View.GONE);
+    }); }
     private void setMeta(String s){ runOnUiThread(()->meta.setText(s)); }
     private void scrollDown(){ scroll.post(()->scroll.fullScroll(ScrollView.FOCUS_DOWN)); }
 
@@ -9787,8 +9857,7 @@ public class MainActivity extends Activity {
                     Toast.makeText(this,"Sedang menjawab — "
                         +"ketuk Stop dulu.",Toast.LENGTH_SHORT)
                         .show(); return; }
-                if(promptUlang339==null
-                        ||promptUlang339.isEmpty()){
+                if(!Logic.bolehUlang342(promptUlang339,jawabanUlang342,isi,genUlang342,chatGenId)){
                     Toast.makeText(this,"Jawaban ini hasil "
                         +"perintah/data, tidak dibuat ulang agar "
                         +"tidak menggandakan tindakan.",
@@ -9906,6 +9975,10 @@ public class MainActivity extends Activity {
             +"\n"+pilihan[1]+"\n"+Logic.labelStatusModel(modelState);
     }
     private void setMode(boolean flow){
+        if(!Logic.bolehSambungan342(chatSementara339,flow)){
+            Toast.makeText(this,"Chat sementara hanya di HP ini. Keluar dulu untuk memakai sambungan.",Toast.LENGTH_LONG).show();
+            return;
+        }
         flowMode=flow;
         tabLocal.setText(flow?"Di HP ini":"● Di HP ini");
         tabFlow.setText(flow?"● Sambungan":"Sambungan");
@@ -9913,7 +9986,7 @@ public class MainActivity extends Activity {
         tabLocal.setBackground(round(flow?BG:SURFACE,Logic.RADIUS_PIL_327,flow?BORDER:ACCENT));
         tabFlow.setBackground(round(flow?SURFACE:BG,Logic.RADIUS_PIL_327,flow?ACCENT:BORDER));
         flowCard.setVisibility(flow?View.VISIBLE:View.GONE);
-        progressCard.setVisibility(flow?View.GONE:View.VISIBLE);
+        progressCard.setVisibility(!flow&&(modelGagal||modelMemuat)?View.VISIBLE:View.GONE);
         modeChip.setText(Logic.modeLabel(flow));
         modeChip.setContentDescription(Logic.modeLabel(flow));
         updateSendEnabled();
@@ -10046,7 +10119,7 @@ public class MainActivity extends Activity {
                     });
                 }
             if(headerSub!=null) headerSub.setText(handleAsisten()+" · "
-                +(flowMode?"Sambungan (tambahan)":"Di HP ini · gratis"));
+                +(chatSementara339?"Chat sementara · hanya HP":flowMode?"Sambungan (tambahan)":"Di HP ini · gratis"));
         });
     }
     /** Alamat sambungan apa adanya; tidak valid = error jelas, bukan diganti diam-diam. */
@@ -10379,6 +10452,10 @@ public class MainActivity extends Activity {
         });
     }
     private void sendFlow(String display,String q,String auditId){
+        if(chatSementara339){
+            auditHasil(auditId,"Ditolak: chat sementara tidak boleh kirim ke luar");
+            return;
+        }
         flowChatBusy=true; generating=true; updateSendEnabled();
         final long gen=++chatGenId;
         addUser(display); currentAssistant=addAssistant(
@@ -10451,11 +10528,9 @@ public class MainActivity extends Activity {
                     salinAssetModel(f);
                     dariAsset=true;
                 }catch(Exception assetErr){
-                    // Asset gagal: jalur unduh lama tetap cadangan.
-                    modelDetail="asset model gagal ("+assetErr.getMessage()
-                        +"); memakai unduhan cadangan";
-                    setStatus("Mengunduh sekali saja…");
-                    download(f);
+                    // No silent network fallback: external transfer/download must be
+                    // a separate explicit action. Production builds verify bundled model.
+                    throw new IllegalStateException("Model terbundel tidak tersedia atau rusak; gunakan APK dengan model terverifikasi.",assetErr);
                 }
                 if(dariAsset) modelDetail="model terbundel tersalin dari APK";
             }
@@ -10467,7 +10542,7 @@ public class MainActivity extends Activity {
                 modelGagal=true; modelMemuat=false;
                 modelState=Logic.statusModelBerikut(modelState,"muat-gagal");
                 catatPerf("Siapkan asisten",0,false,0,false,"model");
-                pendingChatDisplay=""; pendingChatQ="";
+                runOnUiThread(this::gagalPending342);
                 modelDetail="checksum model tidak cocok; file rusak dihapus";
                 String[] pmR=Logic.pesanErrorSederhana("checksum tidak cocok");
                 setStatus(pmR[0]);
@@ -10515,20 +10590,18 @@ public class MainActivity extends Activity {
                 addAssistant("Halo! Saya siap dipakai di HP ini. Silakan bertanya, atau tulis \"ingat: ...\" agar saya mengingat sesuatu.");
             }
             // Pesan bebas yang menunggu pemuatan kini dikirim.
-            if(!pendingChatQ.isEmpty()){
-                final String pd=pendingChatDisplay, pq=pendingChatQ;
-                pendingChatDisplay=""; pendingChatQ="";
-                runOnUiThread(()->sendLocal(pd,pq));
-            }
+            runOnUiThread(()->{
+                if(!Logic.generasiAktif342(pendingChatGen342,chatGenId)||pendingChatQ.isEmpty()) return;
+                String pd=pendingChatDisplay,pq=pendingChatQ;
+                pendingChatDisplay=""; pendingChatQ=""; pendingChatGen342=-1;
+                sendLocal(pd,pq);
+            });
             runOnUiThread(this::tryRunQueues);
         } catch (Exception e) {
             modelGagal=true; modelMemuat=false;
             modelState=Logic.statusModelBerikut(modelState,"muat-gagal");
             catatPerf("Siapkan asisten",0,false,0,false,"model");
-            if(!pendingChatQ.isEmpty()){
-                pendingChatDisplay=""; pendingChatQ="";
-                addAssistant("Belum terjawab: asisten bahasa bebas belum siap. Perintah cepat tetap bisa dipakai; ketuk Coba lagi di kartu atas.");
-            }
+            runOnUiThread(this::gagalPending342);
             modelDetail=e.getClass().getSimpleName()+": "+e.getMessage();
             String[] pmE=Logic.pesanErrorSederhana(modelDetail);
             setStatus(pmE[0]);
@@ -10548,8 +10621,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void gagalPending342(){
+        if(!Logic.generasiAktif342(pendingChatGen342,chatGenId)) return;
+        String draf=pendingChatDisplay;
+        batalChat342();
+        if(input!=null&&input.length()==0&&!draf.isEmpty()){
+            input.setText(draf); input.setSelection(input.length());
+        }
+        setMeta("Belum terjawab: model belum siap. Draf dipulihkan.");
+        updateSendEnabled();
+    }
     private void newSession() {
-        String[] lvl=Logic.levelKekuatan339(kekuatan339());
+        String[] lvl=Logic.levelKekuatan339(kekuatanEfektif340());
         LlmInferenceSession.LlmInferenceSessionOptions so =
             LlmInferenceSession.LlmInferenceSessionOptions.builder()
                 .setTopK(Integer.parseInt(lvl[7]))
@@ -10619,8 +10702,9 @@ public class MainActivity extends Activity {
 
     private void onSend() {
         if(chatLocalBusy||flowChatBusy){ // tombol ■ = batalkan, hasil diabaikan
-            chatGenId++; chatLocalBusy=false; flowChatBusy=false; generating=false;
             if(currentAssistant!=null) currentAssistant.setText("Dibatalkan.");
+            batalChat342();
+            resetSessionSegar();
             setMeta("Stop — dibatalkan. Jawaban yang datang "
                 +"sesudah ini diabaikan.");
             updateSendEnabled(); return;
@@ -10629,7 +10713,7 @@ public class MainActivity extends Activity {
         if (q.isEmpty()) return;
         if(!"Chat".equals(currentPage)) showPage("Chat");
         if (dispatchPrompt(q)){ input.setText("");
-            dashPrefs().edit().remove("draf_chat").apply(); }
+            if(Logic.bolehSimpan342(chatSementara339)) dashPrefs().edit().remove("draf_chat").apply(); }
     }
     /** Simpan hasil pipeline yang VERIFIED (satu Editor commit) + verifier
      *  baca ulang dari penyimpanan sebelum dinyatakan berhasil ke pengguna. */
@@ -11125,15 +11209,16 @@ public class MainActivity extends Activity {
             clearAttachment();
             return true;
         }
+        if(chatSementara339) return kirimBahasaBebas342(q);
         boolean adaLampiran=!attachmentName.isEmpty();
         String catatanLampiran=adaLampiran
             ?"\n(Lampiran "+attachmentName+" tidak ikut perintah ini dan sudah dilepas.)":"";
         // 3.38: perintah @mcp / tempel URL MCP sebelum pipeline,
         // agar URL tidak masuk model dan kunci tidak tercatat.
-        if(perintahMcpChat338(q)) return true;
+        if(Logic.bolehTindakan342(chatSementara339)&&perintahMcpChat338(q)) return true;
         // Pipeline intent deterministik diparse DULU, walau ada lampiran.
         // Di luar allowlist = obrolan biasa, diteruskan ke model/@mention.
-        if(dispatchPipeline(q,catatanLampiran)) return true;
+        if(Logic.bolehTindakan342(chatSementara339)&&dispatchPipeline(q,catatanLampiran)) return true;
         if(q.equals("@agent-orchestrator")||q.startsWith("@agent-orchestrator ")
                 ||q.startsWith("@agent-orchestrator\n")){
             String tugas=q.substring("@agent-orchestrator".length()).trim();
@@ -11263,6 +11348,9 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Sedang menjawab — ketuk ■ untuk membatalkan",Toast.LENGTH_SHORT).show();
             return false;
         }
+        return kirimBahasaBebas342(q);
+    }
+    private boolean kirimBahasaBebas342(String q){
         String display=q, full=q;
         if(!attachmentText.isEmpty()){
             int cap=flowMode?20000:Integer.parseInt(
@@ -11274,7 +11362,7 @@ public class MainActivity extends Activity {
         } else if(!attachmentName.isEmpty()){
             display=q+"\n📎 "+attachmentName+" (isi tidak dibaca: bukan teks)";
         }
-        if(flowMode){
+        if(flowMode&&!chatSementara339){
             try{ flowBase(); }
             catch(Exception e){
                 Toast.makeText(this,"Alamat sambungan tidak valid. Periksa di Detail.",
@@ -11303,6 +11391,10 @@ public class MainActivity extends Activity {
                     input.setSelection(qTetap.length());
                     setMeta("Kiriman ke Colab ditolak. Draf Anda tetap di kotak tulis."); },
                 auditId->{
+                    if(chatSementara339){
+                        auditHasil(auditId,"Ditolak: chat sementara aktif");
+                        return;
+                    }
                     promptUlang339=qTetap;
                     saveHistory(qTetap); catatPesanTerkirim(qTetap);
                     sendFlow(displayTetap,payload[0],auditId);
@@ -11316,12 +11408,15 @@ public class MainActivity extends Activity {
             // dikirim begitu siap. Perintah cepat tidak pernah menunggu.
             saveHistory(q); catatPesanTerkirim(q);
             pendingChatDisplay=display; pendingChatQ=full;
-            showPage("Chat"); addUser(display);
-            addAssistant(modelGagal
+            pendingChatGen342=++chatGenId;
+            chatLocalBusy=true; generating=true;
+            showPage("Chat");
+            setMeta(modelGagal
                 ?"Asisten bahasa bebas belum siap. Saya coba siapkan lagi; pesan Anda menunggu. Perintah cepat tetap bisa dipakai."
                 :"Menyiapkan asisten bahasa bebas\u2026 pesan Anda menunggu dan akan dikirim begitu siap. Perintah cepat tetap bisa dipakai.");
             modelGagal=false;
             pastikanModelDimuat("pesan bebas");
+            updateSendEnabled();
             clearAttachment();
             return true;
         }
@@ -11356,13 +11451,8 @@ public class MainActivity extends Activity {
             +Logic.instruksiEmoji340(
                 cfgStr340("emojiMode","sedikit"))+" "
             +lvl339[8]+" "
-            +"Bila pengguna meminta tindakan atas data toko/jadwal/ingatan, balas HANYA "
-            +"isian sempit {\"intent\":\"<maksud>\",\"slot\":\"<perintah asli pengguna>\"} "
-            +"tanpa teks lain; maksud hanya dari daftar: laporan-kasir, stok-menipis, "
-            +"stok-semua, ringkasan-hari-ini, jadwal-berikutnya, tanya-stok, tanya-harga, "
-            +"cari-ingatan, hitung-kasir, hitung-angka, simpan-ingatan, catat-penjualan, "
-            +"ubah-stok, ubah-harga, tambah-produk, catat-pengeluaran, tambah-jadwal, "
-            +"ubah-jadwal, tandai-selesai. Selain itu jawab biasa."
+            +"Bila pengguna meminta tindakan atas data toko/jadwal/ingatan, jelaskan bahwa perintah langsung diperlukan. Jangan mengaku sudah melakukan tindakan. "
+            +(sementara341?"Ini chat sementara: jangan akses ingatan lama atau menjalankan tindakan. ":"")
             +konteks[0];
         final String penanda=konteks[1];
         String prompt="<|im_start|>system\n"+sistem+"<|im_end|>\n"
@@ -11393,22 +11483,29 @@ public class MainActivity extends Activity {
                         if(pertama){
                             firstMs[0]=System.currentTimeMillis()-t0;
                             final String awal=partial;
-                            runOnUiThread(()->{ if(currentAssistant!=null)
+                            runOnUiThread(()->{ if(gen==chatGenId&&currentAssistant!=null)
                                 currentAssistant.setText(awal); scrollDown(); });
-                        } else if(partial!=null) appendAssistant(partial);
+                        } else if(partial!=null){
+                            runOnUiThread(()->{ if(gen==chatGenId&&currentAssistant!=null)
+                                currentAssistant.append(partial); scrollDown(); });
+                        }
                         if(partial!=null){ chars[0]+=partial.length();
                             penuh.append(partial); }
                         if(!done&&chars[0]>Logic.capKarakter340(
                                 panjang340())){
-                            chatGenId++; chatLocalBusy=false;
+                            final long genPotong=++chatGenId; chatLocalBusy=false;
                             generating=false;
                             final String potong=Logic
                                 .potongJawaban340(
                                     penuh.toString(),
                                     panjang340())[0];
                             runOnUiThread(()->{
-                                if(currentAssistant!=null)
+                                if(genPotong!=chatGenId) return;
+                                if(currentAssistant!=null){
                                     currentAssistant.setText(potong);
+                                    catatPesan327("asisten",potong);
+                                    tambahAksiKeGelembung339(currentAssistant);
+                                }
                                 setMeta("Jawaban dipotong sesuai "
                                     +"Panjang jawaban: "
                                     +Logic.labelPanjang340(
@@ -11435,42 +11532,18 @@ public class MainActivity extends Activity {
                             // validator sempit dulu, lalu pipeline penuh
                             // (validator+izin+antrean). Tidak dieksekusi
                             // langsung dari teks model.
-                            if(teksPenuh.startsWith("{")
-                                    &&teksPenuh.contains("\"intent\"")){
-                                String[] v=Logic.validasiUsulanModelJson(teksPenuh);
-                                if("ok".equals(v[0])
-                                        &&v[1].equals(Logic.usulanIntent(v[2])[0])){
-                                    String[] r=jalankanPipelineHp(v[2],
-                                        "model-"+System.currentTimeMillis(),false);
-                                    if("REVIEW".equals(r[0])){
-                                        antrekanReview(v[2],r);
-                                        runOnUiThread(()->{ if(currentAssistant!=null)
-                                            currentAssistant.setText(
-                                                "Usulan asisten perlu persetujuan Anda dulu — lihat daftar persetujuan di Profil. Belum ada data yang diubah."); });
-                                    }else if("VERIFIED".equals(r[0])
-                                            &&!simpanHasilPipeline(r)){
-                                        runOnUiThread(()->{ if(currentAssistant!=null)
-                                            currentAssistant.setText(
-                                                "Hasilnya belum terbukti tersimpan saat dibaca ulang, jadi tidak saya klaim berhasil."); });
-                                    }else{
-                                        final String hasil=r[2];
-                                        runOnUiThread(()->{ if(currentAssistant!=null)
-                                            currentAssistant.setText(hasil); });
-                                    }
-                                    catatPerf("Chat di HP ini",
-                                        System.currentTimeMillis()-t0,
-                                        !"ABSTAIN".equals(r[0]),0,false,"model");
-                                }else{
-                                    runOnUiThread(()->{ if(currentAssistant!=null)
-                                        currentAssistant.setText(
-                                            "Usulan asisten tidak lolos pemeriksaan keamanan, jadi tidak saya jalankan. Tulis perintahnya dengan kata yang lebih jelas."); });
-                                    catatPerf("Chat di HP ini",
-                                        System.currentTimeMillis()-t0,
-                                        false,1,false,"model");
-                                }
-                                setMeta("Dijawab di HP ini · "+penanda);
+                            if(teksPenuh.startsWith("{")&&teksPenuh.contains("\"intent\"")){
+                                // Model text is untrusted: only explicit user commands enter the
+                                // deterministic pipeline. A completion cannot create an approval
+                                // request or perform a mutation, even if shaped like tool JSON.
+                                runOnUiThread(()->{ if(gen==chatGenId&&currentAssistant!=null)
+                                    currentAssistant.setText(sementara341
+                                        ?"Chat sementara tidak menjalankan tindakan atau membuka data lama."
+                                        :"Saya tidak menjalankan usulan tindakan dari model. Tulis perintah yang ingin dilakukan secara langsung agar dapat diperiksa."); });
+                                setMeta("Usulan model tidak dijalankan.");
+                                catatPerf("Chat di HP ini",System.currentTimeMillis()-t0,false,0,false,"model");
                             }else if(chars[0]==0){
-                                runOnUiThread(()->{ if(currentAssistant!=null)
+                                runOnUiThread(()->{ if(gen==chatGenId&&currentAssistant!=null)
                                     currentAssistant.setText("Belum terjawab: asisten menjawab kosong. Coba lagi dengan kata lain."); });
                                 setMeta("Belum terjawab.");
                             }else{
@@ -11486,7 +11559,11 @@ public class MainActivity extends Activity {
                                     false,0,false,"model");
                             // 3.27: catat jawaban final ke percakapan.
                             runOnUiThread(()->{
-                                if(currentAssistant!=null){
+                                if(gen==chatGenId&&currentAssistant!=null){
+                                    if(!teksPenuh.startsWith("{")&&chars[0]>0){
+                                        jawabanUlang342=currentAssistant.getText().toString();
+                                        genUlang342=gen;
+                                    }else{ jawabanUlang342=""; genUlang342=-1; }
                                     catatPesan327("asisten",
                                         currentAssistant.getText()
                                             .toString());
@@ -11544,7 +11621,8 @@ public class MainActivity extends Activity {
         stopWizardTick(); stopMascot();
         dashPrefs().edit().putLong("terakhir_dibuka_ms",System.currentTimeMillis()).apply();
         saveCart();
-        if(input!=null) dashPrefs().edit().putString("draf_chat",input.getText().toString()).apply();
+        if(input!=null&&Logic.bolehSimpan342(chatSementara339))
+            dashPrefs().edit().putString("draf_chat",input.getText().toString()).apply();
         super.onPause();
     }
 
@@ -12492,7 +12570,7 @@ public class MainActivity extends Activity {
     private void sembunyiKunci330(){
         if(kunciOverlay330!=null)
             kunciOverlay330.setVisibility(View.GONE);
-        getWindow().clearFlags(
+        if(!chatSementara339) getWindow().clearFlags(
             android.view.WindowManager.LayoutParams.FLAG_SECURE);
         terakhirSentuh330=System.currentTimeMillis();
         pergiMs330=0;
@@ -13839,6 +13917,8 @@ public class MainActivity extends Activity {
         try{ if(pembacaSuara!=null){ pembacaSuara.stop(); pembacaSuara.shutdown(); } }
         catch(Exception ignored){}
         if(modelIdleTick!=null) modelIdleHandler.removeCallbacks(modelIdleTick);
+        batalChat342();
+        pesanSementara339.clear();
         super.onDestroy();
         exec.execute(() -> { if (session != null) session.close(); if (llm != null) llm.close(); });
     }
@@ -13848,8 +13928,16 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.41";
-    static final int VERSION_CODE=53;
+    static final String VERSI="3.42";
+    static final int VERSION_CODE=54;
+    static boolean bolehSimpan342(boolean sementara){ return !sementara; }
+    static boolean bolehTindakan342(boolean sementara){ return !sementara; }
+    static boolean bolehSambungan342(boolean sementara,boolean mintaFlow){ return !sementara||!mintaFlow; }
+    static boolean generasiAktif342(long pending,long aktif){ return pending>=0&&pending==aktif; }
+    static boolean bolehUlang342(String prompt,String jawaban,String dipilih,long gen,long aktif){
+        return prompt!=null&&!prompt.trim().isEmpty()&&jawaban!=null&&!jawaban.isEmpty()
+            &&jawaban.equals(dipilih)&&generasiAktif342(gen,aktif);
+    }
     // ---------- 3.33: Qwen terbundel di APK ----------
     static final String MODEL_ASSET_333="qwen25-05b-q8.task";
     static final long MODEL_UKURAN_333=546660344L;

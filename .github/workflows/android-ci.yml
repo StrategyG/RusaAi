@@ -1,0 +1,33 @@
+name: Android on-device CI
+on:
+  push:
+    branches: ["feat/rusaai-ondevice-*", "dot/ondevice-*"]
+    paths: ["android-ondevice/**", ".github/workflows/android-ci.yml"]
+  pull_request:
+    paths: ["android-ondevice/**", ".github/workflows/android-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-debug:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-ondevice
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Test JVM
+        run: bash test/run-jvm.sh
+      - name: Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build debug source-only (no production model/RAG/signing)
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Lint
+        run: gradle --no-daemon :app:lintDebug

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Compiles actual pure Logic source from MainActivity without fake Android stubs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+OUT="$(mktemp -d)"
+trap 'rm -rf "$OUT"' EXIT
+python3 - "$OUT/Logic.java" <<'PY'
+import pathlib,sys
+s=pathlib.Path('app/src/main/java/id/rusaai/ondevice/MainActivity.java').read_text()
+imports='\n'.join(x for x in s.splitlines() if x.startswith(('import java.','import javax.')))
+pathlib.Path(sys.argv[1]).write_text('package id.rusaai.ondevice;\n'+imports+'\n'+s[s.index('class Logic {'):])
+PY
+JAVAC="${JAVA_HOME:+$JAVA_HOME/bin/}javac"
+JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+"$JAVAC" -encoding UTF-8 -d "$OUT" "$OUT/Logic.java" \
+  app/src/main/java/id/rusaai/ondevice/StatistikPemakaian.java \
+  test/LogicTest.java test/StatistikPemakaianTest.java test/ReleaseAssetsTest.java
+if [[ "${1:-}" == "--verify-assets" ]]; then
+  "$JAVA" -cp "$OUT" id.rusaai.ondevice.ReleaseAssetsTest app/src/main/assets
+else
+  "$JAVA" -cp "$OUT" id.rusaai.ondevice.LogicTest
+  "$JAVA" -cp "$OUT" id.rusaai.ondevice.StatistikPemakaianTest
+fi

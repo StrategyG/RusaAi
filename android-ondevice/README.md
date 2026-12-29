@@ -16,6 +16,58 @@ lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.
 - Syarat: Android 8+ (API 26), CPU arm64, ruang kosong ±1,2 GB (APK 550 MB + salinan model), RAM bebas
   disarankan ≥1,5 GB saat model dimuat.
 
+## 3.42 — kandidat pilot pengalaman seperti Dot (29 Des 2026)
+
+**Status: BELUM READY PRODUCTION.** Basis persis branch APK 3.41,
+bukan control plane Python pada main. Tidak ada migrasi ke cloud,
+perubahan model, atau pengaktifan tool eksternal otomatis.
+
+- Chat: judul terpisah, tombol Baru/Riwayat/Sementara lebar fleksibel,
+  akses Sesuaikan di header, tab Aktivitas, kartu status model hanya saat
+  memuat/gagal, label chat sementara, insets Android 15, dan ikon rusa
+  vektor cadangan yang dapat dibangun dari sumber tanpa gambar biner.
+- Privasi: chat sementara tidak melewati router perintah, MCP, cache,
+  tool/model action atau Flow; draf normal dipulihkan, draf sementara
+  tidak disimpan saat pause/sistem restore, layar diberi FLAG_SECURE,
+  dan keyboard diminta tidak belajar dari input sementara.
+- Output model tidak boleh mengeksekusi tindakan atau membuat antrean
+  persetujuan sendiri. Gunakan perintah eksplisit pengguna melalui
+  validator dan kebijakan yang sudah ada. Stop/mengganti percakapan
+  membatalkan request yang masih menunggu model, hasil callback lama
+  diabaikan; ulang hanya untuk jawaban bebas terakhir yang cocok.
+- Asset model yang hilang/rusak tidak memicu unduhan diam-diam.
+  Model bundel tetap diverifikasi SHA-256. Trafik HTTP eksternal ditolak;
+  loopback yang memang dikonfigurasi tetap diperbolehkan.
+- Kekuatan sesi mengikuti kekuatan efektif. Statistik tetap metadata
+  lokal, bukan isi chat. Gerbang rilis memeriksa model, pin manifest RAG,
+  seluruh shard, loader, dan konfigurasi tanda tangan milik pemilik.
+  CI Android: uji JVM, build debug/ lint; tidak menerbitkan rilis.
+
+### Bukti dan gerbang production
+
+| Gerbang | Hasil |
+|---|---|
+| Baseline 3.41 (JVM) | 1641 PASS, 0 FAIL; statistik 45/45 |
+| 3.42 (JVM) | 1656 PASS, 0 FAIL; statistik 45/45 |
+| Model publik Qwen | ukuran 546660344 byte dan SHA-256 cocok |
+| Java Android 35 + MediaPipe 0.10.29 | kompilasi sumber berhasil via javac 17 dan aapt2 |
+| Gradle 8.9 assembleDebug | gagal resolve Android Gradle Plugin 8.7.3 di lingkungan Dot (dua percobaan); CI belum dianggap lulus |
+| Gerbang asset produksi | gagal tertutup: manifest RAG v6 resmi belum tersedia |
+| Keystore rilis yang sama dengan 3.41 | belum tersedia; jangan membuat keystore baru untuk upgrade |
+| Instalasi, layar 320/360/412dp, keyboard, TalkBack, tema, Qwen offline, reset/pause/kill, alarm, daya/RAM | belum diuji pada Android ARM64 nyata |
+
+Jalankan `bash test/run-jvm.sh` memakai JDK 17. Untuk rilis, masukkan
+model dan aset RAG resmi ke `app/src/main/assets/`; set
+`RUSAAI_RAG_MANIFEST_SHA256` dari manifest yang disetujui secara independen.
+Konfigurasi tanda tangan melalui environment aman
+`RUSAAI_KEYSTORE`, `RUSAAI_STORE_PASSWORD`, `RUSAAI_KEY_ALIAS`,
+`RUSAAI_KEY_PASSWORD`; jangan salin rahasia ke GitHub/chat.
+`gradle :app:assembleRelease` harus berhenti bila salah satu gate gagal.
+Uji upgrade dari 3.41 dengan sertifikat sama dan backup yang sah sebelum
+publikasi. Jangan menyebut fitur menyerupai Dot yang belum dibuktikan
+sebagai aktif: sandbox/cloud computer/remote integrations tetap opt-in
+atau belum tersedia; tidak ada layanan 24 jam yang dijanjikan.
+
 ## 3.41 — statistik pemakaian lokal, kode Dot di-QC Muse (29 Des 2026)
 User memerintahkan Dot (ChatGPT) melakukan coding untuk APK
 RusaAi. Dot menulis modul StatistikPemakaian.java +
