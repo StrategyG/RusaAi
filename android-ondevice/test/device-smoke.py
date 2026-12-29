@@ -2,7 +2,7 @@
 """Non-destructive UI smoke checks on a dedicated, empty Android test device.
 
 No installation, uninstall, clear-data, account, or network operations.
-Requires an explicitly selected serial and separate test profile with the 3.45.2 pilot.
+Requires an explicitly selected serial and separate test profile with the 3.46 pilot.
 No message is sent. Captures only the ordinary (non-temporary) screens.
 """
 import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
@@ -65,20 +65,20 @@ def self_test():
         else: raise AssertionError("Small target accepted")
     print("UI PARSER: 7/7 PASS (fixtures, not a device test)")
 
-def run(serial, out, ui_emulator=False):
+def run(serial, out, ui_emulator=False, feature_smoke=False):
     adb=["adb","-s",serial]
     def call(*args, timeout=20, binary=False):
         p=subprocess.run(adb+list(args),check=True,timeout=timeout,capture_output=True)
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=59\b",pkg) is not None,"Pilot versionCode 59 not installed")
+    require(re.search(r"\bversionCode=60\b",pkg) is not None,"Pilot versionCode 60 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.45.2-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
+        require("3.46-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
@@ -183,11 +183,82 @@ def run(serial, out, ui_emulator=False):
     wait_for(lambda r:node(r,"Kotak tulis pesan") is not None,"History back did not return to Chat")
     print("PASS: back navigation settings and history")
     print("DEVICE UI SMOKE PASS (subset only; not model, signing, privacy-at-rest, or production certification)")
+    if feature_smoke:
+        require(ui_emulator,"Feature mutation test allowed only on disposable emulator")
+        def wait(label,by="content-desc",seconds=25):
+            return wait_for(lambda r:node(r,label,by) is not None,"Missing feature control: "+label,seconds)
+        def press(label,by="content-desc"):
+            rr=wait(label,by);tap(node(rr,label,by))
+        def approval_or(label,by="text"):
+            rr=wait_for(lambda x:node(x,"Ya, lanjut",by="text") is not None or node(x,label,by) is not None,
+                        "Neither approval nor result: "+label,seconds=30)
+            yes=node(rr,"Ya, lanjut",by="text")
+            if yes is not None:tap(yes)
+            return wait(label,by)
+        # Summary is read-only, no model, and initially has no messages.
+        press("Judul chat, buka ringkasan percakapan")
+        rr=wait_for(lambda r:has(r,"Belum ada pesan dalam percakapan ini."),"Empty summary not shown")
+        press("Tutup","text")
+        print("FEATURE PASS: local empty summary, no model")
+        # Explicit local command creates a synthetic item, not a model job.
+        marker="QC_TINDAK_346"
+        press("Kotak tulis pesan")
+        call("shell","input","text","tindak%slanjut:%s"+marker)
+        press("Kirim")
+        rr=wait_for(lambda r:node(r,"Ya, lanjut",by="text") is not None or has(r,"Tindak lanjut tersimpan di HP"),
+                    "Explicit command did not show approval/result",seconds=30)
+        yes=node(rr,"Ya, lanjut",by="text")
+        if yes is not None:tap(yes)
+        wait_for(lambda r:has(r,"Tindak lanjut tersimpan di HP"),"Create not verified")
+        print("FEATURE PASS: explicit command persisted (no model)")
+        # Hide keyboard then open task list via Activity.
+        call("shell","input","keyevent","4")
+        rr=wait_for(lambda r:node(r,"Buka Aktivitas") is not None,"Activity missing after create")
+        tap(node(rr,"Buka Aktivitas"))
+        press("Buka Tindak lanjut saya")
+        rr=wait_for(lambda r:has(r,marker) and node(r,"Tandai selesai",by="text") is not None,"Created task not in list")
+        screenshot("04-tindak-lanjut.png")
+        tap(node(rr,"Tandai selesai",by="text"))
+        approval_or("Buka kembali")
+        print("FEATURE PASS: task completed in UI")
+        call("shell","am","force-stop","id.rusaai.ondevice")
+        call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+        press("Buka Aktivitas")
+        press("Buka Tindak lanjut saya")
+        rr=wait_for(lambda r:has(r,marker) and node(r,"Buka kembali",by="text") is not None,"Completed task lost after process restart")
+        print("FEATURE PASS: completed task persisted after process restart")
+        tap(node(rr,"Buka kembali",by="text"))
+        rr=approval_or("Tandai selesai")
+        tap(node(rr,"Tandai tertahan",by="text"))
+        approval_or("Buka kembali")
+        print("FEATURE PASS: reopen and blocked status")
+        # Never delete a task without a confirmation; explicitly cancel first.
+        press("Hapus tindak lanjut","text")
+        rr=wait_for(lambda r:has(r,"Hapus tindak lanjut?") and node(r,"Batal",by="text") is not None,"Delete confirmation missing")
+        tap(node(rr,"Batal",by="text"))
+        rr=wait_for(lambda r:has(r,marker) and node(r,"Hapus tindak lanjut",by="text") is not None,"Cancel unexpectedly removed task")
+        tap(node(rr,"Hapus tindak lanjut",by="text"))
+        press("Hapus","text")
+        wait_for(lambda r:has(r,"Belum ada tindak lanjut") and not has(r,marker),"Delete was not verified")
+        print("FEATURE PASS: delete cancel and explicit confirmed delete")
+        # Revisit original chat, summary and quote-to-draft.
+        press("Buka Chat")
+        rr=wait_for(lambda r:node(r,"Judul chat, buka ringkasan percakapan") is not None,"Chat not reopened")
+        press("Judul chat, buka ringkasan percakapan")
+        rr=wait_for(lambda r:has(r,"Cuplikan terbaru") and has(r,marker),"Summary did not use active conversation")
+        press("Tutup","text")
+        rr=wait_for(lambda r:node(r,"Tindakan pesan") is not None,"Message actions missing")
+        tap(node(rr,"Tindakan pesan"))
+        press("Balas pesan ini","text")
+        wait_for(lambda r:has(r,"Balas pesan"),"Quote not inserted into draft")
+        print("FEATURE PASS: summary using active messages and quote without send")
+        print("FEATURE SMOKE 7/7 PASS (disposable emulator, synthetic local data)")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--self-test",action="store_true")
     p.add_argument("--serial")
+    p.add_argument("--feature-smoke",action="store_true")
     p.add_argument("--ui-emulator",action="store_true",help="Only isolated x86_64 UI debug emulator; not ARM production evidence")
     p.add_argument("--isolated-test-device",action="store_true")
     p.add_argument("--out",type=pathlib.Path,default=pathlib.Path("rusaai-device-evidence"))
@@ -195,6 +266,6 @@ if __name__=="__main__":
     if a.self_test:self_test()
     else:
         require(a.isolated_test_device and a.serial,"Explicit serial and --isolated-test-device required")
-        try:run(a.serial,a.out,a.ui_emulator)
+        try:run(a.serial,a.out,a.ui_emulator,a.feature_smoke)
         except (Failed,subprocess.SubprocessError,ET.ParseError) as e:
             print("BLOCKED / FAIL:",e);raise SystemExit(1)

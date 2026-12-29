@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 59' in gradle and '3.45.2-ondevice' in gradle,'version gate')
+check('versionCode = 60' in gradle and '3.46-ondevice' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,

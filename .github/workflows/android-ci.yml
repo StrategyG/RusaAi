@@ -64,7 +64,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - uses: actions/upload-artifact@v4
         with:
-          name: rusaai-3.45.2-debug-source-only-no-model
+          name: rusaai-3.46-debug-source-only-no-model
           path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Lint
@@ -171,14 +171,16 @@ jobs:
             for width in 320 360 412; do
               "${ADB[@]}" shell wm size "${width}x800"
               "${ADB[@]}" shell am force-stop id.rusaai.ondevice
-              python3 test/device-smoke.py --serial emulator-5554 --ui-emulator --isolated-test-device --out "native-ui-evidence/${mode}-${width}" | tee "native-ui-evidence/${mode}-${width}.log"
+              EXTRA=()
+              if [ "$mode" = yes ] && [ "$width" = 412 ]; then EXTRA+=(--feature-smoke); fi
+              python3 test/device-smoke.py --serial emulator-5554 --ui-emulator --isolated-test-device "${EXTRA[@]}" --out "native-ui-evidence/${mode}-${width}" | tee "native-ui-evidence/${mode}-${width}.log"
             done
           done
           echo 'NATIVE EMULATOR SMOKE MATRIX 6/6 PASS (UI-only, no inference or ARM64)'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.45.2-native-ui-evidence
+          name: rusaai-3.46-native-ui-evidence
           path: android-ondevice/native-ui-evidence/
           if-no-files-found: warn
           retention-days: 14
