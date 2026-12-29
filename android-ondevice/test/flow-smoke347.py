@@ -94,6 +94,9 @@ def run(serial,port,out,vps=False):
     state("online")
     wait(lambda x:has(x,"Siap dipakai"),"Authenticated status did not go online",65)
     require(stats()["status"]>=1 and stats()["auth_errors"]==0 and stats()["health_auth"]==0,"Auth or health leak")
+    if vps:
+        wait(lambda x:has(x,"VPS siap · kiriman memerlukan persetujuan.") and not has(x,"Belum tersambung · pesan baru tidak dikirim online.") and not has(x,"Batalkan kode") and not has(x,"Pulihkan ikatan lama"),
+             "VPS online status contradicts readiness or shows irrelevant actions")
     shot("02-online-fixture.png");print("FLOW PASS: pending token authenticated; health anonymous")
     # Send preview, reject first; then approve exact synthetic content.
     press("Kotak tulis pesan","content-desc")

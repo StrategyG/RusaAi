@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
     // Wizard sambung server 3.7: satu layar, 3 langkah, polling otomatis.
     private TextView wizStep, wizTitle, wizCode, wizWait, wizGuide;
     private volatile long flowLastOnlineMs = 0; // bukti respons online terakhir
-    private Button wizPrimary, wizChat;
+    private Button wizPrimary, wizChat, wizCancelCode348, wizRestoreBinding348;
     private ProgressBar wizSpin;
     private LinearLayout wizCodeBox, wizBtnRow;
     private String pairCode = "";
@@ -1258,12 +1258,14 @@ public class MainActivity extends Activity {
             setMode(false);
             Toast.makeText(this,"Mode Di HP ini. Pesan/draf Anda tetap ada.",Toast.LENGTH_SHORT).show();
         }));
-        wizSmall.addView(textBtn("Batalkan kode",()->{
+        wizCancelCode348=textBtn("Batalkan kode",()->{
             batalkanFlow347();clearPairCode();wizardAwal();
             Toast.makeText(this,"Kode dibatalkan di HP ini.",Toast.LENGTH_SHORT).show();
-        }));
+        });
+        wizSmall.addView(wizCancelCode348);
         wizSmall.addView(textBtn("Periksa status",()->flowCheckStatus(false)));
-        wizSmall.addView(textBtn("Pulihkan ikatan lama",()->pulihkanIkatanFlow347()));
+        wizRestoreBinding348=textBtn("Pulihkan ikatan lama",()->pulihkanIkatanFlow347());
+        wizSmall.addView(wizRestoreBinding348);
         wizSmall.addView(textBtn("Putuskan Flow",()->konfirmasiCabutFlow347()));
         wizSmall.addView(textBtn("Detail",()->{
             boolean buka=flowEndpoint.getVisibility()!=View.VISIBLE;
@@ -1943,6 +1945,8 @@ public class MainActivity extends Activity {
             wizPrimary.setVisibility((state==1||state==4)?View.VISIBLE:View.GONE);
             wizChat.setVisibility(state==3?View.VISIBLE:View.GONE);
             if(wizGuide!=null) wizGuide.setVisibility((state==3||state==4||flowVps348())?View.GONE:View.VISIBLE);
+            if(wizCancelCode348!=null)wizCancelCode348.setVisibility(flowVps348()?View.GONE:View.VISIBLE);
+            if(wizRestoreBinding348!=null)wizRestoreBinding348.setVisibility(flowVps348()?View.GONE:View.VISIBLE);
             boolean waiting=state==2;
             wizSpin.setVisibility(waiting?View.VISIBLE:View.GONE);
             wizWait.setVisibility(waiting?View.VISIBLE:View.GONE);
@@ -10635,7 +10639,10 @@ public class MainActivity extends Activity {
         if(ready){
             flowLastOnlineMs=System.currentTimeMillis();simpanStatusServer("bangun");
             dashPrefs().edit().putBoolean("pernah_pairing",true).apply();
-            if(!sebelumnyaOnline)catatRusaai("sambungan","Sambungan Flow aktif terbukti dari respons autentik "+Logic.todayKey()+".");
+            if(!sebelumnyaOnline){
+                catatRusaai("sambungan","Sambungan Flow aktif terbukti dari respons autentik "+Logic.todayKey()+".");
+                if(!flowChatBusy)setMeta(flowVps348()?"VPS siap · kiriman memerlukan persetujuan.":"Sambungan siap · kiriman memerlukan persetujuan.");
+            }
             clearPairCode();wizardTersambung();
         }else if(!pendingToken347().isEmpty()){
             wizardMenunggu();
