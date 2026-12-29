@@ -16,6 +16,54 @@ lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.
 - Syarat: Android 8+ (API 26), CPU arm64, ruang kosong ±1,2 GB (APK 550 MB + salinan model), RAM bebas
   disarankan ≥1,5 GB saat model dimuat.
 
+## 3.42 — perbaikan cacat visual screenshot HP nyata (29 Des 2026)
+Sumber: screenshot user 29 Des 2026 19:07 WIB (HP nyata, tema
+gelap, Beranda; install+buka PASS, versi persis tidak terlihat
+di screenshot). Staging terisolasi rusaai-342-staging dari 3.41.
+Cacat terlihat dan perbaikannya:
+1. Chip status atas "Colab belum tersambung"/"Pekerjaan 0 aktif"
+   berlatar krem terang tema terang di tema gelap, chip ketiga
+   menempel tepi kanan. Perbaikan: warnaIndikator342(jenis,gelap)
+   token mengikuti tema (gelap: permukaan gelap berwarna keadaan
+   + teks terang + border; terang tetap token 3.28), baris chip
+   HorizontalScrollView selebar label (bisa digeser, tidak
+   terpotong), tinggi sentuh 48dp.
+2. Tombol kirim lingkaran biru tampil aktif padahal composer
+   kosong (alpha 0,4 di atas biru aksen gelap). Perbaikan:
+   warnaTombolKirim342 — kosong abu jelas kedua tema, terisi/
+   sibuk (Stop) biru 1F6FAD panah putih, alpha selalu 1.
+3. Tautan "RusaAi >" kartu profil biru/teal sangat gelap di
+   latar gelap. Akar: aksen pilihan user (teal 003845) dipakai
+   mentah sebagai teks. Perbaikan: warnaAksenTeks342 menggeser
+   aksen ke putih/hitam bertahap sampai kontras WCAG AA >=4,5
+   terhadap latar; semua 10 aksen pilihan user diuji lulus
+   kedua tema. Audit hardcoded sejenis layar utama: latar
+   mikrofon/maskot/topik dan teks galat kini token tema
+   (warnaLatarLembut342/warnaGalat342), status fitur memakai
+   warna indikator tema. Ini menutup sisa warna hardcoded lama
+   tercatat sejak 3.39 untuk titik-titik tersebut.
+4. Composer terlalu tinggi/ruang kosong besar. Perbaikan:
+   padding vertikal 12->8, isian gravity tengah padding 2,
+   celah baris 4; tinggi minimum terhitung 116dp
+   (tinggiKomposerMin342), maks 4 baris lalu gulir internal,
+   target sentuh tetap >=48dp.
+5. Kartu terbawah dekat nav bawah. Perbaikan: padding bawah
+   konten Beranda/chat 32dp (PADDING_BAWAH_KONTEN_342); ikon
+   nav terpilih latar SURFACE2+border dan teks TEXT tebal agar
+   jelas di kedua tema.
+Uji: LogicTest 1641 -> 1668 PASS 0 FAIL (+27 uji 3.42: tema
+gelap efektif, chip tema+kontras AA semua keadaan, aksen teks
+AA, tombol kirim kosong/terisi/sibuk, latar lembut+galat AA,
+komposer ringkas, padding bawah, versi); StatistikPemakaianTest
+45/45; benchmark RAG337 8/8 + abstain 5/5. APK versionCode 54,
+577.805.431 byte, SHA-256
+7234deecef94f5e8f58eb162ad4356d8bc52a265ae4c6f199a8e22592f1e7bb3,
+sertifikat sama f0dc7039... (update tanpa uninstall),
+apksigner v2/v3 PASS, zipalign PASS. NOT VERIFIED: tampilan
+3.42 di HP nyata — menunggu install + screenshot user
+berikutnya (chip, tombol kirim kosong/terisi, tautan profil,
+composer, kartu terbawah).
+
 ## 3.41 — statistik pemakaian lokal, kode Dot di-QC Muse (29 Des 2026)
 User memerintahkan Dot (ChatGPT) melakukan coding untuk APK
 RusaAi. Dot menulis modul StatistikPemakaian.java +
@@ -1435,39 +1483,3 @@ HP nyata (loopback/LAN, latar belakang Android bisa menghentikan
 proses), agent/alat live pihak ketiga lewat jembatan. Belum
 production-ready/layak jual: perlu pilot HP nyata.
 File: `RusaAi-OnDevice-3.18.apk`.
-
-## Catatan repo GitHub (29 Des 2026) — yang dikecualikan dan cara build ulang
-
-Pohon `android-ondevice/` di repo ini hanya berisi sumber teks (Java, XML,
-Gradle, tes, README). Yang **sengaja tidak masuk repo**:
-
-- Model Qwen2.5-0.5B `qwen25-05b-q8.task` (546.660.344 byte, Apache-2.0,
-  SHA-256 `e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2`)
-  — unduh dari litert-community (Hugging Face) dan letakkan di
-  `app/src/main/assets/`; verifikasi ukuran + hash sebelum build.
-- Aset RAG v6 `app/src/main/assets/rag6/` (±1,4 MB .gz + manifest) —
-  korpus proyek, disediakan terpisah dari arsip lokal pemilik; loader
-  memverifikasi SHA-256 tiap shard terhadap manifest sebelum parsing.
-- Gambar maskot/avatar/ikon (PNG/JPG) — aset biner proyek, disediakan
-  terpisah; path yang diharapkan: `app/src/main/assets/maskot_rusa.png`,
-  `app/src/main/res/drawable-nodpi/avatar_rusa_*.jpg|png`,
-  `app/src/main/res/mipmap-*/ic_launcher.png`.
-- APK/AAB hasil build, `manual/` (deps .aar/.jar, work, keystore),
-  `sdk/`, `gradle-8.9/`, `emu/`, dan kunci tanda tangan apa pun.
-  Keystore rilis TIDAK ada di repo; tanpa keystore yang sama, APK hasil
-  build ulang tidak bisa update di atas instalasi lama.
-
-Bukti rilis 3.41 (dibangun lokal, bukan dari repo ini):
-APK `RusaAi-OnDevice-3.41.apk` 577.805.431 byte, versionCode 53,
-SHA-256 `03bd030d7a198ade686b95b03c9ccbad9db622fab0a15f4099a821db00309863`,
-LogicTest 1641 PASS. Modul StatistikPemakaian ditulis Dot (ChatGPT),
-di-QC dan diintegrasikan Muse; klaim uji Dot 63/63 gagal verifikasi
-independen (nyata 45/45 sesudah perbaikan 1 baris konstanta uji).
-Install/tampilan di HP nyata NOT VERIFIED.
-
-Build ulang (ringkas): siapkan Android SDK 35 + JDK 17, letakkan model
-dan aset di path di atas, lalu `./gradlew assembleRelease` atau jalur
-manual aapt2/d8/apksigner pemilik proyek. Jalankan gerbang tes dulu:
-compile `MainActivity.java` + `StatistikPemakaian.java` +
-`test/LogicTest.java`, jalankan `id.rusaai.ondevice.LogicTest` — build
-berhenti bila tes gagal.

@@ -1,30 +1,16 @@
-# Biner besar / hasil build — tidak masuk repo
+# Biner besar & rahasia tidak masuk repo (lihat README: cara build ulang)
 *.apk
 *.aab
 *.idsig
 *.task
-*.aar
-*.jar
-*.so
-*.dex
-*.class
-build/
-app/build/
+*.keystore
+*.jks
 manual/
 sdk/
 gradle-8.9/
 emu/
-.gradle/
-local.properties
-# Kunci & rahasia
-*.keystore
-*.jks
-*.pem
-*.key
-.env
-.env.*
-# Aset biner proyek (disediakan terpisah, lihat README)
 app/src/main/assets/
-app/src/main/res/drawable-nodpi/*.png
-app/src/main/res/drawable-nodpi/*.jpg
-app/src/main/res/mipmap-*/ic_launcher.png
+app/src/main/res/drawable-nodpi/
+app/src/main/res/mipmap-*/
+.env
+*.env

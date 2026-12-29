@@ -6,8 +6,8 @@ android {
         applicationId = "id.rusaai.ondevice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "3.41-ondevice"
+        versionCode = 54
+        versionName = "3.42-ondevice"
         ndk { abiFilters += "arm64-v8a" }
     }
     buildTypes { release { isMinifyEnabled = false } }

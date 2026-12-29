@@ -88,6 +88,9 @@ public class MainActivity extends Activity {
         SURFACE2=0xFFF3F3F3, BORDER=0xFFE4E4E4, TEXT=0xFF0D0D0D,
         MUTED=0xFF5F5F5F, ACCENT=0xFF0D0D0D;
     private static final int TEAL=0xFF003845;
+    // 3.42: tema gelap efektif (pilihan user/sistem) untuk token
+    // chip/tautan/tombol yang mengikuti tema, bukan hardcoded terang.
+    private static boolean temaGelapAktif=false;
 
     private TextView status, meta;
     private LinearLayout chatBox, progressCard;
@@ -264,6 +267,7 @@ public class MainActivity extends Activity {
             .uiMode&android.content.res.Configuration
             .UI_MODE_NIGHT_MASK)==android.content.res.Configuration
             .UI_MODE_NIGHT_YES;
+        temaGelapAktif=Logic.temaGelap342(tema339(),gelapSistem);
         int[] palet=Logic.palet339(tema339(),gelapSistem);
         BG=palet[0]; SURFACE=palet[1]; SURFACE2=palet[2];
         BORDER=palet[3]; TEXT=palet[4]; MUTED=palet[5];
@@ -1009,29 +1013,37 @@ public class MainActivity extends Activity {
         headerRow.setContentDescription("Profil RusaAi");
         headerRow.setOnClickListener(v->showPanel("Profil"));
         header.addView(headerRow);
+        // 3.42: baris chip bisa digeser horizontal; chip selebar
+        // labelnya (tidak terpotong tepi layar), tinggi sentuh 48dp,
+        // warna mengikuti tema (diperbarui refreshFeatureStatus).
         LinearLayout indikatorRow=new LinearLayout(this);
         indikatorRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams irlp=new LinearLayout.LayoutParams(-1,-2);
-        irlp.setMargins(0,dp(8),0,0); indikatorRow.setLayoutParams(irlp);
         indikatorStatus=new TextView[3];
         String[] indikatorAwal={"Lokal Siap","Colab belum tersambung",
             "Pekerjaan 0 aktif"};
         for(int i=0;i<3;i++){
             TextView chip=tv(indikatorAwal[i],14,MUTED,true);
             chip.setSingleLine(true);
-            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(dp(36));
-            chip.setPadding(dp(4),dp(4),dp(4),dp(4));
-            chip.setBackground(round(SURFACE2,Logic.RADIUS_PIL_327,0));
+            chip.setMinHeight(dp(48));
+            chip.setPadding(dp(14),dp(4),dp(14),dp(4));
+            chip.setBackground(round(SURFACE2,Logic.RADIUS_PIL_327,BORDER));
             LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(
-                0,-2,Logic.bobotIndikator328(indikatorAwal[i]));
-            if(i>0) clp.setMargins(dp(Logic.CELAH_INDIKATOR_328),0,0,0);
+                -2,-2);
+            if(i>0) clp.setMargins(dp(8),0,0,0);
             chip.setLayoutParams(clp);
             indikatorStatus[i]=chip;
             indikatorRow.addView(chip);
         }
-        header.addView(indikatorRow);
+        android.widget.HorizontalScrollView indikatorGeser=
+            new android.widget.HorizontalScrollView(this);
+        indikatorGeser.setHorizontalScrollBarEnabled(false);
+        indikatorGeser.setFillViewport(false);
+        indikatorGeser.addView(indikatorRow,
+            new android.widget.HorizontalScrollView.LayoutParams(-2,-2));
+        LinearLayout.LayoutParams irlp=new LinearLayout.LayoutParams(-1,-2);
+        irlp.setMargins(0,dp(8),0,0); indikatorGeser.setLayoutParams(irlp);
+        header.addView(indikatorGeser);
         root.addView(header);
         View div=new View(this); div.setBackgroundColor(BORDER);
         root.addView(div,new LinearLayout.LayoutParams(-1,dp(1)));
@@ -1205,7 +1217,7 @@ public class MainActivity extends Activity {
         scrollContent.addView(flowCard);
         scrollContent.addView(progressCard);
         chatBox=new LinearLayout(this); chatBox.setOrientation(LinearLayout.VERTICAL);
-        chatBox.setPadding(dp(16),dp(12),dp(16),dp(8));
+        chatBox.setPadding(dp(16),dp(12),dp(16),dp(Logic.PADDING_BAWAH_KONTEN_342));
         scrollContent.addView(chatBox);
         scroll.addView(scrollContent);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
@@ -1226,8 +1238,10 @@ public class MainActivity extends Activity {
         cp.setMargins(dp(Logic.MARGIN_KOMPOSER_328),dp(4),
             dp(Logic.MARGIN_KOMPOSER_328),dp(8));
         composer.setLayoutParams(cp);
-        composer.setPadding(dp(Logic.PADDING_KOMPOSER_328),dp(12),
-            dp(Logic.PADDING_KOMPOSER_328),dp(12));
+        composer.setPadding(dp(Logic.PADDING_KOMPOSER_328),
+            dp(Logic.PADDING_VERT_KOMPOSER_342),
+            dp(Logic.PADDING_KOMPOSER_328),
+            dp(Logic.PADDING_VERT_KOMPOSER_342));
         attachBar=new LinearLayout(this); attachBar.setOrientation(LinearLayout.HORIZONTAL);
         attachBar.setGravity(Gravity.CENTER_VERTICAL); attachBar.setVisibility(View.GONE);
         attachBar.setBackground(round(SURFACE2,Logic.RADIUS_ISIAN_327,BORDER));
@@ -1252,7 +1266,7 @@ public class MainActivity extends Activity {
         // Indikator mikrofon aktif 3.26: terlihat jelas, ada tombol berhenti.
         micBar=new LinearLayout(this); micBar.setOrientation(LinearLayout.HORIZONTAL);
         micBar.setGravity(Gravity.CENTER_VERTICAL); micBar.setVisibility(View.GONE);
-        micBar.setBackground(round(0xFFF6E3E3,Logic.RADIUS_ISIAN_327,BORDER));
+        micBar.setBackground(round(Logic.warnaLatarLembut342("mikrofon",temaGelapAktif),Logic.RADIUS_ISIAN_327,BORDER));
         micBar.setPadding(dp(12),dp(8),dp(8),dp(8));
         LinearLayout.LayoutParams mblp=new LinearLayout.LayoutParams(-1,-2);
         mblp.setMargins(0,0,0,dp(8)); micBar.setLayoutParams(mblp);
@@ -1269,15 +1283,17 @@ public class MainActivity extends Activity {
         input.setHint("Tulis pesan…"); input.setHintTextColor(MUTED);
         input.setTextColor(TEXT); input.setTextSize(Logic.TEKS_ISI_327); input.setBackground(null);
         input.setMinLines(1); input.setMaxLines(4);
-        input.setPadding(dp(4),dp(8),dp(4),dp(8));
+        input.setGravity(Gravity.CENTER_VERTICAL);
+        input.setPadding(dp(4),dp(2),dp(4),dp(2));
         input.setContentDescription("Kotak tulis pesan");
         inputRow.addView(input,new LinearLayout.LayoutParams(0,-2,1f));
         sendBtn=new Button(this); sendBtn.setText("\u2191"); sendBtn.setTextSize(20); sendBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        sendBtn.setTextColor(0xFFFFFFFF); sendBtn.setBackground(round(ACCENT,Logic.RADIUS_PIL_327,0));
+        int[] wkAwal=Logic.warnaTombolKirim342(false,false,temaGelapAktif);
+        sendBtn.setTextColor(wkAwal[1]); sendBtn.setBackground(round(wkAwal[0],Logic.RADIUS_PIL_327,0));
         sendBtn.setContentDescription("Kirim");
         sendBtn.setTooltipText("Kirim");
         sendBtn.setMinWidth(0); sendBtn.setMinimumWidth(0);
-        sendBtn.setEnabled(false); sendBtn.setAlpha(0.4f); sendBtn.setPadding(0,0,0,0);
+        sendBtn.setEnabled(false); sendBtn.setAlpha(1f); sendBtn.setPadding(0,0,0,0);
         sendBtn.setOnClickListener(v->onSend());
         LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(
             dp(Logic.TOMBOL_KIRIM_328),dp(Logic.TOMBOL_KIRIM_328));
@@ -1287,7 +1303,7 @@ public class MainActivity extends Activity {
         // Baris kontrol ringkas: + lampiran/tindakan, @ konteks,
         // Mode (fleksibel), Suara. Total lebar token Logic.
         LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(0,dp(4),0,0);
+        row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(0,dp(Logic.CELAH_BARIS_KOMPOSER_342),0,0);
         TextView plus=tv("＋",20,MUTED,true); plus.setGravity(Gravity.CENTER);
         plus.setContentDescription("+ Lampiran/tindakan");
         plus.setTooltipText("+ Lampiran/tindakan");
@@ -1351,7 +1367,7 @@ public class MainActivity extends Activity {
         // Halaman dashboard tahap 1 (Worker/Pustaka/Menu + panel) — native, status jujur
         pageScroll=new ScrollView(this); pageScroll.setVisibility(View.GONE);
         pageBox=new LinearLayout(this); pageBox.setOrientation(LinearLayout.VERTICAL);
-        pageBox.setPadding(dp(16),dp(16),dp(16),dp(24));
+        pageBox.setPadding(dp(16),dp(16),dp(16),dp(Logic.PADDING_BAWAH_KONTEN_342));
         pageScroll.addView(pageBox);
         root.addView(pageScroll,new LinearLayout.LayoutParams(-1,0,1f));
 
@@ -1364,8 +1380,8 @@ public class MainActivity extends Activity {
         for(int i=0;i<items.length;i++){
             LinearLayout it=new LinearLayout(this); it.setOrientation(LinearLayout.VERTICAL);
             it.setGravity(Gravity.CENTER);
-            TextView ic=tv(items[i][0],20,i==0?ACCENT:MUTED,false); ic.setGravity(Gravity.CENTER);
-            if(i==0) ic.setBackground(round(SURFACE,Logic.RADIUS_PIL_327,0));
+            TextView ic=tv(items[i][0],22,i==0?TEXT:MUTED,i==0); ic.setGravity(Gravity.CENTER);
+            if(i==0) ic.setBackground(round(SURFACE2,Logic.RADIUS_PIL_327,BORDER));
             it.addView(ic,new LinearLayout.LayoutParams(dp(56),dp(32)));
             TextView lb=tv(items[i][1],16,i==0?TEXT:MUTED,i==0); lb.setGravity(Gravity.CENTER);
             it.addView(lb);
@@ -1886,7 +1902,7 @@ public class MainActivity extends Activity {
         for(int i=0;i<names.length;i++){
             boolean act=names[i].equals(aktif);
             navIcons[i].setTextColor(act?TEXT:MUTED);
-            navIcons[i].setBackground(act?round(SURFACE2,Logic.RADIUS_PIL_327,0):null);
+            navIcons[i].setBackground(act?round(SURFACE2,Logic.RADIUS_PIL_327,BORDER):null);
             navLabels[i].setTextColor(act?TEXT:MUTED);
             navLabels[i].setTypeface(act?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
         }
@@ -2479,7 +2495,7 @@ public class MainActivity extends Activity {
         row.setPadding(0,dp(12),0,0);
         mascotView=buatAvatar(true,"Avatar "+namaAsisten()+" — ketuk untuk menyapa");
         mascotBubble=tv(Logic.sapaanMaskot(sapaanIdx),16,TEXT,true);
-        mascotBubble.setBackground(round(0xFFDCEEFF,Logic.RADIUS_PIL_327,BORDER));
+        mascotBubble.setBackground(round(Logic.warnaLatarLembut342("maskot",temaGelapAktif),Logic.RADIUS_PIL_327,BORDER));
         mascotBubble.setPadding(dp(16),dp(12),dp(16),dp(12));
         mascotBubble.setContentDescription("Sapaan "+namaAsisten());
         mascotView.setOnClickListener(v->{
@@ -3155,7 +3171,7 @@ public class MainActivity extends Activity {
                 micBtn.setContentDescription(aktif
                     ?"Suara: sedang mendengarkan — ketuk untuk berhenti"
                     :"Suara: tekan untuk bicara");
-                micBtn.setBackground(round(aktif?0xFFF6E3E3:SURFACE2,Logic.RADIUS_PIL_327,0));
+                micBtn.setBackground(round(aktif?Logic.warnaLatarLembut342("mikrofon",temaGelapAktif):SURFACE2,Logic.RADIUS_PIL_327,0));
             }
         });
     }
@@ -3783,7 +3799,7 @@ public class MainActivity extends Activity {
         profil.setOnClickListener(v->showPanel("Profil"));
         // titik profil memakai warna aksen pilihan user
         if(profil.getChildCount()>0&&profil.getChildAt(0) instanceof TextView)
-            ((TextView)profil.getChildAt(0)).setTextColor(aksen());
+            ((TextView)profil.getChildAt(0)).setTextColor(Logic.warnaAksenTeks342(aksen(),SURFACE));
         pageBox.addView(profil);
         pageBox.addView(kartuKondisi());
         pageBox.addView(kartuKendali332("Beranda"));
@@ -7574,7 +7590,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams clp=new LinearLayout.LayoutParams(-1,-2); clp.setMargins(0,0,0,dp(8));
         chat.setLayoutParams(clp);
         TextView topicBubble=tv(room.optString("topik"),16,TEXT,false);
-        topicBubble.setBackground(round(0xFFE8F0E9,Logic.RADIUS_KARTU_327,BORDER)); topicBubble.setPadding(dp(12),dp(8),dp(12),dp(8));
+        topicBubble.setBackground(round(Logic.warnaLatarLembut342("topik",temaGelapAktif),Logic.RADIUS_KARTU_327,BORDER)); topicBubble.setPadding(dp(12),dp(8),dp(12),dp(8));
         LinearLayout tw=new LinearLayout(this); tw.setGravity(Gravity.END);
         LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-2,-2); tlp.setMargins(dp(48),dp(4),0,dp(4));
         tw.addView(topicBubble,tlp); chat.addView(tw);
@@ -9627,7 +9643,11 @@ public class MainActivity extends Activity {
         boolean aktif=Logic.tombolKirimAktif339(sibuk,
             input.getText().toString());
         sendBtn.setEnabled(aktif);
-        sendBtn.setAlpha(aktif?1f:0.4f);
+        // 3.42: keadaan terbaca dari warna, bukan alpha biru redup.
+        int[] wk=Logic.warnaTombolKirim342(aktif,sibuk,temaGelapAktif);
+        sendBtn.setBackground(round(wk[0],Logic.RADIUS_PIL_327,0));
+        sendBtn.setTextColor(wk[1]);
+        sendBtn.setAlpha(1f);
         sendBtn.setText(sibuk?"■":"↑");
         sendBtn.setContentDescription(sibuk
             ?"Stop — batalkan jawaban":"Kirim");
@@ -10017,7 +10037,7 @@ public class MainActivity extends Activity {
         refreshBadge339();
         if(featureStatus==null) return;
         final String t=Logic.statusLabel(flowOnline,wizState==2,wizState==4);
-        final int warna=flowOnline?0xFF1E7A34:(wizState==2?0xFF7A5200:MUTED);
+        final int warna=flowOnline?Logic.warnaIndikator342("siap",temaGelapAktif)[0]:(wizState==2?Logic.warnaIndikator342("proses",temaGelapAktif)[0]:MUTED);
         final java.util.List<String[]> indikator=indikatorSaya();
         runOnUiThread(()->{ featureStatus.setText(t); featureStatus.setTextColor(warna);
             if(indikatorStatus!=null)
@@ -10025,18 +10045,13 @@ public class MainActivity extends Activity {
                     final String[] x=indikator.get(i);
                     TextView chip=indikatorStatus[i];
                     if(chip==null) continue;
-                    int[] w=Logic.warnaIndikator328(x[1]);
+                    int[] w=Logic.warnaIndikator342(x[1],
+                        temaGelapAktif);
                     chip.setText(x[0]);
                     chip.setTextColor(w[0]);
                     chip.setBackground(round(w[1],
-                        Logic.RADIUS_PIL_327,0));
+                        Logic.RADIUS_PIL_327,BORDER));
                     chip.setContentDescription(x[0]+". "+x[3]);
-                    LinearLayout.LayoutParams lp=
-                        (LinearLayout.LayoutParams)chip.getLayoutParams();
-                    if(lp!=null){
-                        lp.weight=Logic.bobotIndikator328(x[0]);
-                        chip.setLayoutParams(lp);
-                    }
                     final String target=x[2];
                     chip.setOnClickListener(v->{
                         if("Chat".equals(target)
@@ -12394,7 +12409,7 @@ public class MainActivity extends Activity {
         box.addView(kunciAkun330);
         kunciSandi330=fieldSandi330("Kata sandi akun lokal");
         box.addView(kunciSandi330);
-        kunciGalat330=tv("",15,0xFFB3261E,false);
+        kunciGalat330=tv("",15,Logic.warnaGalat342(temaGelapAktif),false);
         kunciGalat330.setPadding(0,dp(8),0,0);
         kunciGalat330.setVisibility(View.GONE);
         box.addView(kunciGalat330);
@@ -12848,7 +12863,7 @@ public class MainActivity extends Activity {
             TextView w=tv("Peringatan: kelompok data \""
                 +brankasRusak330+"\" terenkripsi rusak atau "
                 +"diutak-atik dan ditolak dibaca. Salinan "
-                +"terenkripsinya tidak ditimpa.",15,0xFFB3261E,true);
+                +"terenkripsinya tidak ditimpa.",15,Logic.warnaGalat342(temaGelapAktif),true);
             w.setPadding(0,dp(4),0,dp(8));
             c.addView(w);
         }
@@ -13848,8 +13863,8 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.41";
-    static final int VERSION_CODE=53;
+    static final String VERSI="3.42";
+    static final int VERSION_CODE=54;
     // ---------- 3.33: Qwen terbundel di APK ----------
     static final String MODEL_ASSET_333="qwen25-05b-q8.task";
     static final long MODEL_UKURAN_333=546660344L;
@@ -25628,6 +25643,126 @@ class Logic {
             &&kontrasRatio(p[5],p[2])>=4.5
             &&kontrasRatio(0xFFFFFFFF,p[6])>=4.5;
     }
+    // ---------- 3.42 perbaikan cacat visual screenshot HP nyata
+    // 29 Des 2026 19:07 WIB (tema gelap Beranda): chip krem terang,
+    // tombol kirim biru saat kosong, tautan aksen gelap tak terbaca,
+    // komposer terlalu tinggi, kartu bawah dekat nav. Semua token
+    // di bawah murni dan kontrasnya dihitung dari nilai yang sama
+    // dengan yang dipakai UI (target WCAG AA teks >= 4,5).
+    static boolean temaGelap342(String tema,boolean sistemGelap){
+        return "dark".equals(normalTema339(tema))
+            ||("system".equals(normalTema339(tema))&&sistemGelap);
+    }
+    /** Warna chip indikator {teks,latar} mengikuti tema. Terang =
+     *  token 3.28 yang sudah terbukti; gelap = permukaan gelap
+     *  berwarna keadaan + teks terang, bukan krem tema terang. */
+    static int[] warnaIndikator342(String jenis,boolean gelap){
+        if(!gelap) return warnaIndikator328(jenis);
+        switch(jenis==null?"":jenis){
+            case "siap": return new int[]{0xFF8FE3A8,0xFF14301C};
+            case "proses": return new int[]{0xFFFFC46B,0xFF3A2A0E};
+            case "perhatian": return new int[]{0xFFFF9D97,0xFF3D1717};
+            default: return new int[]{0xFFD6D6D6,0xFF262626};
+        }
+    }
+    static boolean kontrasIndikator342(){
+        String[] jenis={"siap","proses","perhatian","netral","tidur"};
+        for(boolean gelap:new boolean[]{false,true})
+            for(String j:jenis){
+                int[] w=warnaIndikator342(j,gelap);
+                if(kontrasRatio(w[0],w[1])<4.5) return false;
+            }
+        return true;
+    }
+    /** Campur warna ke arah target (0..1), alpha tetap opak. */
+    static int campurWarna342(int dari,int ke,double bagian){
+        double b=Math.max(0,Math.min(1,bagian));
+        int r=(int)Math.round(((dari>>16)&0xFF)*(1-b)
+            +((ke>>16)&0xFF)*b);
+        int g=(int)Math.round(((dari>>8)&0xFF)*(1-b)
+            +((ke>>8)&0xFF)*b);
+        int bl=(int)Math.round((dari&0xFF)*(1-b)+(ke&0xFF)*b);
+        return 0xFF000000|(r<<16)|(g<<8)|bl;
+    }
+    /** Warna aksen untuk TEKS/tautan di atas latar tertentu: digeser
+     *  bertahap ke putih (latar gelap) atau hitam (latar terang)
+     *  sampai kontras WCAG AA >= 4,5. Identitas aksen dipertahankan
+     *  sejauh mungkin; aksen yang sudah lulus tidak diubah. */
+    static int warnaAksenTeks342(int aksen,int latar){
+        if(kontrasRatio(aksen,latar)>=4.5) return aksen;
+        int target=luminansi(latar)<0.18?0xFFFFFFFF:0xFF000000;
+        int hasil=aksen;
+        for(int i=1;i<=20;i++){
+            hasil=campurWarna342(aksen,target,i*0.05);
+            if(kontrasRatio(hasil,latar)>=4.5) return hasil;
+        }
+        return hasil;
+    }
+    /** Warna tombol kirim {latar,panah}. Aktif/sibuk (Stop) biru +
+     *  panah putih; nonaktif abu jelas di kedua tema (bukan biru
+     *  redup yang terbaca aktif seperti screenshot). */
+    static int[] warnaTombolKirim342(boolean aktif,boolean sibuk,
+            boolean gelap){
+        if(aktif||sibuk) return new int[]{0xFF1F6FAD,0xFFFFFFFF};
+        return gelap?new int[]{0xFF2A2A2A,0xFF8A8A8A}
+            :new int[]{0xFFE4E4E4,0xFF9A9A9A};
+    }
+    static boolean kontrasTombolKirim342(){
+        for(boolean gelap:new boolean[]{false,true}){
+            int[] a=warnaTombolKirim342(true,false,gelap);
+            if(kontrasRatio(a[1],a[0])<4.5) return false;
+        }
+        return true;
+    }
+    /** Teks galat terbaca di kedua tema. */
+    static int warnaGalat342(boolean gelap){
+        return gelap?0xFFFF9D97:0xFFB3261E;
+    }
+    /** Latar lembut berwarna (mikrofon/maskot/topik) mengikuti tema;
+     *  teks di atasnya tetap token TEXT palet. */
+    static int warnaLatarLembut342(String jenis,boolean gelap){
+        if(!gelap){
+            switch(jenis==null?"":jenis){
+                case "mikrofon": return 0xFFF6E3E3;
+                case "maskot": return 0xFFDCEEFF;
+                default: return 0xFFE8F0E9;
+            }
+        }
+        switch(jenis==null?"":jenis){
+            case "mikrofon": return 0xFF3D1717;
+            case "maskot": return 0xFF17324A;
+            default: return 0xFF1C3320;
+        }
+    }
+    static boolean kontrasLatarLembut342(){
+        String[] jenis={"mikrofon","maskot","topik"};
+        for(boolean gelap:new boolean[]{false,true}){
+            int[] palet=palet339(gelap?"dark":"light",gelap);
+            for(String j:jenis)
+                if(kontrasRatio(palet[4],
+                        warnaLatarLembut342(j,gelap))<4.5)
+                    return false;
+            if(kontrasRatio(warnaGalat342(gelap),palet[1])<4.5)
+                return false;
+        }
+        return true;
+    }
+    // Komposer ringkas 3.42: padding vertikal 8 + baris input
+    // setinggi tombol kirim 48 + celah 4 + baris kontrol 48.
+    static final int PADDING_VERT_KOMPOSER_342=8,
+        CELAH_BARIS_KOMPOSER_342=4, TINGGI_BARIS_KONTROL_342=48;
+    static int tinggiKomposerMin342(){
+        return 2*PADDING_VERT_KOMPOSER_342+TOMBOL_KIRIM_328
+            +CELAH_BARIS_KOMPOSER_342+TINGGI_BARIS_KONTROL_342;
+    }
+    static boolean komposerRingkas342(){
+        return tinggiKomposerMin342()<=116
+            &&TOMBOL_KIRIM_328>=SENTUH_MIN_327
+            &&TINGGI_BARIS_KONTROL_342>=SENTUH_MIN_327;
+    }
+    // Padding bawah konten gulir agar kartu terbawah tidak tertutup
+    // nav bawah saat digulir sampai akhir.
+    static final int PADDING_BAWAH_KONTEN_342=32;
     // Kekuatan jawaban: label kata terbaca + nama mesin per level +
     // keterangan pemakaian. Mesin sama di semua level (Qwen lokal
     // atau sambungan pilihan user); yang berubah nyata: batas
