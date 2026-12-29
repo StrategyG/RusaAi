@@ -87,3 +87,29 @@ hasil fixture dan emulator.
   reset secret, token, atau kode di chat. Deployment 1.10.1 perlu
   peninjauan serta approval pemilik. Jangan membuka server yang belum
   terikat ke publik tanpa kontrol enrollment pemilik.
+
+## Bukti akhir QC 29 Desember 2026
+
+Source diuji: `faa6f34faf65e166de1f82162dc0d8cd7b9b1ac2`.
+[CI #23](https://github.com/StrategyG/RusaAi/actions/runs/52558262089):
+ketiga job sukses. Emulator Flow 8/8; matriks UI 6/6; regresi fitur
+lama 7/7; HTTP dan keamanan 56/56; kontrak control plane lokal 23/23
+untuk masing-masing versi 1.10 dan kandidat 1.10.1; guard redirect 2/2.
+JVM 1687, statistik 45, follow-up 47, kontrak UI 52, parser 7,
+piksel 2, signing sintetis 5 (semuanya lulus).
+Gradle debug lulus; lint 0 error, 328 warning.
+
+APK ARM64 pilot 3.47-ondevice (versionCode 61), 576417465 byte:
+SHA-256 `a0e532436a1fc7e7d1363cfcd22f023ce19f133faa3396f253a15d47c6a75ac6`.
+Model Qwen .task 546660344 byte, SHA-256
+`e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2`.
+Validasi zipalign 16 KB dan apksigner v2/v3 lulus; tanda tangan pilot
+baru, bukan kunci release, tidak bisa dipasang sebagai upgrade release.
+Artefak uji Flow: 18160199008; APK pilot: 18160766153.
+
+100% berarti seluruh kasus dalam suite tersebut lulus, bukan
+sertifikasi produksi atau kesetaraan fitur Dot. Login Google, worker
+cloud nyata, layanan produksi, inferensi fisik ARM64, RAG dan signing
+release belum diverifikasi. Colab gratis bukan VPS autonomus 24/7;
+untuk worker autonomus diperlukan layanan komputasi yang mengizinkan
+penggunaan tersebut. Server produksi belum diubah.
