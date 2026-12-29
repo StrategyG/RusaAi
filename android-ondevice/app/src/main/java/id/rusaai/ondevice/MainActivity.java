@@ -907,7 +907,15 @@ public class MainActivity extends Activity {
         });
     }
     /** Clear a pending request before switching conversations; never reuse it in another chat. */
+    private void batalInferensi342(){
+        final LlmInferenceSession target=session;
+        if(target!=null) exec.execute(()->{
+            try{ target.cancelGenerateResponseAsync(); }
+            catch(Exception ignored){ /* token/generation guard still discards stale results */ }
+        });
+    }
     private void batalChat342(){
+        if(chatLocalBusy&&pendingChatGen342<0) batalInferensi342();
         chatGenId++;
         pendingChatGen342=-1;
         pendingChatDisplay="";
@@ -3234,7 +3242,7 @@ public class MainActivity extends Activity {
         try{ tersedia=SpeechRecognizer.isRecognitionAvailable(this); }
         catch(Exception ignored){}
         boolean izin=checkSelfPermission(
-            "android.permission.RECORD_AUDIO")==0;
+            "android.permission.RECORD_AUDIO")==android.content.pm.PackageManager.PERMISSION_GRANTED;
         String[] putusan=Logic.putusanSuara326(izin,tersedia);
         if(!tersedia){
             Toast.makeText(this,putusan[1],Toast.LENGTH_LONG).show();
@@ -11464,6 +11472,7 @@ public class MainActivity extends Activity {
         // Timeout: jawaban menggantung >120 dtk dianggap gagal jujur.
         mascotHandler.postDelayed(()->{
             if(gen==chatGenId&&chatLocalBusy){
+                batalInferensi342();
                 chatGenId++; chatLocalBusy=false; generating=false;
                 if(currentAssistant!=null) currentAssistant.setText(
                     "Belum terjawab: asisten terlalu lama menjawab. Coba pesan yang lebih pendek.");
@@ -11516,6 +11525,7 @@ public class MainActivity extends Activity {
                                 profil341,kekuatan341,potong.length(),
                                 System.currentTimeMillis()-t0,
                                 bateraiAwal341);
+                            batalInferensi342();
                             resetSessionSegar();
                             return;
                         }
@@ -11689,7 +11699,7 @@ public class MainActivity extends Activity {
     }
     private void requestNotifPermission(){
         if(Build.VERSION.SDK_INT>=33
-            && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+            && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},77);
     }
 
@@ -13189,6 +13199,10 @@ public class MainActivity extends Activity {
         }
         static void prompt(Activity act,javax.crypto.Cipher cipher,
                 String judul,String subjudul,Hasil hasil){
+            if(Build.VERSION.SDK_INT<28){
+                hasil.gagal("Biometrik belum tersedia pada Android ini. Pakai kata sandi.");
+                return;
+            }
             android.hardware.biometrics.BiometricPrompt.Builder b=
                 new android.hardware.biometrics
                     .BiometricPrompt.Builder(act)
@@ -13201,7 +13215,7 @@ public class MainActivity extends Activity {
                 b.setAllowedAuthenticators(
                     android.hardware.biometrics.BiometricManager
                         .Authenticators.BIOMETRIC_STRONG);
-            else b.setDeviceCredentialAllowed(false);
+            else if(Build.VERSION.SDK_INT>=29) b.setDeviceCredentialAllowed(false);
             b.build().authenticate(
                 new android.hardware.biometrics.BiometricPrompt
                     .CryptoObject(cipher),
@@ -13213,8 +13227,12 @@ public class MainActivity extends Activity {
                             android.hardware.biometrics
                                 .BiometricPrompt
                                 .AuthenticationResult r){
-                        hasil.berhasil(r.getCryptoObject()
-                            .getCipher());
+                        android.hardware.biometrics.BiometricPrompt.CryptoObject obj=r.getCryptoObject();
+                        if(obj==null||obj.getCipher()==null){
+                            hasil.gagal("Biometrik belum membuktikan kunci. Pakai kata sandi.");
+                            return;
+                        }
+                        hasil.berhasil(obj.getCipher());
                     }
                     public void onAuthenticationError(int kode,
                             CharSequence pesan){
