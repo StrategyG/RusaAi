@@ -2,7 +2,7 @@ name: APK 3.52 ARM64 runtime QA
 on:
   push:
     branches: ["dot/ondevice-production-3.42"]
-    paths: ["android-ondevice/**", ".github/workflows/apk352-runtime-qc.yml", ".github/scripts/apk352-runtime-smoke.py"]
+    paths: ["android-ondevice/app/**", "android-ondevice/build.gradle.kts", "android-ondevice/settings.gradle.kts", "android-ondevice/gradle.properties", ".github/scripts/apk352-runtime-smoke.py"]
   workflow_dispatch:
 permissions:
   contents: read

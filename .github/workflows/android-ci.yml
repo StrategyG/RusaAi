@@ -195,6 +195,7 @@ jobs:
           "${ADB[@]}" shell wm density 160
           "${ADB[@]}" shell wm size 412x800
           "${ADB[@]}" shell cmd uimode night no
+          bash test/install-colab-fixture.sh emulator-5554
           python3 test/colab-manual349.py --serial emulator-5554 --out native-ui-evidence/colab | tee native-ui-evidence/colab-smoke.log
           elif [ "${{ matrix.suite }}" != ui ]; then
           EXTRA=()
@@ -228,7 +229,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.51-native-${{ matrix.suite }}-evidence
+          name: rusaai-3.52-native-${{ matrix.suite }}-evidence
           path: android-ondevice/native-ui-evidence/
           if-no-files-found: warn
           retention-days: 14

@@ -1,4 +1,4 @@
-"""Disposable Android UI-only smoke; offline browser intent only, no Google login."""
+"""Disposable Android UI-only smoke; exact offline intent receiver, no Google login."""
 import argparse
 import importlib.util
 import pathlib
@@ -31,6 +31,11 @@ def run(serial,out):
         while time.monotonic()<end:
             try:
                 r=inspect()
+                # A system launcher ANR is independent of RusaAi. Dismiss only
+                # this named system dialog, never an app under test failure.
+                if has(r,"Pixel Launcher isn't responding"):
+                    n=node(r,"Close app","text")
+                    if n is not None:tap(n);time.sleep(1);continue
                 if pred(r):return r
             except Exception:pass
             time.sleep(.6)
@@ -59,6 +64,10 @@ def run(serial,out):
         raise m.Failed("Colab menu did not open after native clipboard overlay")
     def shot(name):
         (out/name).write_bytes(call("exec-out","screencap","-p",binary=True))
+    require("id.rusaai.qc.colab" in call("shell","cmd","package","resolve-activity","--brief","-a","android.intent.action.VIEW","-d","https://colab.research.google.com/github/StrategyG/RusaAi"),"Missing offline Colab intent receiver")
+    def restore_app():
+        call("shell","am","force-stop","id.rusaai.qc.colab")
+        call("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity")
     call("shell","pm","clear","id.rusaai.ondevice")
     call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
     r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Initial UI",60)
@@ -75,15 +84,16 @@ def run(serial,out):
     deadline=time.monotonic()+30
     evidence=""
     while time.monotonic()<deadline:
-        logs=call("logcat","-d","-s","ActivityTaskManager:I","ActivityManager:I","*:S")
+        logs=call("logcat","-d","-s","RusaAiColabFixture:I","*:S")
         evidence="\n".join(line for line in logs.splitlines()
-            if "android.intent.action.VIEW" in line and "colab.research.google.com" in line)
+            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/a94328611876ed175932bc7bb27ee7abb2adbc1d/colab/RusaAi_Gratis_Satu_Run.ipynb" in line)
         if evidence:break
         time.sleep(1)
     require(bool(evidence),"One tap did not emit the official Colab VIEW intent")
+    require(evidence.strip().endswith("RusaAi_Gratis_Satu_Run.ipynb"),"Unexpected data in external URL")
     require("QC_COLAB_FREE_349" not in evidence,"Draft leaked in external URL")
     (out/"one-click-intent.txt").write_text(evidence+"\n")
-    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    restore_app()
     wait(lambda r:has(r,"QC_COLAB_FREE_349"),"Draft not preserved after browser launch")
     print("COLAB PASS: one-tap official browser intent, no draft in URL, draft preserved")
     # New project entry opens pinned recovery notebook, no draft or identifier.
@@ -91,15 +101,16 @@ def run(serial,out):
     deadline=time.monotonic()+30
     evidence=""
     while time.monotonic()<deadline:
-        logs=call("logcat","-d","-s","ActivityTaskManager:I","ActivityManager:I","*:S")
+        logs=call("logcat","-d","-s","RusaAiColabFixture:I","*:S")
         evidence="\n".join(line for line in logs.splitlines()
-            if "android.intent.action.VIEW" in line and "RusaAi_Flow_Checkpoint.ipynb" in line)
+            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/462746f3c14efd3a58192b81b3c3a82b345a8b72/colab/RusaAi_Flow_Checkpoint.ipynb" in line)
         if evidence:break
         time.sleep(1)
     require(bool(evidence),"Project resume did not emit pinned notebook VIEW intent")
+    require(evidence.strip().endswith("RusaAi_Flow_Checkpoint.ipynb"),"Unexpected data in project URL")
     require("QC_COLAB_FREE_349" not in evidence,"Draft leaked in project URL")
     (out/"project-resume-intent.txt").write_text(evidence+"\n")
-    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    restore_app()
     wait(lambda r:has(r,"QC_COLAB_FREE_349"),"Draft not preserved after project launch")
     print("COLAB PASS: project recovery notebook intent, no draft in URI")
     # Existing menu still provides disclosure before a manual open.
