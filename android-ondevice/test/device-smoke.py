@@ -2,7 +2,7 @@
 """Non-destructive UI smoke checks on a dedicated, empty Android test device.
 
 No installation, uninstall, clear-data, account, or network operations.
-Requires an explicitly selected serial and separate test profile with the 3.44 pilot.
+Requires an explicitly selected serial and separate test profile with the 3.45 pilot.
 No message is sent. Captures only the ordinary (non-temporary) screens.
 """
 import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
@@ -53,19 +53,30 @@ def self_test():
     try: center(None)
     except Failed: pass
     else: raise AssertionError("Missing control accepted")
-    print("UI PARSER: 5/5 PASS (fixtures, not a device test)")
+    target=xml_root('<hierarchy><node content-desc="Tap" bounds="[0,0][48,48]" clickable="true"/></hierarchy>')
+    touch(node(target,"Tap"),160,"Tap")
+    for den in (320,):
+        try: touch(node(target,"Tap"),den,"Tap")
+        except Failed: pass
+        else: raise AssertionError("Small target accepted")
+    print("UI PARSER: 7/7 PASS (fixtures, not a device test)")
 
-def run(serial, out):
+def run(serial, out, ui_emulator=False):
     adb=["adb","-s",serial]
     def call(*args, timeout=20, binary=False):
         p=subprocess.run(adb+list(args),check=True,timeout=timeout,capture_output=True)
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=56\b",pkg) is not None,"Pilot versionCode 56 not installed")
+    require(re.search(r"\bversionCode=57\b",pkg) is not None,"Pilot versionCode 57 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
-    require("arm64-v8a" in abi,"This production candidate requires ARM64")
+    if ui_emulator:
+        require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
+            or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
+        require("3.45-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
+    else:
+        require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
     values=re.findall(r"(?:Physical|Override) density:\s*(\d+)",density_out)
     require(bool(values),"Display density unavailable")
@@ -75,7 +86,15 @@ def run(serial, out):
     def inspect():
         # /dev/tty outputs hierarchy without leaving chat data on shared storage.
         raw=call("exec-out","uiautomator","dump","/dev/tty",timeout=25)
-        return xml_root(raw)
+        try:return xml_root(raw)
+        except Failed:
+            if not ui_emulator: raise
+            # Safe only on explicitly isolated disposable emulator.
+            path="/data/local/tmp/rusaai-ui-qc.xml"
+            try:
+                call("shell","uiautomator","dump",path,timeout=25)
+                return xml_root(call("exec-out","cat",path))
+            finally:call("shell","rm","-f",path)
     def wait_for(predicate,message,seconds=20):
         end=time.monotonic()+seconds
         while time.monotonic()<end:
@@ -93,6 +112,13 @@ def run(serial, out):
         (out/name).write_bytes(data)
     out.mkdir(parents=True,exist_ok=True)
     call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    if ui_emulator:
+        # The fresh install wizard must not obstruct normal chat.
+        time.sleep(2.5)
+        root=wait_for(lambda r:node(r,"Lewati",by="text") is not None or node(r,"Kotak tulis pesan") is not None,
+            "Neither first-run wizard nor chat appeared",seconds=60)
+        skip=node(root,"Lewati",by="text")
+        if skip is not None:tap(skip)
     root=wait_for(lambda r:has(r,"Percakapan baru") and node(r,"Kotak tulis pesan") is not None,
                   "Open empty pilot Chat and dismiss optional wizard; do not run on personal data.")
     require(not has(root,"Colab belum tersambung"),"Technical header still visible in Chat")
@@ -113,7 +139,7 @@ def run(serial, out):
     root=wait_for(lambda r:has(r,"Sementara · tidak disimpan"),"Temporary mode indicator missing")
     # ASCII synthetic input, not a message; never press Send.
     tap(node(root,"Kotak tulis pesan"))
-    marker="RUSA_QA_344_EPHEMERAL"
+    marker="RUSA_QA_345_EPHEMERAL"
     call("shell","input","text",marker)
     wait_for(lambda r:has(r,marker),"Synthetic temporary draft not entered")
     call("shell","input","keyevent","4")  # hide keyboard; temporary mode may ask to close
@@ -129,6 +155,8 @@ def run(serial, out):
     tap(node(root,"Buka Sesuaikan RusaAi"))
     root=wait_for(lambda r:has(r,"Sesuaikan") and has(r,"Profil kebutuhan"),"Settings screen not reachable")
     require(not has(root,marker),"Temporary marker leaked into settings")
+    require(any("Profil aktif" in n.get("text","") or "Profil aktif" in n.get("content-desc","") for n in root.iter("node")),
+            "Simplified settings profile row missing")
     screenshot("02-sesuaikan.png")
     print("PASS: settings reachable; screenshots saved")
     call("shell","input","keyevent","4")
@@ -145,12 +173,13 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--self-test",action="store_true")
     p.add_argument("--serial")
+    p.add_argument("--ui-emulator",action="store_true",help="Only isolated x86_64 UI debug emulator; not ARM production evidence")
     p.add_argument("--isolated-test-device",action="store_true")
     p.add_argument("--out",type=pathlib.Path,default=pathlib.Path("rusaai-device-evidence"))
     a=p.parse_args()
     if a.self_test:self_test()
     else:
         require(a.isolated_test_device and a.serial,"Explicit serial and --isolated-test-device required")
-        try:run(a.serial,a.out)
+        try:run(a.serial,a.out,a.ui_emulator)
         except (Failed,subprocess.SubprocessError,ET.ParseError) as e:
             print("BLOCKED / FAIL:",e);raise SystemExit(1)

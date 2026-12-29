@@ -1093,6 +1093,7 @@ public class MainActivity extends Activity {
         titles.addView(sub);
         headerRow.addView(titles,new LinearLayout.LayoutParams(0,-2,1f));
         TextView sesuaikan342=iconAction344(R.drawable.ui344_settings,"Buka Sesuaikan RusaAi",()->showPanel("Sesuaikan"));
+        sesuaikan342.setBackground(ripple344(SURFACE2,24,0));
         headerRow.addView(sesuaikan342,new LinearLayout.LayoutParams(dp(48),dp(48)));
         titles.setContentDescription("Buka profil RusaAi");
         titles.setMinimumHeight(dp(48));titles.setGravity(Gravity.CENTER_VERTICAL);
@@ -1366,6 +1367,7 @@ public class MainActivity extends Activity {
         input.setTextColor(TEXT); input.setTextSize(Logic.TEKS_ISI_327); input.setBackground(null);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setMinLines(1); input.setMaxLines(4); input.setMinimumHeight(dp(48));
+        input.setHorizontallyScrolling(false);
         input.setPadding(dp(4),dp(8),dp(4),dp(8));
         input.setContentDescription("Kotak tulis pesan");
         inputRow.addView(input,new LinearLayout.LayoutParams(0,-2,1f));
@@ -1455,7 +1457,7 @@ public class MainActivity extends Activity {
         // Nav bawah seperti web
         LinearLayout nav=new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setBackgroundColor(SURFACE); nav.setPadding(0,dp(4),0,dp(4));
-        String[][] items={{"","Beranda"},{"","Chat"},{"","Ingatan"},{"","Aktivitas"}};
+        String[] items={"Beranda","Chat","Ingatan","Aktivitas"};
         int[] ikon={R.drawable.ui344_home,R.drawable.ui344_chat,R.drawable.ui344_memory,R.drawable.ui344_activity};
         String[] pages={"Beranda","Chat","Ingatan","Kerja"};
         navIcons=new TextView[items.length]; navLabels=new TextView[items.length];
@@ -1466,12 +1468,12 @@ public class MainActivity extends Activity {
             ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             if(i==0) ic.setBackground(round(SURFACE,Logic.RADIUS_PIL_327,0));
             it.addView(ic,new LinearLayout.LayoutParams(dp(56),dp(32)));
-            TextView lb=tv(items[i][1],12,i==0?TEXT:MUTED,i==0); lb.setGravity(Gravity.CENTER);
+            TextView lb=tv(items[i],12,i==0?TEXT:MUTED,i==0); lb.setGravity(Gravity.CENTER);
             lb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             it.addView(lb);
             navIcons[i]=ic; navLabels[i]=lb;
             final String name=pages[i];
-            it.setContentDescription("Buka "+items[i][1]);
+            it.setContentDescription("Buka "+items[i]);
             it.setMinimumHeight(dp(56));
             it.setFocusable(true);it.setBackground(ripple344(Color.TRANSPARENT,16,0));
             it.setOnClickListener(v->showPage(name));
@@ -2129,6 +2131,19 @@ public class MainActivity extends Activity {
         return Logic.avatarDariProfil(dashPrefs().getString("profil_asisten","{}"));
     }
     private boolean animasiAvatar(){ return "ya".equals(cfgAvatar()[7]); }
+    private boolean gambarAvatarAsli345(){
+        return getResources().getIdentifier(Logic.ASET_AVATAR_BESAR,"drawable",getPackageName())!=0
+            &&getResources().getIdentifier(Logic.ASET_AVATAR_KECIL,"drawable",getPackageName())!=0;
+    }
+    private String labelAvatar345(String[] cfg){
+        if(Logic.avatarGambar(cfg)&&!gambarAvatarAsli345())
+            return "Ilustrasi rusa bawaan · gambar asli belum tersedia";
+        return Logic.labelAvatar(cfg);
+    }
+    private String[] pilihanSumberAvatar345(){
+        return new String[]{gambarAvatarAsli345()?"Gambar rusa (bawaan)":
+            "Gambar rusa (ilustrasi pengganti)","Karakter vektor"};
+    }
     private void simpanCfgAvatar(String[] cfg){
         String lama=dashPrefs().getString("profil_asisten","{}");
         dashPrefs().edit().putString("profil_asisten",
@@ -2629,7 +2644,7 @@ public class MainActivity extends Activity {
         kanan.setOrientation(LinearLayout.VERTICAL);
         kanan.setPadding(dp(12),0,0,0);
         kanan.addView(mascotBubble);
-        TextView label=tv(Logic.labelAvatar(cfgAvatar()),16,MUTED,false);
+        TextView label=tv(labelAvatar345(cfgAvatar()),16,MUTED,false);
         label.setLineSpacing(0,1.3f); label.setPadding(0,dp(8),0,0);
         kanan.addView(label);
         row.addView(kanan,new LinearLayout.LayoutParams(0,-2,1f));
@@ -4203,8 +4218,9 @@ public class MainActivity extends Activity {
         LinearLayout teks=new LinearLayout(this);
         teks.setOrientation(LinearLayout.VERTICAL);
         teks.addView(tv(judul,16,TEXT,true));
-        TextView v=tv(nilai,15,MUTED,false);
-        v.setLineSpacing(0,1.3f);
+        TextView v=tv(nilai,14,MUTED,false);
+        v.setPadding(0,dp(3),0,0);
+        v.setLineSpacing(dp(1),1.16f);
         teks.addView(v);
         row.addView(teks,new LinearLayout.LayoutParams(0,-2,1f));
         if(aksi!=null){
@@ -4234,14 +4250,14 @@ public class MainActivity extends Activity {
         java.util.Map<String,Object> cfg340=config340();
         java.util.Map<String,Object> ef340=efektif340();
         String[] pen340=penasihat340(false);
-        barisSesuaikan339(profil340,"Profil kebutuhan",
+        barisSesuaikan339(profil340,"Profil aktif",
             Logic.labelProfil340((String)cfg340.get("profileId"))
-            +" — ketuk untuk memilih 6 profil atau wizard",
+            +" · pilih dari 6 profil",
             ()->dialogProfil340());
         barisSesuaikan339(profil340,"Atur sesuai kebutuhan",
-            "Wizard 7 pertanyaan awam, rekomendasi + alasan",
+            "Panduan 7 pertanyaan untuk memilih pengaturan",
             ()->wizard340());
-        barisSesuaikan339(profil340,"Kekuatan pilihan vs efektif",
+        barisSesuaikan339(profil340,"Kekuatan saat ini",
             Logic.labelKekuatanEfektif340(
                 (String)cfg340.get("kekuatan"),
                 (String)ef340.get("kekuatanEfektif"),pen340[2])
@@ -4389,7 +4405,7 @@ public class MainActivity extends Activity {
                 showPanel("Sesuaikan");
             }));
         barisSesuaikan339(persona,"Avatar",
-            Logic.labelAvatar(cfgAvatar())
+            labelAvatar345(cfgAvatar())
             +" — ketuk untuk editor avatar di Profil",
             ()->showPanel("Profil"));
         barisSesuaikan339(persona,"Warna",warnaAksen(),()->{
@@ -4646,9 +4662,9 @@ public class MainActivity extends Activity {
         // otomatis di HP ini, tercermin di Beranda/Chat/Profil/kartu.
         final String[][] cfgPilih={cfgAvatar()};
         LinearLayout profEdit=card("Avatar asisten",
-            "Bawaan: gambar rusa berlatar biru. Anda juga bisa memilih "
-            +"karakter vektor dan mengaturnya di bawah. Pratinjau "
-            +"langsung berubah dan pilihan tersimpan otomatis di HP ini.");
+            (gambarAvatarAsli345()?"Gambar asli tersedia. ":"Gambar asli belum tersedia; ilustrasi pengganti digunakan. ")
+            +"Anda juga bisa memilih karakter vektor yang bisa disesuaikan. "
+            +"Pratinjau berubah langsung dan tersimpan di HP ini.");
         LinearLayout tengah=new LinearLayout(this);
         tengah.setOrientation(LinearLayout.VERTICAL);
         tengah.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -4659,7 +4675,7 @@ public class MainActivity extends Activity {
         namaPratinjau.setGravity(Gravity.CENTER);
         namaPratinjau.setPadding(0,dp(8),0,0);
         tengah.addView(namaPratinjau);
-        TextView labelPratinjau=tv(Logic.labelAvatar(cfgPilih[0]),16,MUTED,false);
+        TextView labelPratinjau=tv(labelAvatar345(cfgPilih[0]),16,MUTED,false);
         labelPratinjau.setGravity(Gravity.CENTER);
         labelPratinjau.setLineSpacing(0,1.3f);
         labelPratinjau.setPadding(dp(8),dp(4),dp(8),0);
@@ -4673,9 +4689,9 @@ public class MainActivity extends Activity {
             simpanCfgAvatar(cfgPilih[0]);
             pratinjau.terapkan(cfgPilih[0]);
             namaPratinjau.setText(cfgPilih[0][0]+" "+handleAsisten());
-            labelPratinjau.setText(Logic.labelAvatar(cfgPilih[0]));
+            labelPratinjau.setText(labelAvatar345(cfgPilih[0]));
             statusSimpan.setText("Tersimpan otomatis di HP ini · "
-                +Logic.labelAvatar(cfgPilih[0]));
+                +labelAvatar345(cfgPilih[0]));
         };
         TextView namaLabel=tv("Nama asisten",17,TEXT,true);
         namaLabel.setPadding(0,dp(16),0,0);
@@ -4683,16 +4699,14 @@ public class MainActivity extends Activity {
         EditText namaIn=field("Nama asisten, mis. RusaAi");
         namaIn.setText(cfgPilih[0][0]); profEdit.addView(namaIn);
         tambahGrupPilihan(profEdit,"Sumber avatar",
-            Logic.daftarSumberAvatar(),1,
+            pilihanSumberAvatar345(),1,
             v->{ cfgPilih[0][8]=Logic.normalSumberAvatar(v);
                 simpanOtomatis.run(); },
             ()->Logic.avatarGambar(cfgPilih[0])
-                ?Logic.daftarSumberAvatar()[0]
-                :Logic.daftarSumberAvatar()[1],false);
-        TextView sumberInfo=tv("Gambar rusa tampil di kepala app, "
-            +"Beranda, gelembung Chat, Profil, dan kartu pekerjaan/"
-            +"hasil. Pengaturan bentuk/warna/mata di bawah berlaku "
-            +"untuk karakter vektor.",15,MUTED,false);
+                ?pilihanSumberAvatar345()[0]
+                :pilihanSumberAvatar345()[1],false);
+        TextView sumberInfo=tv("Avatar yang sama tampil di Chat, Beranda, Profil, dan kartu hasil. "
+            +"Pengaturan bentuk, warna dan mata berlaku untuk karakter vektor.",15,MUTED,false);
         sumberInfo.setLineSpacing(0,1.3f);
         sumberInfo.setPadding(0,dp(8),0,0);
         profEdit.addView(sumberInfo);
@@ -4762,7 +4776,7 @@ public class MainActivity extends Activity {
             cfgPilih[0][0]=namaIn.getText().toString();
             simpanCfgAvatar(cfgPilih[0]);
             Toast.makeText(this,"Profil tersimpan: "+namaAsisten()+" · "
-                +Logic.labelAvatar(cfgAvatar()),Toast.LENGTH_LONG).show();
+                +labelAvatar345(cfgAvatar()),Toast.LENGTH_LONG).show();
             showPanel("Profil");
         });
         LinearLayout.LayoutParams splp=new LinearLayout.LayoutParams(-1,dp(56));
@@ -4771,7 +4785,7 @@ public class MainActivity extends Activity {
         Button resetAvatar=smallBtn("Reset ke bawaan",()->{
             simpanCfgAvatar(Logic.avatarBawaan());
             Toast.makeText(this,"Avatar kembali ke bawaan: "
-                +Logic.labelAvatar(Logic.avatarBawaan()),
+                +labelAvatar345(Logic.avatarBawaan()),
                 Toast.LENGTH_LONG).show();
             showPanel("Profil");
         });
@@ -13776,6 +13790,7 @@ public class MainActivity extends Activity {
         private static Bitmap cacheGambarBesar=null;
         private static Bitmap cacheGambarKecil=null;
         private static boolean cacheGambarDicoba=false;
+        private android.graphics.drawable.Drawable avatarPengganti345;
         private Bitmap bitmapAvatar(String namaAset){
             if(!cacheGambarDicoba){
                 cacheGambarDicoba=true;
@@ -13874,7 +13889,19 @@ public class MainActivity extends Activity {
                     cv.drawCircle(cx,cy,47.4f*u,garis(0x2E003845,1.2f*u));
                     return;
                 }
-                // Aset tidak terbaca: lanjut gambar vektor di bawah.
+                // Gambar asli tidak tersedia: ilustrasi vektor asli RusaAi,
+                // tetap terlihat konsisten pada ukuran kecil dan besar.
+                if(avatarPengganti345==null)
+                    avatarPengganti345=getDrawable(R.drawable.rusa_avatar_placeholder345).mutate();
+                cv.save();
+                cv.translate(0,geser);
+                cv.scale(skala,skala,cx,cy+36*u);
+                int radius=Math.round(48*u);
+                avatarPengganti345.setBounds(Math.round(cx)-radius,Math.round(cy)-radius,
+                    Math.round(cx)+radius,Math.round(cy)+radius);
+                avatarPengganti345.draw(cv);
+                cv.restore();
+                return;
             }
             // Latar lingkaran lembut warna pilihan.
             cv.drawCircle(cx,cy,48*u,cat((aksenWarna&0x00FFFFFF)|0x1F000000));

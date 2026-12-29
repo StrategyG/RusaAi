@@ -1,5 +1,6 @@
 plugins { id("com.android.application") }
 val signingNames = listOf("RUSAAI_KEYSTORE", "RUSAAI_STORE_PASSWORD", "RUSAAI_KEY_ALIAS", "RUSAAI_KEY_PASSWORD", "RUSAAI_RELEASE_CERT_SHA256")
+val uiEmulator = providers.gradleProperty("rusaaiUiEmulator").orNull == "true"
 val releaseSigningReady = signingNames.all { !System.getenv(it).isNullOrBlank() }
 android {
     namespace = "id.rusaai.ondevice"
@@ -9,9 +10,9 @@ android {
         applicationId = "id.rusaai.ondevice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 56
-        versionName = "3.44-ondevice"
-        ndk { abiFilters += "arm64-v8a" }
+        versionCode = 57
+        versionName = "3.45-ondevice"
+        ndk { abiFilters += if (uiEmulator) "x86_64" else "arm64-v8a" }
     }
     signingConfigs {
         if (releaseSigningReady) create("ownerRelease") {
@@ -22,6 +23,7 @@ android {
         }
     }
     buildTypes {
+        debug { if (uiEmulator) versionNameSuffix = "-ui-test" }
         release {
             isMinifyEnabled = false
             if (releaseSigningReady) signingConfig = signingConfigs.getByName("ownerRelease")
@@ -30,6 +32,9 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"; jniLibs.useLegacyPackaging = false }
     androidResources { noCompress += "task" }
+}
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { if (uiEmulator) it.enable = false }
 }
 dependencies {
     implementation("com.google.mediapipe:tasks-genai:0.10.29")
