@@ -57,7 +57,11 @@ def run(serial,out):
     print("NATIVE 353 PASS unknown fact abstains")
     send("berapa margin toko saya","Tidak saya tebak atau kirim ke LLM","05-critical.png")
     print("NATIVE 353 PASS unstructured critical query withheld")
-    require("qwen25-05b-q8.task" not in call("shell","run-as","id.rusaai.ondevice","ls","files"),"Source-only model unexpectedly initialized")
+    # Fresh source-only app may have no files/ directory at all. Verify
+    # run-as succeeds, then check the file's existence rather than ls folder.
+    require(call("shell","run-as","id.rusaai.ondevice","pwd").strip().endswith("/id.rusaai.ondevice"),"run-as failed")
+    exists=subprocess.run(adb+["shell","run-as","id.rusaai.ondevice","test","-e","files/qwen25-05b-q8.task"],capture_output=True,timeout=15)
+    require(exists.returncode==1 and not exists.stderr.strip(),"Model file present or run-as error")
     print("NATIVE 353 PASS model file absent")
     print("DETERMINISTIC NATIVE 6/6 PASS")
 if __name__=="__main__":
