@@ -990,8 +990,8 @@ public class LogicTest {
             &&daftar[3].contains("sedang dikerjakan"));
 
         // ===== 3.19 Dot lokal =====
-        eq("322 versi basis",Logic.VERSI,"3.40");
-        eq("322 versionCode basis",Logic.VERSION_CODE,52);
+        eq("322 versi basis",Logic.VERSI,"3.41");
+        eq("322 versionCode basis",Logic.VERSION_CODE,53);
         eq("319 nama kosong fallback",Logic.normalNamaAsisten("  "),"RusaAi");
         eq("319 nama rapikan",Logic.normalNamaAsisten("  Rara   Rusa \n"),"Rara Rusa");
         ok("319 nama cap 24",Logic.normalNamaAsisten("abcdefghijklmnopqrstuvwxyz0123").length()<=24);
@@ -1304,8 +1304,8 @@ public class LogicTest {
             saran320.size()==1&&"sepele".equals(saran320.get(0)[5]));
 
         // ===== 3.21 (a) status kondisi Beranda dari data nyata =====
-        eq("322 versi (blok 321)",Logic.VERSI,"3.40");
-        eq("322 versionCode (blok 321)",Logic.VERSION_CODE,52);
+        eq("322 versi (blok 321)",Logic.VERSI,"3.41");
+        eq("322 versionCode (blok 321)",Logic.VERSION_CODE,53);
         long now321=System.currentTimeMillis();
         java.util.List<String[]> stKosong=Logic.statusBeranda(false,false,"","",
             false,"[]","[]","[]","[]","[]",now321);
@@ -1568,8 +1568,8 @@ public class LogicTest {
 
 
         // ===== 3.22 performa =====
-        eq("322 versi",Logic.VERSI,"3.40");
-        eq("322 versionCode",Logic.VERSION_CODE,52);
+        eq("322 versi",Logic.VERSI,"3.41");
+        eq("322 versionCode",Logic.VERSION_CODE,53);
         // Cache deterministik
         String hashA=Logic.hashDataSumber(produkAwal,"[]","[]","[]","{}","2026-12-29");
         eq("322 hash stabil",hashA,
@@ -1809,8 +1809,8 @@ public class LogicTest {
                     ||xl.contains("jembatan")) katalog323=false;
         }
         ok("323 string permukaan bebas MCP/alat/jembatan",katalog323);
-        eq("323 versi",Logic.VERSI,"3.40");
-        eq("323 versionCode",Logic.VERSION_CODE,52);
+        eq("323 versi",Logic.VERSI,"3.41");
+        eq("323 versionCode",Logic.VERSION_CODE,53);
         // fitur tetap: A2A + kontrak kirim/hapus/publish ditegakkan
         eq("323 a2a keputusan bawaan antre",
             Logic.a2aKeputusan(Logic.aturanDefault(),true),"antre");
@@ -1991,8 +1991,8 @@ public class LogicTest {
                     ||xl.contains("jembatan")) katalog324=false;
         }
         ok("324 string permukaan bebas jargon/MCP",katalog324);
-        eq("325 versi",Logic.VERSI,"3.40");
-        eq("325 versionCode basis naik 38",Logic.VERSION_CODE,52);
+        eq("325 versi",Logic.VERSI,"3.41");
+        eq("325 versionCode basis naik 38",Logic.VERSION_CODE,53);
 
 
         // --- 3.25 avatar karakter Dots ---
@@ -2225,8 +2225,8 @@ public class LogicTest {
 
         // ===== 3.26 privasi Colab + antrean FIFO + kanal + riset +
         // komputer + suara lokal + status Dots =====
-        eq("326 versi",Logic.VERSI,"3.40");
-        eq("326 versionCode",Logic.VERSION_CODE,52);
+        eq("326 versi",Logic.VERSI,"3.41");
+        eq("326 versionCode",Logic.VERSION_CODE,53);
         // --- label Privat + payload Colab/agent tersaring deterministik ---
         String ing326="[{\"id\":1,\"teks\":\"Alamat rumah rahasia Jalan Kenanga 9\","
             +"\"status\":\"aktif\",\"privat\":true},"
@@ -2822,8 +2822,8 @@ public class LogicTest {
 
         // ===== 3.27 UI/UX proporsional + chat + komputer + ZIP +
         // riwayat terpisah =====
-        eq("327 versi",Logic.VERSI,"3.40");
-        eq("327 versionCode",Logic.VERSION_CODE,52);
+        eq("327 versi",Logic.VERSI,"3.41");
+        eq("327 versionCode",Logic.VERSION_CODE,53);
         // Token desain: skala spasi, tipografi bertingkat, radius
         // seragam, target sentuh, kontras.
         ok("327 spasi hanya skala 4/8/12/16/24",
@@ -3094,8 +3094,8 @@ public class LogicTest {
 
 
         // ===== 3.28 perbaikan visual HP nyata + status presisi =====
-        eq("328 versi",Logic.VERSI,"3.40");
-        eq("328 versionCode",Logic.VERSION_CODE,52);
+        eq("328 versi",Logic.VERSI,"3.41");
+        eq("328 versionCode",Logic.VERSION_CODE,53);
         // Layout komposer: hitung lebar token, tidak ada terpotong
         // di layar sempit 360dp.
         eq("328 lebar dalam komposer 360",
@@ -3330,8 +3330,8 @@ public class LogicTest {
                     "Mulai cepat")));
 
         // --- 3.29 avatar gambar rusa bawaan ---
-        eq("329 versi (diganti 330)",Logic.VERSI,"3.40");
-        eq("329 versionCode (diganti 330)",Logic.VERSION_CODE,52);
+        eq("329 versi (diganti 330)",Logic.VERSI,"3.41");
+        eq("329 versionCode (diganti 330)",Logic.VERSION_CODE,53);
         eq("329 sumber avatar 2 pilihan",Logic.daftarSumberAvatar().length,2);
         eq("329 pilihan utama gambar bawaan",
             Logic.daftarSumberAvatar()[0],"Gambar rusa (bawaan)");
@@ -3444,8 +3444,8 @@ public class LogicTest {
 
 
         // --- 3.30 brankas akun lokal terenkripsi ---
-        eq("330 versi",Logic.VERSI,"3.40");
-        eq("330 versionCode naik 1 dari 3.29",Logic.VERSION_CODE,52);
+        eq("330 versi",Logic.VERSI,"3.41");
+        eq("330 versionCode naik 1 dari 3.29",Logic.VERSION_CODE,53);
         eq("330 iterasi PBKDF2 tinggi",Logic.ITERASI_PBKDF2_330,600000);
         ok("330 penjelasan tanpa pintu belakang",
             Logic.penjelasanAkun330().contains("Tidak ada pintu belakang")
@@ -3823,8 +3823,8 @@ public class LogicTest {
 
         // ===== 3.32 Personal Agent: L0-L4, kendali, metadata, registry =====
         {
-            eq("332 versi",Logic.VERSI,"3.40");
-            eq("332 versionCode",Logic.VERSION_CODE,52);
+            eq("332 versi",Logic.VERSI,"3.41");
+            eq("332 versionCode",Logic.VERSION_CODE,53);
             eq("332 L0 baca",Logic.levelKewenangan332("riset",
                 "pantau harga rak")[0],"L0");
             eq("332 L1 draf",Logic.levelKewenangan332("konten",
@@ -4022,8 +4022,8 @@ public class LogicTest {
 
 
             // ---------- 3.33 Qwen terbundel ----------
-            eq("333 versi",Logic.VERSI,"3.40");
-            eq("333 versionCode",Logic.VERSION_CODE,52);
+            eq("333 versi",Logic.VERSI,"3.41");
+            eq("333 versionCode",Logic.VERSION_CODE,53);
             eq("333 asset nama",Logic.MODEL_ASSET_333,"qwen25-05b-q8.task");
             eq("333 ukuran model",Logic.MODEL_UKURAN_333,546660344L);
             ok("333 sha model bentuk",
@@ -4076,8 +4076,8 @@ public class LogicTest {
 
         // ===== 3.34 Google OAuth PKCE + MCP generik + katalog =====
         {
-            eq("334 versi",Logic.VERSI,"3.40");
-            eq("334 versionCode",Logic.VERSION_CODE,52);
+            eq("334 versi",Logic.VERSI,"3.41");
+            eq("334 versionCode",Logic.VERSION_CODE,53);
             // PKCE: verifier dari byte acak, challenge S256 deterministik
             byte[] acak334=new byte[48];
             new java.util.Random(7).nextBytes(acak334);
@@ -4317,8 +4317,8 @@ public class LogicTest {
 
         // ===== 3.35 perbaikan QC P1 + gerbang aliran data =====
         {
-            eq("335 versi",Logic.VERSI,"3.40");
-            eq("335 versionCode",Logic.VERSION_CODE,52);
+            eq("335 versi",Logic.VERSI,"3.41");
+            eq("335 versionCode",Logic.VERSION_CODE,53);
             // P1: nama bukan bukti baca
             ok("335 search_and_delete_all bukan baca",
                 !Logic.mcpToolBaca334(
@@ -4577,8 +4577,8 @@ public class LogicTest {
                 !Logic.ragHashCocok336("abc".getBytes(
                     java.nio.charset.StandardCharsets.UTF_8),
                     "00"));
-            eq("336 versi",Logic.VERSI,"3.40");
-            eq("336 version code",Logic.VERSION_CODE,52);
+            eq("336 versi",Logic.VERSI,"3.41");
+            eq("336 version code",Logic.VERSION_CODE,53);
         }
 
 
@@ -4777,8 +4777,8 @@ public class LogicTest {
             ok("337 status drive belum terhubung jujur",
                 Logic.rag337StatusDrive(false,"")
                     .contains("Belum terhubung Drive"));
-            eq("337 versi", Logic.VERSI, "3.40");
-            eq("337 version code", Logic.VERSION_CODE,52);
+            eq("337 versi", Logic.VERSI, "3.41");
+            eq("337 version code", Logic.VERSION_CODE,53);
         }
 
 
@@ -4891,8 +4891,8 @@ public class LogicTest {
                 lama338);
             ok("338 izin lama pin sama bertahan",
                 ringkasLagi338.contains("\"aktif\":true"));
-            eq("338 versi",Logic.VERSI,"3.40");
-            eq("338 versionCode",Logic.VERSION_CODE,52);
+            eq("338 versi",Logic.VERSI,"3.41");
+            eq("338 versionCode",Logic.VERSION_CODE,53);
         }
 
 
@@ -5387,10 +5387,108 @@ public class LogicTest {
                 &&!Logic.bolehSimpanIngatan340(
                     (String)Logic.profil340("rahasia")
                         .get("ingatanMode"),true));
-            eq("340 versi",Logic.VERSI,"3.40");
-            eq("340 versionCode",Logic.VERSION_CODE,52);
+            eq("341 versi",Logic.VERSI,"3.41");
+            eq("341 versionCode",Logic.VERSION_CODE,53);
         }
 
+
+        // ===== 3.41 statistik pemakaian lokal (modul Dot, QC Muse) =====
+        {
+            eq("341 peta sehari->harian",
+                Logic.profilStatistik341("sehari"),"harian");
+            eq("341 peta rahasia tetap",
+                Logic.profilStatistik341("rahasia"),"rahasia");
+            eq("341 peta asing->kustom",
+                Logic.profilStatistik341("aneh"),"kustom");
+            eq("341 peta null->kustom",
+                Logic.profilStatistik341(null),"kustom");
+            ok("341 sementara tidak dicatat",
+                !Logic.bolehCatatStatistik341(true));
+            ok("341 normal boleh dicatat",
+                Logic.bolehCatatStatistik341(false));
+            StatistikPemakaian st341=new StatistikPemakaian();
+            st341.catat(1704067200000L,"harian","seimbang",100,2000,90,88);
+            st341.catat(1704067201000L,"kustom","ringan",50,1000,-1,-1);
+            eq("341 catat 2 kejadian",st341.jumlahKejadian(),2);
+            eq("341 harian jumlah",
+                st341.ringkasanPerProfil().get("harian").jumlahKejadian,1);
+            eq("341 kustom tersedia",
+                st341.ringkasanPerProfil().get("kustom").jumlahKejadian,1);
+            // kabisat + epoch (penantang QC)
+            StatistikPemakaian kb=new StatistikPemakaian();
+            kb.catat(1709164800000L,"hemat","ringan",1,1,-1,-1);
+            kb.catat(951782400000L,"hemat","ringan",1,1,-1,-1);
+            kb.catat(4107542400000L,"hemat","ringan",1,1,-1,-1);
+            kb.catat(0L,"hemat","ringan",1,1,-1,-1);
+            java.util.Map<String,StatistikPemakaian.RingkasanHari>
+                hk=kb.ringkasanPerHari(0);
+            ok("341 kabisat 2024-02-29",hk.containsKey("2024-02-29"));
+            ok("341 kabisat 2000-02-29",hk.containsKey("2000-02-29"));
+            ok("341 2100 bukan kabisat 03-01",
+                hk.containsKey("2100-03-01")
+                &&!hk.containsKey("2100-02-29"));
+            ok("341 epoch 1970-01-01",hk.containsKey("1970-01-01"));
+            // cap anti-overflow (penantang QC)
+            throws_("341 waktu raksasa ditolak",
+                ()->st341.catat(Long.MAX_VALUE,"harian","ringan",1,1,-1,-1));
+            throws_("341 durasi raksasa ditolak",
+                ()->st341.catat(1704067200000L,"harian","ringan",1,
+                    Long.MAX_VALUE,-1,-1));
+            throws_("341 karakter raksasa ditolak",
+                ()->st341.catat(1704067200000L,"harian","ringan",
+                    Integer.MAX_VALUE,1,-1,-1));
+            throws_("341 offset zona raksasa ditolak",
+                ()->st341.ringkasanPerHari(Long.MAX_VALUE));
+            eq("341 tolak tidak menyimpan",st341.jumlahKejadian(),2);
+            // persistensi round-trip + data rusak
+            String ser=st341.serialisasi();
+            StatistikPemakaian muat=
+                StatistikPemakaian.dariSerialisasi(ser);
+            eq("341 round-trip jumlah",muat.jumlahKejadian(),2);
+            eq("341 round-trip karakter",
+                muat.ringkasanPerProfil().get("harian")
+                    .totalKarakter,100L);
+            ok("341 serialisasi tanpa isi chat",
+                !ser.contains("prompt")&&!ser.contains("jawaban"));
+            StatistikPemakaian rusak=StatistikPemakaian
+                .dariSerialisasi("SP1\nrusak|total\n"
+                    +"1704067200000|harian|seimbang|10|100|90|89\n"
+                    +"999|profil-aneh|ringan|1|1|-1|-1\n"
+                    +"1704067200000|harian|seimbang|bukan-angka|1|-1|-1");
+            eq("341 data rusak: valid dipertahankan",
+                rusak.jumlahKejadian(),1);
+            eq("341 header salah kosong",
+                StatistikPemakaian.dariSerialisasi("XYZ\n1|2")
+                    .jumlahKejadian(),0);
+            eq("341 null kosong",
+                StatistikPemakaian.dariSerialisasi(null)
+                    .jumlahKejadian(),0);
+            // ekspor JSON ber-offset + privasi
+            String json=st341.eksporJson(7L*3600000L);
+            ok("341 json offset +7 hari lokal",
+                json.contains("\"2024-01-01\""));
+            ok("341 json tanpa isi chat",
+                !json.contains("isiChat")&&!json.contains("prompt"));
+            // ringkasan panel bahasa awam
+            String ringkas=Logic.ringkasanStatistik341(st341,0);
+            ok("341 ringkasan total+profil",
+                ringkas.contains("Total 2 jawaban")
+                &&ringkas.contains("Teman Sehari-hari")
+                &&ringkas.contains("Kustom"));
+            ok("341 ringkasan baterai jujur",
+                ringkas.contains("selisih persen terukur"));
+            ok("341 ringkasan sementara disebut",
+                ringkas.contains("chat sementara tidak dicatat"));
+            ok("341 ringkasan kosong bersih",
+                Logic.ringkasanStatistik341(
+                    new StatistikPemakaian(),0)
+                    .contains("Belum ada statistik"));
+            st341.hapusSemua();
+            eq("341 hapus statistik",st341.jumlahKejadian(),0);
+            eq("341 hapus persistensi kosong",
+                StatistikPemakaian.dariSerialisasi(st341.serialisasi())
+                    .jumlahKejadian(),0);
+        }
 
         System.out.println("\nHASIL: " + pass + " PASS, " + fail + " FAIL");
         if (fail > 0) System.exit(1);
