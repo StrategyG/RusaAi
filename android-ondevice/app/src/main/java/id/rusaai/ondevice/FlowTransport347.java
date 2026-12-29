@@ -9,6 +9,15 @@ import java.util.function.BooleanSupplier;
 /** Small fail-closed transport for the Android Flow API. No automatic POST retry. */
 final class FlowTransport347 {
     static final int MAX_BODY=1024*1024;
+    static final int MAX_MESSAGE=16000;
+    static boolean messageFits(String text){
+        return text!=null&&!text.trim().isEmpty()&&text.length()<=MAX_MESSAGE
+            &&text.getBytes(StandardCharsets.UTF_8).length<=60*1024;
+    }
+    /** v1.10 issues a token only at initial enrollment, re-pair uses same bound credential. */
+    static String pairingToken(String issued,String sameOrigin){
+        return issued==null||issued.isEmpty()?token(sameOrigin):token(issued);
+    }
     private FlowTransport347(){}
     static String base(String raw){
         String v=raw==null?"":raw.trim();
@@ -76,7 +85,8 @@ final class FlowTransport347 {
             ||(post&&("/api/flow/wake".equals(path)||"/api/flow/chat".equals(path)||"/api/flow/projects".equals(path)));
         if(!allowedPath||get&&json!=null||post&&json==null)throw new IOException("Metode atau jalur Flow tidak diizinkan");
         byte[] body=json==null?null:json.getBytes(StandardCharsets.UTF_8);
-        if(body!=null&&body.length>MAX_BODY)throw new IOException("Payload melebihi batas 1 MB");
+        int maxRequest="/api/flow/projects".equals(path)?MAX_BODY:64*1024;
+        if(body!=null&&body.length>maxRequest)throw new IOException("Payload melebihi batas server");
         if(!health&&!pair&&(auth==null||auth.isEmpty()))throw new IOException("Pairing diperlukan");
         if(!health&&auth!=null&&!auth.isEmpty())token(auth);
         guard(allowed);
@@ -97,14 +107,15 @@ final class FlowTransport347 {
             guard(allowed);
             int rc=c.getResponseCode();
             if(rc>=300&&rc<400)throw new IOException("Redirect Flow ditolak");
+            int maxResponse="/api/flow/chat".equals(path)?256*1024:MAX_BODY;
             int announced=c.getContentLength();
-            if(announced>MAX_BODY)throw new IOException("Respons melebihi batas 1 MB");
+            if(announced>maxResponse)throw new IOException("Respons melebihi batas 1 MB");
             InputStream in=rc>=400?c.getErrorStream():c.getInputStream();
             ByteArrayOutputStream out=new ByteArrayOutputStream();
             if(in!=null)try(InputStream is=in){
                 byte[] buf=new byte[8192];int n;
                 while((n=is.read(buf))!=-1){
-                    if(out.size()+n>MAX_BODY)throw new IOException("Respons melebihi batas 1 MB");
+                    if(out.size()+n>maxResponse)throw new IOException("Respons melebihi batas 1 MB");
                     guard(allowed);out.write(buf,0,n);
                 }
             }

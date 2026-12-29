@@ -49,9 +49,9 @@ aktif, tidak membuat akun atau layanan cloud baru.
   pengiriman satu kali/reply, 503/fallback draft, kembali lokal, putus
   lokal. Seluruh data dan token fixture sintetis, tanpa akun/pengguna asli.
 - Mode Flow Android dan `webapp/flow.py` Python lama adalah jalur berbeda.
-  Implementasi server yang digunakan Colab/SnapDeploy tidak terdapat
-  dalam checkout ini. Uji fixture tidak membuktikan protokol backend nyata
-  yang di-host cocok. Tidak melakukan probe ke endpoint default, masuk
+  Server Android yang relevan ditemukan di branch deploy/mode-flow-control-plane
+  (commit 4b4a4c17b8016d04a8cccae47999d5ba72aa7148, subdirektori mode-flow-control-plane, versi 1.10).
+  Kontrak diuji lokal dengan kode ini; status deploy live belum dibuktikan. Tidak melakukan probe ke endpoint default, masuk
   ke akun Google, mengeksekusi notebook, membuka tunnel, atau menambah biaya.
 
 ## Gate live yang tersisa
@@ -61,3 +61,29 @@ LIVE ONLINE, jawaban nyata, koneksi tidur, revokasi server terpisah,
 dan privasi dari Mode Lokal. Jangan mengirim token atau kode pairing
 melalui chat. Jangan klaim full Dot parity atau production-ready dari
 hasil fixture dan emulator.
+
+
+## Kompatibilitas control plane riil 1.10 dan kandidat 1.10.1
+
+- Uji server lokal nyata 23/23 terhadap branch deploy versi 1.10 dan
+  23/23 terhadap review candidate 1.10.1. Worker adalah fixture loopback,
+  bukan Colab nyata. Pair awal menerbitkan token, pair ulang **tidak
+  mengembalikan token**. Kode 300 detik. Token yang telah terikat origin
+  disimpan saat enrollment agar kedaluwarsa kode tidak mengunci perangkat;
+  status ONLINE tetap hanya dari respons autentik. Token lama sebelum
+  skema ikatan hanya dapat dipulihkan melalui konfirmasi tujuan eksplisit.
+- Chat mematuhi batas 16.000 karakter dan payload server; status disegarkan
+  saat Flow aktif, bukti ONLINE kedaluwarsa 30 detik; health tanpa token.
+- Proyek return 1.10 hanya memiliki nama/catatan. Id lokal baru dibuat
+  deterministik, proyek lama tidak ditimpa, proyek baru Privat bawaan.
+- Uji negatif synthetic mengonfirmasi server 1.10 mengikuti worker redirect
+  dan meneruskan header rahasia worker ke target redirect. Diperbaiki di
+  **branch review terpisah** [dot/flow-control-plane-hardening-3.47](https://github.com/StrategyG/RusaAi/tree/dot/flow-control-plane-hardening-3.47)
+  commit 30a2402675c231b64a42a36958a9d29344d9eaad. Guard lokal 2/2 lulus;
+  kontrak 23/23 tetap lulus. Tidak ada perubahan branch deploy atau layanan
+  produksi.
+- Server hanya mengikat satu perangkat. Setelah putus lokal, reset ikatan
+  server merupakan tindakan pemilik terpisah. Jangan minta/berbagi
+  reset secret, token, atau kode di chat. Deployment 1.10.1 perlu
+  peninjauan serta approval pemilik. Jangan membuka server yang belum
+  terikat ke publik tanpa kontrol enrollment pemilik.

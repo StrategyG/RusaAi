@@ -32,6 +32,11 @@ public final class FlowTransport347Test {
         ok(FlowTransport347.boundToken("https://a.example","https://b.example",t).isEmpty());
         ok(FlowTransport347.boundToken("https://a.example","",t).isEmpty());
         ok(FlowTransport347.codeValid("123456",600));
+        ok(FlowTransport347.pairingToken("",t).equals(t));
+        bad(()->FlowTransport347.pairingToken("",""));
+        ok(FlowTransport347.pairingToken("new-token-347",t).equals("new-token-347"));
+        ok(FlowTransport347.messageFits("pesan"));
+        ok(!FlowTransport347.messageFits(new String(new char[16001]).replace('\0','a')));
         ok(!FlowTransport347.codeValid("123456",601));
         ok(!FlowTransport347.codeValid("abc",600));
         ok(!FlowTransport347.ready(503,"online",t));
@@ -54,6 +59,9 @@ public final class FlowTransport347Test {
         String merged=Logic.gabungProyekFlow347(local,remote);
         ok(merged.contains("Lokal privat")&&merged.contains("Rahasia")&&!merged.contains("Jahat"));
         ok(merged.contains("Baru")&&!merged.contains("asing")&&!merged.contains("\"privat\":false"));
+        String v110=Logic.gabungProyekFlow347(local,"[{\"nama\":\"Dari server 1.10\",\"catatan\":\"Isi\"}]");
+        ok(v110.contains("Dari server 1.10")&&v110.contains("Rahasia"));
+        ok(Logic.gabungProyekFlow347(v110,"[{\"nama\":\"Dari server 1.10\",\"catatan\":\"Ulang\"}]").equals(v110));
         bad(()->Logic.gabungProyekFlow347(local,"{}"));
         bad(()->Logic.gabungProyekFlow347(local,"[{\"id\":1}]"));
         HttpServer srv=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);

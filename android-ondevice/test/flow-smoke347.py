@@ -125,6 +125,15 @@ def run(serial,port,out):
     print("FLOW PASS: return to local without sending")
     # Revoke directly via wizard; do not contact fixture after reopening without token.
     press("+ Lampiran/tindakan","content-desc");press("Sambungan Flow (opsional)")
+    # Actual v1.10 re-pair response does not repeat device_token.
+    wait(lambda x:has(x,"Sambungkan HP ini"),"Bound sleeping mode did not recover",45)
+    for _ in range(3):call("shell","input","swipe","208","205","208","535","300")
+    press("Sambungkan",scroll=True)
+    wait(lambda x:has(x,"Tempel kode ini di Colab"),"Re-pair without repeated token failed",60)
+    require(stats()["pair"]==2,"Re-pair not exactly once")
+    state("online")
+    wait(lambda x:has(x,"Siap dipakai"),"Re-pair status did not return ONLINE",65)
+    print("FLOW PASS: v1.10 re-pair with existing endpoint-bound token")
     press("Putuskan Flow",scroll=True)
     press("Putuskan")
     wait(lambda x:node(x,"Kekuatan jawaban lokal") is not None,"Revoke failed to return local")
@@ -133,7 +142,7 @@ def run(serial,port,out):
     time.sleep(7)
     require(stats()["status"]==before,"Revoked token used after reopen")
     print("FLOW PASS: device credential revoke, no automatic status after reopening")
-    print("FLOW NATIVE SMOKE: 6/6 PASS (local synthetic server, not Colab live)")
+    print("FLOW NATIVE SMOKE: 7/7 PASS (local synthetic server, not Colab live)")
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--port",type=int,default=8765);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args()
     try:run(a.serial,a.port,a.out)

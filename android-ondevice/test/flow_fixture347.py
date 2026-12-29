@@ -40,8 +40,12 @@ class Handler(BaseHTTPRequestHandler):
             with lock:state["state"]=data["state"]
             self.reply(200,{"ok":True});return
         if self.path=="/api/flow/pair":
+            with lock:bound=state["pair"]>0
+            if bound and not self.authorized():return
             with lock:state["pair"]+=1;state["state"]="sleeping"
-            self.reply(200,{"pairing_code":CODE,"device_token":TOKEN,"berlaku_detik":600});return
+            body={"pairing_code":CODE,"berlaku_detik":300,"persistensi":"tersimpan"}
+            if not bound:body["device_token"]=TOKEN
+            self.reply(200,body);return
         if self.path=="/api/flow/chat":
             if not self.authorized():return
             with lock:state["chat"]+=1;v=state["state"]
