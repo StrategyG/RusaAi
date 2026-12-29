@@ -1,8 +1,5 @@
 name: APK 3.52 ARM64 runtime QA
 on:
-  push:
-    branches: ["dot/ondevice-production-3.42"]
-    paths: ["android-ondevice/app/**", "android-ondevice/build.gradle.kts", "android-ondevice/settings.gradle.kts", "android-ondevice/gradle.properties", ".github/scripts/apk352-runtime-smoke.py"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +10,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: a63f1646b2d409c0088c30ed3a5cb06a8d5238a3
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

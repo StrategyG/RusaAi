@@ -16,7 +16,7 @@ def run(serial,out):
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.52-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
+    require("3.53-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))

@@ -1,0 +1,126 @@
+from pathlib import Path
+import subprocess as sp, sys, time, re, xml.etree.ElementTree as ET, os, hashlib, shutil
+
+ROOT=Path.cwd(); OUT=ROOT/"live-evidence"; OUT.mkdir(exist_ok=True)
+ADB=[shutil.which("adb") or "adb","-s","emulator-5554"]
+def adb(*a,timeout=30,binary=False,check=True):
+    p=sp.run(ADB+list(a),capture_output=True,timeout=timeout,check=check)
+    return p.stdout if binary else p.stdout.decode(errors="replace")
+def step(s):print("QC:",s,flush=True)
+def wait(fn,seconds,msg):
+    t=time.monotonic(); last=0
+    while time.monotonic()-t<seconds:
+        try:
+            r=fn()
+            if r:return r
+        except (sp.SubprocessError,ET.ParseError,RuntimeError,OSError):pass
+        if time.monotonic()-last>=30:
+            step(f"Waiting {msg}: {int(time.monotonic()-t)}s")
+            last=time.monotonic()
+        time.sleep(3)
+    raise RuntimeError("BLOCKED: "+msg)
+def root():
+    raw=adb("exec-out","uiautomator","dump","/dev/tty",timeout=45)
+    a=raw.find("<?xml"); b=raw.rfind("</hierarchy>")
+    if a>=0 and b>=a:
+        return ET.fromstring(raw[a:b+12])
+    path="/data/local/tmp/rusaai-pilot-qc.xml"
+    try:
+        adb("shell","uiautomator","dump",path,timeout=45)
+        return ET.fromstring(adb("exec-out","cat",path,timeout=20))
+    finally:adb("shell","rm","-f",path,check=False)
+def node(r,label,by="content-desc"):
+    return next((n for n in r.iter("node") if n.get(by,"").casefold()==label.casefold()),None)
+def tap(n):
+    a,b,c,d=map(int,re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds")).groups())
+    adb("shell","input","tap",str((a+c)//2),str((b+d)//2))
+def shot(name,r=None):
+    (OUT/(name+".png")).write_bytes(adb("exec-out","screencap","-p",binary=True,timeout=30))
+    if r is not None:(OUT/(name+".xml")).write_bytes(ET.tostring(r,encoding="utf-8"))
+def text(r):return "\n".join(n.get("text","") for n in r.iter("node") if n.get("text"))
+def fail_capture():
+    try:shot("failure",root())
+    except Exception:pass
+    try:(OUT/"logcat.txt").write_text(adb("logcat","-d","-t","2000",timeout=30,check=False))
+    except Exception:pass
+def main():
+    wait(lambda:adb("get-state",timeout=5,check=False).strip()=="device",240,"ADB emulator boot")
+    if not (adb("shell","getprop","ro.boot.qemu").strip()=="1" or adb("shell","getprop","ro.kernel.qemu").strip()=="1"):
+        raise RuntimeError("Not a disposable emulator")
+    wait(lambda:adb("shell","getprop","sys.boot_completed",timeout=10,check=False).strip()=="1",600,"Android boot complete")
+    step("ANDROID BOOT PASS; "+adb("shell","getprop","ro.build.version.release").strip()+", ABI "+adb("shell","getprop","ro.product.cpu.abilist").strip())
+    abi=adb("shell","getprop","ro.product.cpu.abilist").strip()
+    assert "arm64-v8a" in abi,"ARM64 ABI absent"
+    step("Native bridge "+adb("shell","getprop","ro.dalvik.vm.native.bridge").strip())
+    adb("shell","input","keyevent","82",check=False)
+    adb("shell","wm","density","160",check=False);adb("shell","wm","size","412x800",check=False)
+    adb("shell","svc","wifi","disable",check=False);adb("shell","svc","data","disable",check=False)
+    step("Installing compiled candidate APK with exact model and debug signature")
+    print(adb("install","-t",str(ROOT/"RusaAi-3.53-pilot.apk"),timeout=300))
+    pkg=adb("shell","dumpsys","package","id.rusaai.ondevice",timeout=60)
+    assert "versionCode=67" in pkg and "3.53-ondevice" in pkg
+    assert "primaryCpuAbi=arm64-v8a" in pkg or "arm64-v8a" in pkg
+    step("APK INSTALL PASS versionCode 67, ARM64")
+    print(adb("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity",timeout=180))
+    r=wait(lambda:(lambda r:r if node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None else None)(root()),300,"onboarding/chat screen")
+    shot("01-initial",r); skip=node(r,"Lewati","text")
+    if skip is not None:tap(skip)
+    r=wait(lambda:(lambda r:r if node(r,"Kotak tulis pesan") is not None else None)(root()),240,"main chat input")
+    shot("02-chat",r);step("APK LAUNCH PASS; chat composer rendered")
+    # Before any model is needed, exercise the actual arithmetic entry point.
+    r=root();tap(node(r,"Kotak tulis pesan"))
+    adb("shell","input","text","@hitung%s2+3*4",timeout=45)
+    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "@hitung" in text(r) else None)(root()),30,"deterministic composer")
+    tap(node(r,"Kirim"))
+    r=wait(lambda:(lambda r:r if "Hasil kode deterministik: 14" in text(r) else None)(root()),60,"exact arithmetic")
+    shot("02a-deterministic",r)
+    step("DETERMINISTIC ARITHMETIC PASS: 14")
+    # Trigger the actual model on a fresh, offline app; the asset may be lazy.
+    r=root(); input_node=node(r,"Kotak tulis pesan"); assert input_node is not None
+    tap(input_node); adb("shell","input","text","Tulis%satu%skalimat%stentang%srusa%sdi%shutan.",timeout=45)
+    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "rusa" in text(r).casefold() else None)(root()),100,"synthetic text input")
+    tap(node(r,"Kirim"))
+    step("Sent synthetic free-language prompt to local app, no Flow")
+    def ready():
+        output=adb("shell","run-as","id.rusaai.ondevice","ls","-l","files/qwen25-05b-q8.task",timeout=20,check=False)
+        return "546660344" in output
+    wait(ready,240,"model copied into private app files")
+    step("On-device bundled model extracted, correct size 546660344")
+    def answer():
+        if not adb('shell','pidof','id.rusaai.ondevice',timeout=15,check=False).strip():
+            raise AssertionError('APK process died during native inference; crash log captured')
+        r=root()
+        txt=text(r)
+        if "Dijawab di HP ini" in txt:
+            return r
+        if "Belum terjawab" in txt:
+            (OUT/"model-failed-ui.txt").write_text(txt)
+        return None
+    r=wait(answer,180,"actual native model response (Dijawab di HP ini)")
+    shot("03-inference",r)
+    print("APP OUTPUT:\n"+text(r),flush=True)
+    step("ACTUAL LOCAL INFERENCE PASS: non-empty response via model path")
+    # A second explicit prompt must get a fresh completion, not stale UI.
+    r=root(); tap(node(r,"Kotak tulis pesan"))
+    adb("shell","input","text","Jawab%sangka%ssaja:%sdua%sditambah%stiga.",timeout=45)
+    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "ditambah" in text(r) else None)(root()),30,"second composer")
+    tap(node(r,"Kirim"))
+    step("Second turn submitted")
+    def answer2():
+        if not adb('shell','pidof','id.rusaai.ondevice',timeout=15,check=False).strip():
+            raise AssertionError("APK process died")
+        rr=root(); tt=text(rr)
+        if "Hasil kode deterministik: 5" in tt and "ditambah" in tt:
+            return rr
+        return None
+    r=wait(answer2,180,"second deterministic calculation")
+    shot("04-second-inference",r)
+    second=text(r)
+    print("SECOND APP OUTPUT:\n"+second,flush=True)
+    step("SECOND DETERMINISTIC TURN PASS (exact 5)")
+    (OUT/"result.txt").write_text("Candidate APK compiled, installed and launched; one actual local draft and two deterministic arithmetic turns; translated ARM64 on x86 with KVM, not physical device. Review content quality separately.")
+    step("COMPLETE: ARM64 APK runtime smoke on translated emulator")
+if __name__=="__main__":
+    try:main()
+    except Exception as e:
+        step(str(e));fail_capture();sys.exit(1)

@@ -1,0 +1,64 @@
+"""Native app entry-point tests on disposable source-only emulator, offline."""
+import argparse, importlib.util, pathlib, subprocess, time
+spec=importlib.util.spec_from_file_location("smoke",pathlib.Path(__file__).with_name("device-smoke.py"))
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+node,has,center,require=m.node,m.has,m.center,m.require
+def run(serial,out):
+    adb=["adb","-s",serial]
+    def call(*args,binary=False):
+        r=subprocess.run(adb+list(args),check=True,timeout=45,capture_output=True)
+        return r.stdout if binary else r.stdout.decode("utf-8","replace")
+    require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
+    require("3.53-ondevice-ui-test" in call("shell","dumpsys","package","id.rusaai.ondevice"),"Wrong app")
+    out.mkdir(parents=True,exist_ok=True)
+    def inspect():
+        try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
+        except Exception:
+            path="/data/local/tmp/rusaai-353.xml"
+            try:
+                call("shell","uiautomator","dump",path);return m.xml_root(call("exec-out","cat",path))
+            finally:call("shell","rm","-f",path)
+    def wait(pred,msg,seconds=40):
+        deadline=time.monotonic()+seconds
+        while time.monotonic()<deadline:
+            try:
+                r=inspect()
+                if has(r,"Pixel Launcher isn't responding"):
+                    n=node(r,"Close app","text")
+                    if n is not None:tap(n);continue
+                if pred(r):return r
+            except Exception:pass
+            time.sleep(.6)
+        (out/"failure.png").write_bytes(call("exec-out","screencap","-p",binary=True));raise m.Failed(msg)
+    def tap(n):
+        x,y=center(n);call("shell","input","tap",str(x),str(y))
+    call("shell","pm","clear","id.rusaai.ondevice")
+    call("shell","svc","wifi","disable");call("shell","svc","data","disable")
+    call("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity")
+    r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Initial UI",80)
+    if node(r,"Lewati","text") is not None:tap(node(r,"Lewati","text"))
+    def send(q,needle,shot):
+        r=wait(lambda r:node(r,"Kotak tulis pesan") is not None,"composer")
+        tap(node(r,"Kotak tulis pesan"))
+        call("shell","input","text",q.replace(" ","%s"))
+        call("shell","input","keyevent","4")
+        r=wait(lambda r:node(r,"Kirim") is not None and has(r,q),"input "+q)
+        tap(node(r,"Kirim"))
+        r=wait(lambda r:has(r,needle),"missing deterministic output: "+needle)
+        (out/shot).write_bytes(call("exec-out","screencap","-p",binary=True))
+        require(not has(r,"sedang menjawab"),"Unexpected model generation")
+    send("@hitung 0.1+0.2","Hasil kode deterministik: 0.3","01-arithmetic.png")
+    print("NATIVE 353 PASS decimal exact via chat")
+    send("@margin modal=50000 harga=100000 qty=2 diskon=10 pajak=11","Margin: 44.44%","02-margin.png")
+    print("NATIVE 353 PASS margin exact via chat")
+    send("@faq colab","Fact-card RusaAi 3.53","03-faq.png")
+    print("NATIVE 353 PASS closed fact card")
+    send("@faq tidakdikenal","Tidak ada fact-card","04-abstain.png")
+    print("NATIVE 353 PASS unknown fact abstains")
+    send("berapa margin toko saya","Tidak saya tebak atau kirim ke LLM","05-critical.png")
+    print("NATIVE 353 PASS unstructured critical query withheld")
+    require("qwen25-05b-q8.task" not in call("shell","run-as","id.rusaai.ondevice","ls","files"),"Source-only model unexpectedly initialized")
+    print("NATIVE 353 PASS model file absent")
+    print("DETERMINISTIC NATIVE 6/6 PASS")
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--out",required=True,type=pathlib.Path);a=p.parse_args();run(a.serial,a.out)

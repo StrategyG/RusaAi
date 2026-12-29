@@ -1962,10 +1962,12 @@ public class MainActivity extends Activity {
         }
         pratinjauKiriman("Clipboard HP → Google Colab (manual)",
             "Menyalin draf saja. Riwayat, ingatan dan isi lampiran tidak ikut; Google belum menerima pesan sampai Anda sendiri menempel dan Run.",
-            draf,"Salin draf Colab interaktif",null,auditId->{
+            draf,"clipboard:colab","COPY",draf,"Salin draf Colab interaktif",null,(auditId,izin)->{
                 if(!bolehColabManual349()||!izinKirimFlow347()||!draf.equals(input.getText().toString())){
                     auditHasil(auditId,"Tidak disalin: konteks atau izin berubah");return;
                 }
+                if(!pakaiIzin353(izin,"clipboard:colab","COPY",draf,draf)){
+                    auditHasil(auditId,"Tidak disalin: persetujuan tidak sah");return;}
                 salinTeks339(draf);
                 auditHasil(auditId,"Disalin manual; kiriman ke Google belum terverifikasi");
                 setMeta("Draf disalin · belum dikirim ke Google.");
@@ -3257,49 +3259,49 @@ public class MainActivity extends Activity {
     /** Pratinjau kiriman wajib sebelum Colab/agent lain jalan. Setujui =
      *  catatan kiriman dibuat lalu aksi kirim jalan; Tolak = tidak ada
      *  yang terkirim dan tidak ada catatan hasil terkirim. */
-    private void pratinjauKiriman(String tujuan,String untukApa,String payload,
-            String ringkasan,Runnable aksiTolak,
-            java.util.function.Consumer<String> aksiKirim){
-        String[] gerbang=Logic.gerbangKeluar326(payload,
-            loadArr("ingatan").toString(),
-            loadArr("catatan_rusaai").toString(),
-            loadArr("proyek").toString());
-        if("tolak".equals(gerbang[0])){
-            Toast.makeText(this,gerbang[1],Toast.LENGTH_LONG).show();
-            if(aksiTolak!=null) aksiTolak.run();
-            return;
+    private boolean eksternalAktif353(){
+        return resumed343&&!destroyed343&&!chatSementara339&&!terkunci330()&&!jedaAgen332();
+    }
+    private boolean amanPayload353(String payload){
+        return "0".equals(Logic.saringTerlarang331(payload)[1])
+            &&"boleh".equals(Logic.gerbangKeluar326(payload,loadArr("ingatan").toString(),
+                loadArr("catatan_rusaai").toString(),loadArr("proyek").toString())[0]);
+    }
+    private boolean pakaiIzin353(Izin353 izin,String target,String method,String body,String logical){
+        if(!eksternalAktif353()||!amanPayload353(logical)||!amanPayload353(body)){
+            izin.invalidate();return false;
         }
-        String auditId="kirim-"+System.currentTimeMillis()+"-"
-            +gerbang[2].substring(0,8);
-        new AlertDialog.Builder(this)
-            .setTitle("Pratinjau kiriman")
-            .setMessage(Logic.teksPratinjauKiriman326(tujuan,untukApa,payload))
+        return izin.consume(target,method,body,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get());
+    }
+    private void pratinjauKiriman(String tujuan,String untukApa,String payload,
+            String target,String method,String body,String ringkasan,Runnable aksiTolak,
+            java.util.function.BiConsumer<String,Izin353> aksiKirim){
+        if(!eksternalAktif353()||!amanPayload353(payload)||!amanPayload353(body)){
+            Toast.makeText(this,"Ditolak: konteks dijeda/terkunci atau payload memuat data privat/rahasia.",Toast.LENGTH_LONG).show();
+            if(aksiTolak!=null)aksiTolak.run();return;
+        }
+        final Izin353 izin=new Izin353(target,method,body,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get());
+        final String auditId="kirim-"+java.util.UUID.randomUUID();
+        new AlertDialog.Builder(this).setTitle("Pratinjau kiriman")
+            .setMessage(Logic.teksPratinjauKiriman326(tujuan,untukApa,payload)
+                +"\n\nTujuan tepat: "+target+"\nMetode: "+method
+                +"\nSHA-256: "+izin.fingerprint()+"\nBerlaku 2 menit, sekali pakai."
+                +(body.equals(payload)?"":"\nPayload protokol:\n"+body))
             .setPositiveButton("Setujui",(d,w)->{
-                String nonce=auditId;
-                String token=Logic.tokenPersetujuan326(gerbang[2],nonce);
-                String[] pakai=Logic.pakaiToken326(token,gerbang[2],nonce,
-                    dashPrefs().getString("token_persetujuan_terpakai","[]"));
-                if(!"ok".equals(pakai[1])){
-                    Toast.makeText(this,pakai[2],Toast.LENGTH_LONG).show();
-                    return;
+                if(!eksternalAktif353()||!amanPayload353(payload)||!amanPayload353(body)
+                    ||!izin.approve(android.os.SystemClock.elapsedRealtime(),flowEpoch347.get())){
+                    izin.invalidate();Toast.makeText(this,"Persetujuan kedaluwarsa/konteks berubah. Tidak dikirim.",Toast.LENGTH_LONG).show();
+                    if(aksiTolak!=null)aksiTolak.run();return;
                 }
-                dashPrefs().edit().putString(
-                    "token_persetujuan_terpakai",pakai[0]).commit();
-                String[] putusan=Logic.putusanPratinjau326(auditJson(),true,
-                    auditId,Logic.nowStr(),tujuan,ringkasan,gerbang[2]);
-                if(!"ya".equals(putusan[1])) return;
-                simpanAudit(putusan[0]);
-                aksiKirim.accept(auditId);
-            })
-            .setNegativeButton("Tolak",(d,w)->{
-                Toast.makeText(this,"Ditolak. Tidak ada yang terkirim.",
-                    Toast.LENGTH_LONG).show();
-                if(aksiTolak!=null) aksiTolak.run();
-            })
-            .setOnCancelListener(d->{
-                Toast.makeText(this,"Dibatalkan. Tidak ada yang terkirim.",
-                    Toast.LENGTH_LONG).show();
-                if(aksiTolak!=null) aksiTolak.run();
+                String[] putusan=Logic.putusanPratinjau326(auditJson(),true,auditId,
+                    Logic.nowStr(),tujuan,ringkasan,izin.fingerprint());
+                if(!"ya".equals(putusan[1])){izin.invalidate();return;}
+                simpanAudit(putusan[0]);aksiKirim.accept(auditId,izin);
+            }).setNegativeButton("Tolak",(d,w)->{
+                izin.invalidate();Toast.makeText(this,"Ditolak. Tidak ada yang terkirim.",Toast.LENGTH_LONG).show();
+                if(aksiTolak!=null)aksiTolak.run();
+            }).setOnCancelListener(d->{
+                izin.invalidate();if(aksiTolak!=null)aksiTolak.run();
             }).show();
     }
     private void auditHasil(String auditId,String hasil){
@@ -3747,6 +3749,8 @@ public class MainActivity extends Activity {
     /** Ambil isi alamat yang user masukkan sendiri. Batas waktu + ukuran;
      *  gagal = pesan jujur, bukan temuan karangan. */
     private String ambilIsiRiset(String url) throws Exception {
+        if(!eksternalAktif353())throw new IOException("Pantauan dihentikan.");
+        final long epoch353=flowEpoch347.get();
         if(!Logic.urlRisetAman343(url)) throw new IllegalArgumentException("Alamat pantauan harus HTTPS tanpa kredensial.");
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         c.setInstanceFollowRedirects(false); // changed origin must be chosen explicitly
@@ -3760,7 +3764,8 @@ public class MainActivity extends Activity {
             java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
             try(InputStream in=c.getInputStream()){
                 byte[] buf=new byte[8192]; int n;
-                while(out.size()<200000&&(n=in.read(buf,0,Math.min(buf.length,200000-out.size())))>0) out.write(buf,0,n);
+                while(out.size()<200000&&(n=in.read(buf,0,Math.min(buf.length,200000-out.size())))>0){
+                    if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Pantauan dihentikan.");out.write(buf,0,n);}
             }
             return new String(out.toByteArray(),StandardCharsets.UTF_8);
         }finally{ c.disconnect(); }
@@ -3769,7 +3774,7 @@ public class MainActivity extends Activity {
      *  manual; otomatis dibatasi jeda 15 menit per sumber. Tanpa sumber
      *  = diam jujur. Isi halaman tidak pernah dieksekusi. */
     private void periksaRisetSemua(boolean paksa,String alasan){
-        if(risetBusy||!Logic.bolehPantau343(paksa,proaktif339(),chatSementara339,terkunci330(),destroyed343)) return;
+        if(!eksternalAktif353()||risetBusy||!Logic.bolehPantau343(paksa,proaktif339(),chatSementara339,terkunci330(),destroyed343)) return;
         JSONArray sumber=loadArr("riset_sumber");
         if(sumber.length()==0){
             if(paksa) Toast.makeText(this,
@@ -3979,7 +3984,7 @@ public class MainActivity extends Activity {
                 :"Berjalan dalam izin Anda.")
             +"\nTugas aktif: "+hitung[0]
             +" · Persetujuan menunggu: "+hitung[1]
-            +"\nKewenangan L0-L4: baca/draf otomatis, lokal dalam "
+            +"\nKerja presisi: kode untuk angka, draf AI harus diperiksa. Kewenangan L0-L4: baca/draf, lokal dalam "
             +"izin, kirim/publish wajib persetujuan, transaksi/"
             +"kredensial kendali manusia penuh.");
         LinearLayout row=new LinearLayout(this);
@@ -4000,7 +4005,7 @@ public class MainActivity extends Activity {
                 .setMessage("Semua tugas berjalan/mengantre dihentikan "
                     +"dan antrean eksekusi dibatalkan. Data, jadwal, "
                     +"dan catatan tidak dihapus. Agen tetap jeda "
-                    +"sampai Anda melanjutkannya.")
+                    +"sampai Anda melanjutkannya. Kiriman yang sudah diterima server mungkin tetap berjalan di luar HP.")
                 .setPositiveButton("Hentikan semua", (d,w)->{
                     terapkanHenti332("kill");
                     Toast.makeText(this,"Kill Switch aktif: eksekusi "
@@ -7692,11 +7697,11 @@ public class MainActivity extends Activity {
             pratinjauKiriman((flowVps348()?"VPS":"Flow")+" · "+flowCtx.base,
                 "mengirim "+keluar[1]+" proyek dan menarik proyek baru saja (lokal tidak ditimpa). "
                 +keluar[2]+" proyek Privat ditahan di HP ini.",
-                projectBody,
+                projectBody,flowCtx.base+"/api/flow/projects","POST",projectBody,
                 "Kirim "+keluar[1]+" proyek ke Colab ("+keluar[2]
                     +" proyek Privat ditahan)",
                 null,
-                auditId->syncProjects(projectBody,auditId,flowCtx));
+                (auditId,izin)->syncProjects(projectBody,auditId,flowCtx,izin));
         }));
         pageBox.addView(cp);
     }
@@ -7705,7 +7710,7 @@ public class MainActivity extends Activity {
         try{ a.put(idx,o); }catch(Exception ignored){}
         saveArr(key,a);
     }
-    private void syncProjects(String proyekKeluarJson,String auditId,FlowContext347 ctx){
+    private void syncProjects(String proyekKeluarJson,String auditId,FlowContext347 ctx,Izin353 izin){
         if(syncBusy){ auditHasil(auditId,"Belum terkirim: kirim proyek lain sedang berjalan");
             Toast.makeText(this,"Kirim proyek sedang berjalan — satu permintaan saja",Toast.LENGTH_LONG).show(); return; }
         final String auth=deviceToken();
@@ -7722,6 +7727,8 @@ public class MainActivity extends Activity {
             try{
                 if(!ensureServerAwake(ctx)||!auth.equals(deviceToken())||!izinKirimFlow347()) throw new Exception("sambungan tidak menjawab atau kunci berubah");
                 JSONObject body=new JSONObject(proyekKeluarJson);
+                if(!pakaiIzin353(izin,ctx.base+"/api/flow/projects","POST",proyekKeluarJson,proyekKeluarJson))
+                    throw new IOException("Persetujuan tidak sah/kedaluwarsa");
                 Resp r=http(ctx,"POST","/api/flow/projects",proyekKeluarJson,30000,auth);
                 if(r.code==404) throw new Exception("fitur ini belum aktif");
                 if(r.code!=200) throw new Exception(errOf(r,"kirim proyek gagal"));
@@ -8263,6 +8270,7 @@ public class MainActivity extends Activity {
                 new java.io.ByteArrayOutputStream()){
             byte[] buf=new byte[16384]; int n; long total=0;
             while((n=in.read(buf))>0){
+                if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
                 total+=n;
                 if(total>cap) throw new Exception(
                     "asset melebihi cap: "+nama);
@@ -8414,11 +8422,13 @@ public class MainActivity extends Activity {
     }
     private byte[] unduhBiner337(String url,String bearer,long cap)
             throws Exception {
+        if(!eksternalAktif353())throw new IOException("Eksekusi eksternal dijeda.");
+        final long epoch353=flowEpoch347.get();
         if(!Logic.rag337DriveUrlAman(url))
             throw new Exception("hanya HTTPS googleapis Drive");
         java.net.HttpURLConnection c=(java.net.HttpURLConnection)
             new java.net.URL(url).openConnection();
-        c.setConnectTimeout(15000); c.setReadTimeout(60000);
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000); c.setReadTimeout(60000);
         if(bearer!=null&&!bearer.isEmpty())
             c.setRequestProperty("Authorization","Bearer "+bearer);
         int code=c.getResponseCode();
@@ -8956,54 +8966,53 @@ public class MainActivity extends Activity {
     private static class Http334{int code;String body="";String session="";String auth="";}
     private Http334 http334(String method,String url,String body,
             String bearer,String session,boolean mcp) throws Exception {
-        HttpURLConnection c=(HttpURLConnection)
-            new URL(url).openConnection();
-        c.setRequestMethod(method);
-        c.setConnectTimeout(15000); c.setReadTimeout(30000);
-        c.setRequestProperty("Accept",
-            "application/json, text/event-stream");
-        if(mcp){
-            c.setRequestProperty("MCP-Protocol-Version",
-                Logic.MCP334_PROTOCOL);
-            if(session!=null&&!session.isEmpty())
-                c.setRequestProperty("Mcp-Session-Id",session);
-        }
-        if(bearer!=null&&!bearer.isEmpty()
-                &&url.trim().toLowerCase(java.util.Locale.US)
-                    .startsWith("https://")){
-            c.setRequestProperty("Authorization","Bearer "+bearer);
-        } // http/loopback: kunci/token tidak pernah dikirim
-        if(body!=null){
-            c.setDoOutput(true);
-            c.setRequestProperty("Content-Type",
-                mcp?"application/json"
-                    :"application/x-www-form-urlencoded");
-            try(OutputStream os=c.getOutputStream()){
-                os.write(body.getBytes(StandardCharsets.UTF_8));
+        if(!eksternalAktif353())throw new IOException("Eksekusi eksternal dijeda.");
+        final long epoch353=flowEpoch347.get();
+        if(!Logic.isSecureEndpoint(url))throw new IOException("Alamat tidak aman.");
+        java.net.URI parsed=new java.net.URI(url);
+        if(parsed.getHost()==null||parsed.getRawUserInfo()!=null||parsed.getRawFragment()!=null)throw new IOException("Alamat tidak sah.");
+        byte[] bytes=body==null?null:body.getBytes(StandardCharsets.UTF_8);
+        if(bytes!=null&&bytes.length>64*1024)throw new IOException("Payload terlalu besar.");
+        HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+        try{
+            c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+            c.setRequestMethod(method);c.setConnectTimeout(10000);c.setReadTimeout(30000);
+            c.setRequestProperty("Accept","application/json, text/event-stream");
+            if(mcp){
+                c.setRequestProperty("MCP-Protocol-Version",Logic.MCP334_PROTOCOL);
+                if(session!=null&&!session.isEmpty())c.setRequestProperty("Mcp-Session-Id",session);
             }
-        }
-        Http334 r=new Http334();
-        r.code=c.getResponseCode();
-        String sid=c.getHeaderField("Mcp-Session-Id");
-        r.session=sid==null?"":sid;
-        String wa=c.getHeaderField("WWW-Authenticate");
-        r.auth=wa==null?"":wa;
-        InputStream in=r.code>=400?c.getErrorStream()
-            :c.getInputStream();
-        if(in!=null){
-            java.io.ByteArrayOutputStream bos=
-                new java.io.ByteArrayOutputStream();
-            byte[] buf=new byte[16384]; int n,total=0;
-            while((n=in.read(buf))>0){
-                total+=n;
-                if(total>512*1024) throw new Exception(
-                    "Jawaban melebihi 512 KB — dihentikan");
-                bos.write(buf,0,n);
+            if(bearer!=null&&!bearer.isEmpty()&&"https".equalsIgnoreCase(parsed.getScheme()))
+                c.setRequestProperty("Authorization","Bearer "+FlowTransport347.token(bearer));
+            if(bytes!=null){
+                c.setDoOutput(true);c.setFixedLengthStreamingMode(bytes.length);
+                c.setRequestProperty("Content-Type",mcp?"application/json":"application/x-www-form-urlencoded");
+                if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Izin berubah.");
+                try(OutputStream os=c.getOutputStream()){
+                    if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Izin berubah.");
+                    os.write(bytes);
+                }
             }
-            r.body=new String(bos.toByteArray(),
-                StandardCharsets.UTF_8);
-        }
-        return r;
+            if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Izin berubah.");
+            Http334 r=new Http334();r.code=c.getResponseCode();
+            if(r.code>=300&&r.code<400)throw new IOException("Redirect ditolak.");
+            if(r.code==401||r.code==403||r.code==429)throw new IOException("Server menolak/membutuhkan izin ulang (HTTP "+r.code+"). Tidak diulang.");
+            String sid=c.getHeaderField("Mcp-Session-Id");r.session=sid==null?"":sid;
+            String wa=c.getHeaderField("WWW-Authenticate");r.auth=wa==null?"":wa;
+            if(c.getContentLength()>512*1024)throw new IOException("Respons terlalu besar.");
+            InputStream in=r.code>=400?c.getErrorStream():c.getInputStream();
+            if(in!=null)try(InputStream is=in){
+                java.io.ByteArrayOutputStream bos=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;
+                while((n=is.read(buf))!=-1){
+                    if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Izin berubah.");
+                    if(bos.size()+n>512*1024)throw new IOException("Respons terlalu besar.");
+                    bos.write(buf,0,n);
+                }
+                r.body=new String(bos.toByteArray(),StandardCharsets.UTF_8);
+            }
+            if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Izin berubah.");
+            return r;
+        }finally{c.disconnect();}
     }
     // ===== 3.38 instal MCP lewat chat =====
     /** Kartu dalam chat dengan dua tombol sekali pakai. */
@@ -9356,15 +9365,22 @@ public class MainActivity extends Activity {
         final String kunci=o.optBoolean("dev")?""
             :getSecret("rusaai_dash","mcp334_key_"+serverId);
         final String pinHarap=t.optString("pin");
+        final String body353=Logic.mcpToolsCallBody334(3,tool,argsJson);
+        final long epoch353=flowEpoch347.get();
+        pratinjauKiriman("MCP: "+o.optString("nama"),"Memanggil alat "+tool+" setelah verifikasi pin.",
+            argsJson==null?"{}":argsJson,url,"POST",body353,"MCP "+tool,
+            ()->{out.setText("Ditolak. Tidak ada tool dijalankan.");lapor.accept(false);},
+            (auditId,izin)->{
         out.setText("Menjalankan "+tool+" …");
         netExec.execute(()->{
             String pesan; boolean ok=false;
             try{
+                if(!eksternalAktif353()||flowEpoch347.get()!=epoch353||!izin.ready(android.os.SystemClock.elapsedRealtime(),flowEpoch347.get()))throw new IOException("Izin berubah.");
                 Http334 init=http334("POST",url,
                     Logic.mcpInitializeBody334(1),kunci,"",true);
-                try{ http334("POST",url,
-                    Logic.mcpInitializedBody334(),kunci,
-                    init.session,true); }catch(Exception ignored){}
+                if(init.code<200||init.code>=300)throw new IOException("Initialize ditolak.");
+                Http334 initialized=http334("POST",url,Logic.mcpInitializedBody334(),kunci,init.session,true);
+                if(initialized.code<200||initialized.code>=300)throw new IOException("Initialize belum terkonfirmasi.");
                 // Pin dicek ulang sesaat sebelum call (rug-pull).
                 Http334 daftar=http334("POST",url,
                     Logic.mcpToolsListBody334(2),kunci,
@@ -9398,9 +9414,12 @@ public class MainActivity extends Activity {
                         +"berubah dari yang Anda izinkan — izin "
                         +"dicabut otomatis, panggilan dibatalkan. "
                         +"Periksa alatnya lalu izinkan ulang.");
-                Http334 call=http334("POST",url,
-                    Logic.mcpToolsCallBody334(3,tool,argsJson),
-                    kunci,init.session,true);
+                JSONObject live=cariServer334(serverId);
+                if(live==null||!live.optBoolean("aktif",true)||!url.equals(Logic.mcpUrl335(live.optString("url"),live.optBoolean("dev")))
+                    ||!kunci.equals(live.optBoolean("dev")?"":getSecret("rusaai_dash","mcp334_key_"+serverId))
+                    ||!pakaiIzin353(izin,url,"POST",body353,argsJson==null?"{}":argsJson))
+                    throw new IOException("Izin, endpoint, atau payload berubah.");
+                Http334 call=http334("POST",url,body353,kunci,init.session,true);
                 String[] r=Logic.mcpParseResult334(call.body,
                     call.code,call.auth);
                 ok="ok".equals(r[0]);
@@ -9414,10 +9433,11 @@ public class MainActivity extends Activity {
                 pesan="Gagal: "+e.getMessage();
                 catatAudit334("Tool MCP",tool,"gagal");
             }
+            auditHasil(auditId,ok?"Respons alat diterima sebagai data":"Hasil belum terverifikasi; tidak diulang.");
             final String p=pesan; final boolean okFinal=ok;
             runOnUiThread(()->{ out.setText(p);
                 lapor.accept(okFinal); });
-        });
+        });});
     }
     /** Tangani balasan redirect OAuth dari browser. */
     private void tanganiRedirectGoogle334(Uri uri){
@@ -9483,20 +9503,7 @@ public class MainActivity extends Activity {
         catch(Exception ignored){}
         if(!access.isEmpty()&&!Logic.googleTokenKedaluwarsa334(
                 kedaluwarsa,System.currentTimeMillis())) return access;
-        String refresh=getSecret("rusaai_dash","google334_refresh");
-        if(refresh.isEmpty()) return access;
-        Http334 r=http334("POST",Logic.GOOGLE334_TOKEN,
-            Logic.googleRefreshBody334(googleMeta334("clientId"),
-                refresh),"","",false);
-        String[] t=Logic.googleParseToken334(r.body,r.code);
-        if(!"ok".equals(t[0])) throw new Exception(t[5]);
-        putSecret("rusaai_dash","google334_access",t[1]);
-        JSONObject meta=new JSONObject(dashPrefs()
-            .getString("google334_meta","{}"));
-        meta.put("kedaluwarsa",String.valueOf(
-            System.currentTimeMillis()+Long.parseLong(t[3])*1000));
-        simpanGoogleMeta334(meta);
-        return t[1];
+        throw new IOException("Izin Google kosong atau kedaluwarsa; sambungkan ulang secara manual. Tidak diulang otomatis.");
     }
     private void cekGoogle334(TextView out){
         out.setText("Membaca akun Google (baca saja) …");
@@ -9742,6 +9749,8 @@ public class MainActivity extends Activity {
     }
     /** Cek agent: GET kartu nyata; status hanya dari respons nyata. */
     private void cekA2aAgent(String id,TextView out){
+        if(!eksternalAktif353()){out.setText("Agent dijeda atau konteks tidak mengizinkan.");return;}
+        final long epoch353=flowEpoch347.get();
         JSONObject ag=cariA2aAgent(id); if(ag==null) return;
         if(netBusy){ out.setText("Permintaan agent sebelumnya masih berjalan — satu permintaan saja."); return; }
         final String url=ag.optString("url");
@@ -9749,7 +9758,7 @@ public class MainActivity extends Activity {
         out.setText("Membaca kartu agent di "+url+" …");
         netBusy=true;
         netExec.execute(()->{
-            String[] r=Logic.a2aCekAgent(url,token);
+            String[] r=Logic.a2aCekAgent(url,token,()->eksternalAktif353()&&flowEpoch347.get()==epoch353);
             netBusy=false;
             java.util.Map<String,Object> ubah=new java.util.LinkedHashMap<>();
             if("ok".equals(r[0])){
@@ -9764,7 +9773,7 @@ public class MainActivity extends Activity {
                     refreshPanelKeepScroll(currentPanel);
                 });
             }else{
-                ubah.put("status","belum tersambung");
+                ubah.put("status","belum tersambung");ubah.put("endpoint","");
                 runOnUiThread(()->{
                     simpanA2aAgents(Logic.a2aAgentUbah(a2aAgentsJson(),id,ubah));
                     out.setText("Belum tersambung: "+r[1]);
@@ -9788,18 +9797,28 @@ public class MainActivity extends Activity {
             dashPrefs().getString("ingatan","[]"),
             dashPrefs().getString("catatan_rusaai","[]"),
             aturanSaya(),teks);
+        JSONObject ag=cariA2aAgent(agentId);
+        final String endpoint353=ag==null?"":ag.optString("endpoint","");
+        final String base353=ag==null?"":ag.optString("url","");
+        if(!Izin353.sameOrigin(base353,endpoint353)){
+            String m="Periksa kartu agent terlebih dahulu; endpoint belum terbukti atau berbeda origin.";
+            if(out!=null)out.setText(m);else Toast.makeText(this,m,Toast.LENGTH_LONG).show();
+            if(selesai!=null)selesai.accept(false,m);return;
+        }
+        final String msg353=java.util.UUID.randomUUID().toString();
+        final String body353=Logic.a2aSendMessageBody(1,msg353,payload[0]);
         pratinjauKiriman("Agent lain: "+agentNama
                 +(url==null||url.isEmpty()?"":" ("+url+")"),
             "mengerjakan tugas ini. Konteks relevan yang ikut: "
                 +payload[2]+" karakter; "+payload[3]
                 +" data Privat ditahan di HP ini. Hasil agent adalah "
                 +"data bacaan, tidak dijalankan.",
-            payload[0],
+            payload[0],endpoint353,"POST",body353,
             "Tugas ke agent "+agentNama+": "+excerpt(teks,120),
             ()->{ if(out!=null) out.setText(
                     "Ditolak di pratinjau. Tidak ada yang terkirim ke agent."); },
-            auditId->jalankanA2aTask(agentId,payload[0],out,batalBtn,
-                selesai,auditId));
+            (auditId,izin)->jalankanA2aTask(agentId,payload[0],msg353,endpoint353,body353,out,batalBtn,
+                selesai,auditId,izin));
     }
     private void dialogKirimA2a(String agentId,String agentNama,String url,
             boolean agentAktif,TextView out,Button batalBtn){
@@ -9816,7 +9835,7 @@ public class MainActivity extends Activity {
                     ?"Tugas ke agent luar masuk daftar persetujuan di Profil dan "
                      +"baru dikirim sesudah Anda menyetujuinya di sana."
                     :"Aturan saya mengizinkan agent luar jalan sendiri, jadi "
-                     +"tugas ini langsung dikirim dan dipantau.")
+                     +"tugas ini tetap memerlukan pratinjau sebelum dikirim.")
                 +"\nHasil dari agent ditampilkan sebagai data saja, tidak dijalankan.")
             .setView(tugas)
             .setPositiveButton("antre".equals(keputusan)
@@ -9858,9 +9877,9 @@ public class MainActivity extends Activity {
     /** Kirim + pantau tugas A2A nyata; hasil ditampilkan sebagai DATA saja.
      *  selesai(ok, pesan) dipanggil di thread UI bila diisi (jalur antrean).
      *  ok hanya bila tugas completed dengan artefak/respons nyata. */
-    private void jalankanA2aTask(String agentId,String teks,TextView out,
+    private void jalankanA2aTask(String agentId,String teks,String msg353,String endpoint353,String body353,TextView out,
             Button batalBtn,java.util.function.BiConsumer<Boolean,String> selesai,
-            String auditId){
+            String auditId,Izin353 izin){
         if(netBusy){
             String m="Permintaan agent sebelumnya masih berjalan — satu permintaan saja.";
             auditHasil(auditId,"Belum terkirim: "+m);
@@ -9889,16 +9908,28 @@ public class MainActivity extends Activity {
         final String endpoint=ag.optString("endpoint","");
         final String nama=ag.optString("nama");
         final String token=getSecret("rusaai_dash","a2a_token_"+agentId);
+        final long epoch353=flowEpoch347.get();
+        final java.util.function.BooleanSupplier boleh353=()->{
+            JSONObject current=cariA2aAgent(agentId);
+            return eksternalAktif353()&&flowEpoch347.get()==epoch353&&current!=null&&current.optBoolean("aktif",true)
+                &&url.equals(current.optString("url"))&&endpoint353.equals(current.optString("endpoint"))
+                &&token.equals(getSecret("rusaai_dash","a2a_token_"+agentId))
+                &&!"tolak".equals(periksaKontrak("kirim",nama)[0]);
+        };
+        if(!endpoint.equals(endpoint353)||!Izin353.sameOrigin(url,endpoint)||!boleh353.getAsBoolean()){
+            auditHasil(auditId,"Belum terkirim: endpoint/izin berubah");if(selesai!=null)selesai.accept(false,"Endpoint atau izin berubah.");return;}
         a2aBerjalanAgentId=agentId;
         a2aBatalDiminta=false;
         if(batalBtn!=null) batalBtn.setVisibility(View.VISIBLE);
         if(out!=null) out.setText("Mengirim tugas ke "+nama+" …");
         netBusy=true;
         netExec.execute(()->{
-            String[] r=Logic.a2aKirimDanPantau(url,endpoint,token,teks,
-                "msg-"+System.currentTimeMillis(),
-                ()->a2aBatalDiminta,
-                status->runOnUiThread(()->{ if(out!=null) out.setText(status); }));
+            String[] r;
+            if(!boleh353.getAsBoolean()||!pakaiIzin353(izin,endpoint,"POST",body353,teks)){
+                r=new String[]{"gagal","Persetujuan tidak sah/kedaluwarsa.","","","",""};
+            }else r=Logic.a2aKirimDanPantau(url,endpoint,token,teks,msg353,
+                Logic.A2A_POLL_MAKS,Logic.A2A_POLL_JEDA_MS,()->a2aBatalDiminta,
+                status->runOnUiThread(()->{ if(out!=null) out.setText(status); }),boleh353);
             netBusy=false;
             a2aBerjalanAgentId="";
             boolean ok="ok".equals(r[0]);
@@ -9950,7 +9981,7 @@ public class MainActivity extends Activity {
                     ?"Permintaan masuk daftar persetujuan di Profil dan baru dikirim "
                      +"sesudah Anda menyetujuinya di sana."
                     :"Aturan saya mengizinkan agent luar jalan sendiri, jadi tugas "
-                     +"langsung dikirim dan dipantau.")
+                     +"tetap memerlukan pratinjau sebelum dikirim.")
                 +"\nHasil dari agent ditampilkan sebagai data saja.")
             .setView(tugas)
             .setPositiveButton("antre".equals(keputusan)?"Kirim ke antrean":"Minta agent",(d,w)->{
@@ -10128,9 +10159,9 @@ public class MainActivity extends Activity {
             ?"Stop — batalkan jawaban":"Kirim");
     }
     private void showMentionPicker(){
-        final String[] items={"@agent-orchestrator","@customer_discovery_tergerbang","@quality_control_pro",
+        final String[] items={"@kerja","@agent-orchestrator","@customer_discovery_tergerbang","@quality_control_pro",
             "@copywriting","@template-roadmap-harian","@template-qc-produksi"};
-        final String[] labels={"Tugas besar — RusaAi mengerjakan berurutan",
+        final String[] labels={"Kerja presisi — hitung, margin, FAQ tanpa model","Tugas besar — RusaAi mengerjakan berurutan",
             "Cari pelanggan yang butuh","Cek mutu produk","Tulis promosi jujur",
             "Rencana hari ini — langsung jadi","Pemeriksaan mutu — isi kriterianya"};
         new AlertDialog.Builder(this).setTitle("Pilih bantuan khusus")
@@ -10657,15 +10688,13 @@ public class MainActivity extends Activity {
             if(Logic.terenkripsi330(v))
                 v=Logic.dekripsi330(dek330,key,v);
             String plain=Logic.dekripsiToken(v,vaultKey());
-            if(!Logic.tokenTerenkripsi(v)) // migrasi teks biasa lama -> terenkripsi
-                putSecret(prefs,key,plain);
+            if(!Logic.tokenTerenkripsi(v)&&!putSecret(prefs,key,plain))
+                return ""; // plaintext migration failed: never use it externally
             return plain;
         }catch(Exception e){
             // v1/v330 rusak = fail-closed (kosong, pasang ulang);
-            // teks biasa + Keystore gagal = tetap bisa dipakai
-            // hanya bila belum ada akun brankas.
-            if(akunAda330()) return "";
-            return Logic.tokenTerenkripsi(v)?"":v;
+            // Never use old plaintext when vault conversion fails.
+            return "";
         }
     }
     /** Simpan kunci terenkripsi. Gagal enkripsi = TIDAK disimpan sama sekali
@@ -10738,16 +10767,9 @@ public class MainActivity extends Activity {
         return r;
     }
     private boolean ensureServerAwake(FlowContext347 ctx){
-        // GET health may be retried; no credential and no request body.
-        for(int i=1;i<=3&&ctx.fresh();i++){
-            try{
-                Resp r=http(ctx,"GET","/health",null,5000,"");
-                if(r.json!=null&&r.code==200)return true;
-            }catch(Exception ignored){}
-            if(ctx.fresh()&&!flowQuiet)setFlowStatus("Server belum menjawab. Tunggu sebentar.");
-            if(i<3&&ctx.fresh())try{Thread.sleep(1500);}catch(InterruptedException e){Thread.currentThread().interrupt();return false;}
-        }
-        return false;
+        if(!ctx.fresh())return false;
+        try{Resp r=http(ctx,"GET","/health",null,5000,"");return r.json!=null&&r.code==200;}
+        catch(Exception ignored){return false;} // no automatic retry
     }
     private String errOf(Resp r,String fallback){
         if(r.json!=null && r.json.has("error")) return r.json.optString("error",fallback);
@@ -10923,7 +10945,7 @@ public class MainActivity extends Activity {
     private boolean izinKirimFlow347(){
         return !"tolak".equals(periksaKontrak("kirim","Colab")[0]);
     }
-    private void sendFlow(String display,String q,String auditId,FlowContext347 ctx){
+    private void sendFlow(String display,String q,String body353,String auditId,FlowContext347 ctx,Izin353 izin){
         final String auth=deviceToken();
         if(!ctx.fresh()||!izinKirimFlow347()||!FlowTransport347.maySend(flowMode,chatSementara339,terkunci330(),jedaAgen332(),destroyed343,ctx.epoch,flowEpoch347.get(),flowOnline,auth)){
             auditHasil(auditId,"Tidak dikirim: konteks/ikatan/status berubah");return;}
@@ -10936,18 +10958,20 @@ public class MainActivity extends Activity {
                 if(!ctx.fresh()||!izinKirimFlow347()||gen!=chatGenId||!auth.equals(deviceToken())||!flowOnline)
                     throw new IOException("Konteks berubah sebelum kirim");
                 // Never resend a non-idempotent POST, even on 503/timeouts.
+                if(!pakaiIzin353(izin,ctx.base+"/api/flow/chat","POST",body353,q))
+                    throw new IOException("Persetujuan tidak sah/kedaluwarsa");
                 FlowTransport347.Response response=FlowTransport347.request(ctx.base,"POST","/api/flow/chat",
-                    new JSONObject().put("message",q).toString(),auth,130000,
+                    body353,auth,130000,
                     ()->ctx.fresh()&&izinKirimFlow347()&&gen==chatGenId&&auth.equals(deviceToken()));
                 JSONObject data=null;try{data=new JSONObject(response.body);}catch(Exception ignored){}
                 String isi=response.status==200&&data!=null?data.optString("reply",""):"";
                 boolean success=response.status==200&&!isi.trim().isEmpty();
                 if(!ctx.fresh()||gen!=chatGenId)return;
-                if(success)catatPesan327("asisten",isi);
+                if(success)catatPesan327("asisten","Draf AI eksternal (belum diverifikasi)\n"+isi);
                 else{flowOnline=false;runOnUiThread(()->{if(ctx.fresh())wizardGagal("Belum terjawab","Periksa status dahulu sebelum mencoba lagi.","Periksa lagi");});}
                 final String reply=success?isi:"Belum terjawab. Periksa sambungan sebelum mengirim ulang — tidak dikirim ulang otomatis.";
                 runOnUiThread(()->{if(ctx.fresh()&&gen==chatGenId){
-                    target.setText(reply);tambahAksiKeGelembung339(target);scrollDown();
+                    target.setText(success?"Draf AI eksternal (belum diverifikasi)\n"+reply:reply);tambahAksiKeGelembung339(target);scrollDown();
                     if(!success&&input.getText().toString().trim().isEmpty()){input.setText(display);input.setSelection(display.length());}
                 }});
                 auditHasil(auditId,success?"Respons Flow diterima":"Hasil belum terverifikasi; tidak diulang otomatis");
@@ -11201,9 +11225,12 @@ public class MainActivity extends Activity {
                 loadArr("transaksi").toString(),
                 loadArr("jadwal").toString(),
                 dashPrefs().getString("ingatan","[]")};
+        String rules353=aturanSaya();
+        try{rules353=new JSONObject(rules353).put("tanya_sebelum_tulis",true).toString();}
+        catch(Exception e){rules353=Logic.aturanDefault();}
         return Logic.jalankanPipeline(q,loadArr("produk").toString(),
             loadArr("transaksi").toString(),loadArr("jadwal").toString(),
-            dashPrefs().getString("ingatan","[]"),aturanSaya(),kunciIdem,
+            dashPrefs().getString("ingatan","[]"),rules353,kunciIdem,
             System.currentTimeMillis(),Logic.todayKey(),disetujui);
     }
     /** Masukkan perintah REVIEW ke antrean tahan mati; id item = kunci
@@ -11281,9 +11308,15 @@ public class MainActivity extends Activity {
             0,false,"jalan-pintas");
         if("REVIEW".equals(r[0])){
             // Tanya sekarang (dialog) atau simpan ke antrean tahan mati.
+            final String target353="lokal:pipeline:"+r[1]+":"+hashSebelum;
+            final Izin353 local353=new Izin353(target353,"WRITE",q,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get());
             new AlertDialog.Builder(this).setTitle("Perlu keputusan Anda")
-                .setMessage(r[2]+"\n\nPerintah: \""+excerpt(q,160)+"\"")
+                .setMessage(r[2]+"\n\nPerintah: \""+q+"\"\nBerlaku 2 menit. Perubahan data membatalkan izin.")
                 .setPositiveButton("Ya, jalankan", (d,w)->{
+                    if(jedaAgen332()||terkunci330()||chatSementara339||!hashSebelum.equals(hashSumberSekarang())
+                        ||!local353.approve(android.os.SystemClock.elapsedRealtime(),flowEpoch347.get())
+                        ||!local353.consume(target353,"WRITE",q,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get())){
+                        addAssistant("Data/konteks berubah atau izin habis. Tidak dijalankan; kirim perintah baru.");return;}
                     String[] r2=jalankanPipelineHp(q,kunci,true);
                     if("VERIFIED".equals(r2[0])&&!simpanHasilPipeline(r2))
                         addAssistant("Hasilnya belum terbukti tersimpan saat dibaca ulang, jadi tidak saya klaim berhasil.");
@@ -11537,20 +11570,25 @@ public class MainActivity extends Activity {
                     dashPrefs().getString("ingatan","[]"),
                     dashPrefs().getString("catatan_rusaai","[]"),
                     aturanSaya(),teks);
+                final String endpoint353=ag.optString("endpoint","");
+                if(!Izin353.sameOrigin(ag.optString("url"),endpoint353)){
+                    Toast.makeText(this,"Periksa kartu agent terlebih dahulu; endpoint belum terbukti.",Toast.LENGTH_LONG).show();return;}
+                final String msg353=java.util.UUID.randomUUID().toString();
+                final String body353=Logic.a2aSendMessageBody(1,msg353,payload[0]);
                 pratinjauKiriman("Agent lain: "+ag.optString("nama")
                         +" ("+ag.optString("url")+")",
                     "mengerjakan tugas yang menunggu persetujuan ini. "
                         +"Konteks relevan yang ikut: "+payload[2]
                         +" karakter; "+payload[3]
                         +" data Privat ditahan di HP ini.",
-                    payload[0],
+                    payload[0],endpoint353,"POST",body353,
                     "Tugas ke agent "+ag.optString("nama")+": "
                         +excerpt(teks,120),
                     ()->Toast.makeText(this,
                         "Pratinjau ditolak. Tugas tetap menunggu di daftar "
                         +"persetujuan dan tidak ada yang terkirim.",
                         Toast.LENGTH_LONG).show(),
-                    auditId->{
+                    (auditId,izin)->{
                         String[] sa=Logic.antreanTransisi(
                             dashPrefs().getString("antrean_kerja","[]"),
                             id,"APPROVED",System.currentTimeMillis());
@@ -11558,7 +11596,7 @@ public class MainActivity extends Activity {
                         Toast.makeText(this,"Mengirim tugas ke agent "
                             +ag.optString("nama")+" \u2026",
                             Toast.LENGTH_SHORT).show();
-                        jalankanA2aTask(agentId,payload[0],null,null,(ok,pesan)->{
+                        jalankanA2aTask(agentId,payload[0],msg353,endpoint353,body353,null,null,(ok,pesan)->{
                             if(ok&&roomId>0) tambahPesanRoom(roomId,"agent-luar",pesan);
                             long n2=System.currentTimeMillis();
                             String a2=dashPrefs().getString("antrean_kerja","[]");
@@ -11574,7 +11612,7 @@ public class MainActivity extends Activity {
                                 excerpt(pesan,160));
                             Toast.makeText(this,excerpt(pesan,200),Toast.LENGTH_LONG).show();
                             showPanel("Profil");
-                        },auditId);
+                        },auditId,izin);
                     });
             }catch(Exception e){
                 Toast.makeText(this,"Belum bisa: "+e.getMessage(),Toast.LENGTH_LONG).show();
@@ -11582,9 +11620,31 @@ public class MainActivity extends Activity {
             }
             return;
         }
-        String[] s1=Logic.antreanTransisi(antrean,id,"APPROVED",now);
+        final String perintah353=cur.optString("perintah");
+        final String hash353=hashSumberSekarang();
+        final String target353="lokal:antrean:"+id+":"+hash353;
+        final Izin353 izin353=new Izin353(target353,"WRITE",perintah353,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get());
+        new AlertDialog.Builder(this).setTitle("Periksa perintah lokal")
+            .setMessage(perintah353+"\nPersetujuan berlaku 2 menit; perubahan data membatalkan izin.")
+            .setPositiveButton("Jalankan sekali",(d,w)->{
+                JSONArray a353=loadArr("antrean_kerja");boolean masih=false;
+                for(int i=0;i<a353.length();i++){
+                    JSONObject o=a353.optJSONObject(i);
+                    if(o!=null&&id.equals(o.optString("id"))&&perintah353.equals(o.optString("perintah"))
+                        &&("REVIEW".equals(o.optString("status"))||"PROPOSED".equals(o.optString("status"))||"DETECTED".equals(o.optString("status"))))masih=true;
+                }
+                if(!masih||jedaAgen332()||terkunci330()||chatSementara339||!hash353.equals(hashSumberSekarang())
+                    ||!izin353.approve(android.os.SystemClock.elapsedRealtime(),flowEpoch347.get())
+                    ||!izin353.consume(target353,"WRITE",perintah353,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get())){
+                    Toast.makeText(this,"Perintah/data berubah atau izin habis. Tidak dijalankan.",Toast.LENGTH_LONG).show();return;}
+                jalankanAntreanLokal353(id,perintah353);
+            }).setNegativeButton("Batal",null).show();
+    }
+    private void jalankanAntreanLokal353(String id,String perintah353){
+        long now=System.currentTimeMillis();
+        String[] s1=Logic.antreanTransisi(dashPrefs().getString("antrean_kerja","[]"),id,"APPROVED",now);
         dashPrefs().edit().putString("antrean_kerja",s1[0]).commit();
-        String[] r=jalankanPipelineHp(cur.optString("perintah"),id,true);
+        String[] r=jalankanPipelineHp(perintah353,id,true);
         boolean ok=("VERIFIED".equals(r[0])&&simpanHasilPipeline(r))
             ||"BACA".equals(r[0])||"DUPLIKAT".equals(r[0]);
         String antrean2=dashPrefs().getString("antrean_kerja","[]");
@@ -11599,7 +11659,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this,"Belum berhasil: "+excerpt(r[2],140),Toast.LENGTH_LONG).show();
         }
         catatKronik("pipeline","Antrean "+id+" "+(ok?"VERIFIED":"FAILED"),
-            excerpt(cur.optString("perintah"),120));
+            excerpt(perintah353,120));
         showPanel("Profil");
     }
     private void tolakAntrean(String id){
@@ -11660,6 +11720,8 @@ public class MainActivity extends Activity {
      *  Lampiran teks dilampirkan (dipotong sesuai konteks). true bila tertangani. */
     private boolean dispatchPrompt(String q){
         promptUlang339="";
+        Deterministik353.Result presisi=Deterministik353.route(q);
+        if(presisi!=null)return tampilPresisi353(q,presisi);
         if(perintahTindakLanjut346(q))return true;
         if(chatSementara339&&q.trim().startsWith("@")){
             showPage("Chat"); addUser(q);
@@ -11679,6 +11741,15 @@ public class MainActivity extends Activity {
         if(Logic.bolehTindakan342(chatSementara339)&&perintahMcpChat338(q)) return true;
         // Pipeline intent deterministik diparse DULU, walau ada lampiran.
         // Di luar allowlist = obrolan biasa, diteruskan ke model/@mention.
+        if(Deterministik353.critical(q)){
+            String[] intent353=Logic.usulanIntent(q);
+            if("hitung-angka".equals(intent353[0]))return tampilPresisi353(q,Deterministik353.abstain());
+            // Existing local deterministic reads/writes remain available;
+            // a margin/tax/rate phrase is never interpreted as an unrelated price update.
+            if(q.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\b(margin|markup|diskon|pajak|ppn|pph|profit|laba|rugi|bunga|rasio|persentase|kebijakan|kepatuhan)\\b.*")
+                    &&!"review".equals(intent353[0])&&!"ditolak".equals(intent353[0]))
+                return tampilPresisi353(q,Deterministik353.abstain());
+        }
         if(Logic.bolehTindakan342(chatSementara339)&&dispatchPipeline(q,catatanLampiran)) return true;
         if(q.equals("@agent-orchestrator")||q.startsWith("@agent-orchestrator ")
                 ||q.startsWith("@agent-orchestrator\n")){
@@ -11794,7 +11865,8 @@ public class MainActivity extends Activity {
                 +"kartu konfirmasi; @mcp daftar/cek/hapus <nama>\n"
                 +"@chatgpt <pertanyaan> — siapkan prompt tersaring untuk "
                 +"ditempel sendiri ke ChatGPT\n"
-                +"@agent-orchestrator <tugas> — tugas dikerjakan berurutan\n"
+                +"@kerja — bantuan kerja presisi; @hitung, @margin, @faq\n"
+                +"@agent-orchestrator <tugas> — draf dikerjakan berurutan\n"
                 +"@customer_discovery_tergerbang — cari pelanggan yang butuh\n"
                 +"@quality_control_pro — cek mutu produk\n"
                 +"@copywriting — tulis promosi jujur\n"
@@ -11811,6 +11883,12 @@ public class MainActivity extends Activity {
         }
         return kirimBahasaBebas342(q);
     }
+    private boolean tampilPresisi353(String q,Deterministik353.Result result){
+        showPage("Chat");addUser(q);addAssistant(result.text);
+        setMeta(result.label()+" · tanpa model atau koneksi");
+        if(!chatSementara339){saveHistory(q);catatPesanTerkirim(q);}
+        clearAttachment();return true;
+    }
     private String alasanResource350(){
         double[] d=bacaPerangkat340();
         File f=modelFile();
@@ -11818,6 +11896,9 @@ public class MainActivity extends Activity {
             !f.isFile()||f.length()!=MODEL_SIZE);
     }
     private boolean kirimBahasaBebas342(String q){
+        // Anything critical not accepted by an explicit deterministic route
+        // or existing local business pipeline is withheld, never guessed.
+        if(Deterministik353.critical(q))return tampilPresisi353(q,Deterministik353.abstain());
         String display=q, full=q;
         if(!attachmentText.isEmpty()){
             int cap=flowMode?20000:Integer.parseInt(
@@ -11826,6 +11907,7 @@ public class MainActivity extends Activity {
             full=q+"\n\n[Lampiran: "+attachmentName+" · "+excerptAtt.length()+" dari "
                 +attachmentText.length()+" karakter]\n"+excerptAtt;
             display=q+"\n📎 "+attachmentName+" ("+excerptAtt.length()+" karakter dilampirkan)";
+            if(Deterministik353.critical(full))return tampilPresisi353(q,Deterministik353.abstain());
         } else if(!attachmentName.isEmpty()){
             display=q+"\n📎 "+attachmentName+" (isi tidak dibaca: bukan teks)";
         }
@@ -11854,17 +11936,18 @@ public class MainActivity extends Activity {
             if(!izinKirimFlow347()){
                 Toast.makeText(this,"Kontrak izin menolak kiriman ke Flow.",Toast.LENGTH_LONG).show();return false;}
             final FlowContext347 flowCtx=new FlowContext347(true);
+            final String body353="{\"message\":"+Logic.jsonQuote(payload[0])+"}";
             pratinjauKiriman((flowVps348()?"VPS":"Flow")+" · "+flowCtx.base,
                 "menjawab pesan chat Anda. Konteks relevan yang ikut: "
                 +payload[2]+" karakter; "+payload[3]
                 +" data Privat ditahan di HP ini.",
-                payload[0],
+                payload[0],flowCtx.base+"/api/flow/chat","POST",body353,
                 "Pesan chat ke Flow: "+excerpt(qTetap,120),
                 ()->{ if(flowCtx.fresh()&&!chatSementara339&&!terkunci330()&&input.getText().toString().trim().isEmpty()){
                         input.setText(qTetap);input.setSelection(qTetap.length());
                     }
                     setMeta("Kiriman ke Flow ditolak. Tidak ada yang dikirim."); },
-                auditId->{
+                (auditId,izin)->{
                     if(!flowCtx.fresh()||!izinKirimFlow347()||!flowOnline||deviceToken().isEmpty()
                             ||Logic.statusBasi(flowLastOnlineMs,System.currentTimeMillis(),30000)){
                         auditHasil(auditId,"Tidak dikirim: sambungan atau konteks berubah");
@@ -11873,7 +11956,7 @@ public class MainActivity extends Activity {
                     }
                     promptUlang339=qTetap;
                     saveHistory(qTetap); catatPesanTerkirim(qTetap);
-                    sendFlow(displayTetap,payload[0],auditId,flowCtx);
+                    sendFlow(displayTetap,payload[0],body353,auditId,flowCtx,izin);
                     clearAttachment();
                 });
             return true;
@@ -12024,7 +12107,7 @@ public class MainActivity extends Activity {
                     if(blok) hasil=sementara341?"Chat sementara tidak menjalankan tindakan atau membuka data lama."
                         :"Saya tidak menjalankan usulan tindakan dari model. Tulis perintah secara langsung.";
                     else if(raw.isEmpty()) hasil="Belum terjawab: asisten menjawab kosong. Coba lagi dengan kata lain.";
-                    else hasil=Logic.potongJawaban340(raw,panjang)[0];
+                    else hasil="Draf AI (belum diverifikasi)\n"+Logic.potongJawaban340(raw,panjang)[0];
                 }
                 if(currentAssistant!=null){
                     currentAssistant.setText(hasil);
@@ -12155,6 +12238,9 @@ public class MainActivity extends Activity {
 
     // ===== 3.0: generasi model lokal sinkron untuk worker/room/jadwal =====
     private String generateSync(String system,String user) throws Exception {
+        if(Deterministik353.critical(user))
+            throw new IllegalArgumentException("Perhitungan/kebijakan kritis perlu perintah kode atau tinjauan manusia; model tidak dijalankan.");
+        if(jedaAgen332())throw new IllegalStateException("Agen dijeda.");
         long tPerf=System.currentTimeMillis();
         synchronized(modelLock){
             if(llm==null){
@@ -12176,7 +12262,7 @@ public class MainActivity extends Activity {
                 catatPerf("Pekerjaan di HP ini",
                     System.currentTimeMillis()-tPerf,
                     r!=null&&!r.trim().isEmpty(),0,false,"model");
-                return r==null?"":r.trim();
+                return r==null||r.trim().isEmpty()?"":"Draf AI (belum diverifikasi)\n"+r.trim();
             } catch(Exception e){
                 catatPerf("Pekerjaan di HP ini",
                     System.currentTimeMillis()-tPerf,false,0,false,"model");
@@ -12337,7 +12423,7 @@ public class MainActivity extends Activity {
                 if(batalDiminta("worker_manual",id)){ tandaiDibatalkan("worker_manual",id);
                     refreshIf("Worker"); return; }
                 JSONObject cur=findById("worker_manual",id); if(cur==null) return;
-                cur.put("hasil",out).put("status",Logic.statusDariHasil(out,"MENUNGGU QC")).put("revisi","");
+                cur.put("hasil",out).put("status","MENUNGGU QC").put("revisi","");
                 saveById("worker_manual",cur);
             }catch(Exception e){
                 try{ JSONObject cur=findById("worker_manual",id);
@@ -12357,7 +12443,7 @@ public class MainActivity extends Activity {
                 String[][] steps={
                     {"Tahap 1 · Rencana","Kamu worker perencana berbahasa Indonesia, ringkas.",
                      "Pecah tugas berikut menjadi langkah konkret berurutan (maks 6 langkah):\n"+excerpt(tugas,1000)},
-                    {"Tahap 2 · Eksekusi","Kamu worker pelaksana berbahasa Indonesia, ringkas dan jujur.",
+                    {"Tahap 2 · Draf","Kamu worker penyusun draf berbahasa Indonesia, ringkas dan jujur. Jangan mengklaim eksekusi.",
                      null},
                     {"Tahap 3 · Kritik-QC","Kamu worker pengkritik QC berbahasa Indonesia, keras dan jujur.",
                      null}};
@@ -12383,7 +12469,7 @@ public class MainActivity extends Activity {
                 if(batalDiminta("worker",id)){ tandaiDibatalkan("worker",id);
                     refreshIf("Worker"); return; }
                 JSONObject cur=findById("worker",id); if(cur==null) return;
-                cur.put("status","SELESAI"); saveById("worker",cur);
+                cur.put("status","MENUNGGU QC"); saveById("worker",cur);
                 StringBuilder full=new StringBuilder("Tugas: "+tugas);
                 JSONArray h=cur.optJSONArray("hasil");
                 if(h!=null) for(int i=0;i<h.length();i++){ JSONObject o=h.optJSONObject(i);
@@ -14446,8 +14532,8 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.52";
-    static final int VERSION_CODE=66;
+    static final String VERSI="3.53";
+    static final int VERSION_CODE=67;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));
@@ -14860,7 +14946,7 @@ class Logic {
         String resolved;
         try{ resolved=a2aResolveEndpoint(base,endpoint); }
         catch(Exception e){ return new String[]{"gagal",ringkas+"\nAlamat tugas di kartu tidak valid: "+e.getMessage(),"",nama}; }
-        if(!isSecureEndpoint(resolved))
+        if(!Izin353.sameOrigin(base,resolved)||!isSecureEndpoint(resolved))
             return new String[]{"gagal",ringkas+"\nAlamat tugas di kartu tidak aman "
                 +"("+resolved+"), jadi RusaAi tidak mengirim tugas/kunci ke sana.","",""+nama};
         return new String[]{"ok",ringkas.toString(),resolved,nama};
@@ -15062,56 +15148,68 @@ class Logic {
             return new String[]{"gagal","Jawaban agent tidak bisa dibaca: "+e.getMessage(),"0",""};
         }
     }
-    private static HttpHasil a2aHttp(String method,String url,String token,String body)
-            throws Exception {
-        java.net.HttpURLConnection c=(java.net.HttpURLConnection)
-            new java.net.URL(url).openConnection();
-        c.setRequestMethod(method);
-        c.setConnectTimeout(15000); c.setReadTimeout(30000);
-        c.setRequestProperty("Connection","close");
-        for(java.util.Map.Entry<String,String> h:a2aHeaders(token).entrySet()){
-            if("GET".equals(method)&&"Content-Type".equals(h.getKey())) continue;
-            c.setRequestProperty(h.getKey(),h.getValue());
-        }
-        if(body!=null){
-            c.setDoOutput(true);
-            try(java.io.OutputStream os=c.getOutputStream()){
-                os.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    private static void a2aGuard353(java.util.function.BooleanSupplier allowed) throws IOException{
+        if(allowed==null||!allowed.getAsBoolean())throw new IOException("Sambungan dihentikan; izin atau konteks berubah.");
+    }
+    private static HttpHasil a2aHttp(String method,String url,String token,String body,
+            java.util.function.BooleanSupplier allowed) throws Exception {
+        a2aGuard353(allowed);
+        if(!Izin353.sameOrigin(url,url)||!isSecureEndpoint(url))throw new IOException("Alamat agent tidak aman");
+        if(token!=null&&!token.isEmpty())FlowTransport347.token(token);
+        byte[] bytes=body==null?null:body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if(bytes!=null&&bytes.length>64*1024)throw new IOException("Payload agent terlalu besar");
+        java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL(url).openConnection();
+        try{
+            c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+            c.setRequestMethod(method);c.setConnectTimeout(10000);c.setReadTimeout(30000);
+            c.setRequestProperty("Connection","close");
+            for(java.util.Map.Entry<String,String> h:a2aHeaders(token).entrySet()){
+                if("GET".equals(method)&&"Content-Type".equals(h.getKey()))continue;
+                c.setRequestProperty(h.getKey(),h.getValue());
             }
-        }
-        HttpHasil r=new HttpHasil();
-        r.code=c.getResponseCode();
-        String wa=c.getHeaderField("WWW-Authenticate");
-        r.auth=wa==null?"":wa;
-        java.io.InputStream in=r.code>=400?c.getErrorStream():c.getInputStream();
-        if(in!=null){
-            java.io.ByteArrayOutputStream bos=new java.io.ByteArrayOutputStream();
-            byte[] buf=new byte[16384]; int n,total=0;
-            while((n=in.read(buf))>0){
-                total+=n;
-                if(total>512*1024) throw new Exception("Jawaban agent melebihi 512 KB — dihentikan");
-                bos.write(buf,0,n);
+            if(bytes!=null){
+                c.setDoOutput(true);c.setFixedLengthStreamingMode(bytes.length);
+                a2aGuard353(allowed);
+                try(java.io.OutputStream os=c.getOutputStream()){a2aGuard353(allowed);os.write(bytes);}
             }
-            r.body=new String(bos.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
-        }
-        return r;
+            a2aGuard353(allowed);
+            HttpHasil r=new HttpHasil();r.code=c.getResponseCode();
+            if(r.code>=300&&r.code<400)throw new IOException("Redirect agent ditolak");
+            String wa=c.getHeaderField("WWW-Authenticate");r.auth=wa==null?"":wa;
+            if(c.getContentLength()>512*1024)throw new IOException("Jawaban agent terlalu besar");
+            java.io.InputStream in=r.code>=400?c.getErrorStream():c.getInputStream();
+            if(in!=null)try(java.io.InputStream is=in){
+                java.io.ByteArrayOutputStream bos=new java.io.ByteArrayOutputStream();
+                byte[] buf=new byte[8192];int n;
+                while((n=is.read(buf))!=-1){
+                    a2aGuard353(allowed);
+                    if(bos.size()+n>512*1024)throw new IOException("Jawaban agent terlalu besar");
+                    bos.write(buf,0,n);
+                }
+                r.body=new String(bos.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+            }
+            a2aGuard353(allowed);return r;
+        }finally{c.disconnect();}
     }
     /** Cek agent nyata: GET kartu. Status hanya dari respons nyata. */
     static String[] a2aCekAgent(String base,String token){
+        return a2aCekAgent(base,token,()->true);
+    }
+    static String[] a2aCekAgent(String base,String token,java.util.function.BooleanSupplier allowed){
         String b;
         try{ b=normalizeA2aBaseUrl(base); }
         catch(Exception e){ return new String[]{"gagal",e.getMessage(),"","","[]"}; }
         if(token!=null&&!token.isEmpty()&&!isSecureEndpoint(b))
             return new String[]{"gagal","Kunci tidak dikirim lewat alamat tidak aman.","","","[]"};
         try{
-            HttpHasil r=a2aHttp("GET",a2aCardUrl(b),token,null);
+            HttpHasil r=a2aHttp("GET",a2aCardUrl(b),token,null,allowed);
             String[] kartu=a2aParseCard(b,r.body,r.code,r.auth);
             return new String[]{kartu[0],kartu[1],kartu[2],kartu[3],a2aCardSkills(r.body)};
         }catch(java.net.SocketTimeoutException e){
-            return new String[]{"gagal","Agent tidak menjawab tepat waktu. Periksa alamatnya, lalu coba lagi.","",""};
+            return new String[]{"gagal","Agent tidak menjawab tepat waktu. Periksa alamatnya, lalu coba lagi.","","","[]"};
         }catch(Exception e){
             String m=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
-            return new String[]{"gagal","Belum bisa menyambung: "+m,"",""};
+            return new String[]{"gagal","Belum bisa menyambung: "+m,"","","[]"};
         }
     }
     /**
@@ -15126,6 +15224,12 @@ class Logic {
             String teks,String messageId,int maksPoll,long jedaMs,
             java.util.function.BooleanSupplier batalDiminta,
             java.util.function.Consumer<String> lapor){
+        return a2aKirimDanPantau(base,endpoint,token,teks,messageId,maksPoll,jedaMs,batalDiminta,lapor,()->true);
+    }
+    static String[] a2aKirimDanPantau(String base,String endpoint,String token,
+            String teks,String messageId,int maksPoll,long jedaMs,
+            java.util.function.BooleanSupplier batalDiminta,
+            java.util.function.Consumer<String> lapor,java.util.function.BooleanSupplier allowed){
         String b;
         try{ b=normalizeA2aBaseUrl(base); }
         catch(Exception e){ return new String[]{"gagal",e.getMessage(),"","","",""}; }
@@ -15134,20 +15238,23 @@ class Logic {
         String ep=endpoint==null?"":endpoint.trim();
         try{
             if(ep.isEmpty()){
-                String[] kartu=a2aCekAgent(b,token);
+                String[] kartu=a2aCekAgent(b,token,allowed);
                 if(!"ok".equals(kartu[0]))
                     return new String[]{"gagal",kartu[1],"","","",""};
                 ep=kartu[2];
             }else{
                 ep=a2aResolveEndpoint(b,ep);
-                if(!isSecureEndpoint(ep))
+                if(!Izin353.sameOrigin(b,ep)||!isSecureEndpoint(ep))
                     return new String[]{"gagal","Alamat tugas agent tidak aman, jadi tugas/kunci tidak dikirim.","","","",""};
             }
             if(token!=null&&!token.isEmpty()&&!isSecureEndpoint(ep))
                 return new String[]{"gagal","Kunci tidak dikirim lewat alamat tidak aman.","","","",ep};
+            if(!Izin353.sameOrigin(b,ep))return new String[]{"gagal","Endpoint berbeda origin; tidak dikirim.","","","",ep};
+            a2aGuard353(allowed);
+            if(batalDiminta!=null&&batalDiminta.getAsBoolean())return new String[]{"gagal","Dibatalkan sebelum kirim.","","","",ep};
             if(lapor!=null) lapor.accept("Mengirim tugas ke agent …");
             HttpHasil kirim=a2aHttp("POST",ep,token,
-                a2aSendMessageBody(1,messageId,teks));
+                a2aSendMessageBody(1,messageId,teks),allowed);
             String[] p=a2aParseTask(kirim.body,kirim.code,kirim.auth);
             if(!"ok".equals(p[0]))
                 return new String[]{"gagal",p[1],"","","",ep};
@@ -15155,6 +15262,7 @@ class Logic {
             boolean cancelTerkirim=false;
             String galatTerakhir="";
             for(int cek=0;!a2aStateAkhir(state);cek++){
+                a2aGuard353(allowed);
                 if(cek>=maksPoll)
                     return new String[]{"gagal","Tugas belum selesai sesudah "
                         +maksPoll+" kali cek (keadaan terakhir: "
@@ -15168,32 +15276,31 @@ class Logic {
                     if(lapor!=null) lapor.accept("Meminta agent membatalkan tugas …");
                     try{
                         HttpHasil batal=a2aHttp("POST",ep,token,
-                            a2aCancelTaskBody(90,taskId));
+                            a2aCancelTaskBody(90,taskId),allowed);
                         String[] pb=a2aParseTask(batal.body,batal.code,batal.auth);
-                        if("ok".equals(pb[0])){
+                        if("ok".equals(pb[0])&&taskId.equals(pb[2])){
                             state=pb[3]; if(!pb[4].isEmpty()) artefak=pb[4];
                             if(a2aStateAkhir(state)) break;
-                        }else galatTerakhir="pembatalan ditolak: "+pb[1];
+                        }else return new String[]{"gagal","Pembatalan belum terverifikasi: "+pb[1],taskId,state,artefak,ep};
                     }catch(Exception e){
-                        galatTerakhir="pembatalan gagal terkirim: "+e.getMessage();
+                        return new String[]{"gagal","Pembatalan belum terverifikasi.",taskId,state,artefak,ep};
                     }
                 }
                 if(lapor!=null) lapor.accept("Tugas "+a2aStateAwam(state)
                     +" — memantau ("+(cek+1)+"/"+maksPoll+") …");
                 if(jedaMs>0) Thread.sleep(jedaMs);
                 if(taskId.isEmpty()) break; // tanpa id tidak bisa dipantau
-                HttpHasil gt=a2aHttp("POST",ep,token,a2aGetTaskBody(2+cek,taskId));
+                HttpHasil gt=a2aHttp("POST",ep,token,a2aGetTaskBody(2+cek,taskId),allowed);
                 String[] pg=a2aParseTask(gt.body,gt.code,gt.auth);
-                if("ok".equals(pg[0])){
+                if("ok".equals(pg[0])&&taskId.equals(pg[2])){
                     state=pg[3];
                     if(!pg[4].isEmpty()) artefak=pg[4];
                     galatTerakhir="";
                 }else{
-                    if(gt.code==401||gt.code==403||gt.code==404)
-                        return new String[]{"gagal",pg[1],taskId,state,artefak,ep};
-                    galatTerakhir=pg[1];
+                    return new String[]{"gagal",pg[1]+" Tidak diulang otomatis.",taskId,state,artefak,ep};
                 }
             }
+            a2aGuard353(allowed);
             if("completed".equals(state)){
                 if(artefak==null||artefak.trim().isEmpty())
                     return new String[]{"gagal","Agent menyatakan tugas selesai, "

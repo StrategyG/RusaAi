@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 66' in gradle and '3.52-ondevice' in gradle,'version gate')
+check('versionCode = 67' in gradle and '3.53-ondevice' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
@@ -82,5 +82,10 @@ check('izin.putBoolean("setuju_heartbeat340",false)' in src and 'KeamananLokal35
 check('colabQuick351.setOnClickListener(v->bukaColabLangsung351())' in src and 'new LinearLayout.LayoutParams(dp(56),dp(48))' in src,'one tap direct Colab control and 48dp height')
 check('RusaAi_Gratis_Satu_Run.ipynb' in src and 'Notebook dibuka · login dan Run manual. Belum tersambung otomatis.' in src,'immutable notebook and honest status')
 check('RusaAi_Flow_Checkpoint.ipynb' in src and 'void bukaProyekDrive352()' in src and 'Status Drive belum terverifikasi.' in src,'project recovery notebook and honest status')
+check('Deterministik353.route(q)' in src and 'tampilPresisi353(q,presisi)' in src,'deterministic route before model')
+check('pakaiIzin353(izin,ctx.base+"/api/flow/chat","POST",body353,q)' in src,'Flow exact wire approval at send')
+check('pakaiIzin353(izin,endpoint,"POST",body353,teks)' in src,'A2A exact wire approval at send')
+check('pakaiIzin353(izin,url,"POST",body353' in src,'MCP exact wire approval at send')
+check('Izin353.sameOrigin(b,ep)' in src and 'a2aGuard353(allowed)' in src,'A2A origin + kill gate')
 check('colabQuick351.setEnabled(boleh)' in src and 'boolean boleh=bolehColabManual349()' in src,'quick Colab respects temporary/lock/busy gate')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')
