@@ -13,7 +13,7 @@ def run(serial,port,out,vps=False):
     require(serial.startswith("emulator-"),"Only disposable emulator")
     require(call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1","Not an emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.49-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    require("3.50-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
     base=f"http://127.0.0.1:{port}"
     def fixture(path,body=None):
         req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={"Content-Type":"application/json"})
