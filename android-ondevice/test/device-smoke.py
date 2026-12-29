@@ -72,7 +72,7 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=61\b",pkg) is not None,"Pilot versionCode 61 not installed")
+    require(re.search(r"\bversionCode=62\b",pkg) is not None,"Pilot versionCode 62 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:

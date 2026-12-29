@@ -26,11 +26,17 @@ jobs:
           ref: 30a2402675c231b64a42a36958a9d29344d9eaad
           path: flow-plane-candidate
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 448dbd49a2a7b70fae49e467045efc96e1479e34
+          path: flow-vps-candidate
+          persist-credentials: false
       - name: Real control plane contracts (loopback only, no external services)
         run: |
           python3 test/control-plane-347.py ../flow-plane-v110/mode-flow-control-plane/control_plane.py
           python3 test/control-plane-347.py ../flow-plane-candidate/mode-flow-control-plane/control_plane.py --version 1.10.1
           python3 ../flow-plane-candidate/mode-flow-control-plane/test_redirect_guard.py
+          python3 ../flow-vps-candidate/mode-flow-control-plane/vps/test_vps.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
