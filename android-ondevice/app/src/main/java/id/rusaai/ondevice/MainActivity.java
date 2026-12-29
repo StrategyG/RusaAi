@@ -1407,6 +1407,7 @@ public class MainActivity extends Activity {
         mode.setBackground(ripple344(SURFACE2,Logic.RADIUS_PIL_327,0));
         mode.setFocusable(true);
         mode.setPadding(dp(8),dp(8),dp(8),dp(8));
+        mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48));
         mode.setMinHeight(dp(48)); mode.setGravity(Gravity.CENTER);
         mode.setSingleLine(true);
         mode.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1417,7 +1418,9 @@ public class MainActivity extends Activity {
                 Toast.makeText(this,"Mode Di HP ini. Pesan/draf Anda tetap ada.",Toast.LENGTH_LONG).show(); }
             else dialogKekuatan339();
         });
-        LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,-2,1f);
+        // Native 320dp QC found the wrap-content mode chip could be
+        // reported below 48dp. Use an explicit touch-height, not glyph height.
+        LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f);
         mlp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
         mode.setLayoutParams(mlp); row.addView(mode);
         micBtn=new Ikon344(R.drawable.ui344_mic,24,TEXT);

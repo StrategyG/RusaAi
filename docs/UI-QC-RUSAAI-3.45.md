@@ -29,3 +29,21 @@ Perubahan terhadap 3.44 berdasarkan audit pratinjau:
 
 Tidak ada klaim 100% visual atau production readiness sampai seluruh gate
 yang relevan lulus dengan bukti nyata.
+
+## Bukti 3.45 dan perbaikan native 3.45.1
+
+- Source 3.45 `352242568e06e4b1b0dd56c29e617cf122db361c`.
+- [CI #11](https://github.com/StrategyG/RusaAi/actions/runs/52539583130):
+  job ARM64 sukses (JVM 1687, statistik 45, kontrak UI 45, parser 7,
+  signing sintetis 5, 0 lint error/324 warning). Native job gagal boot
+  karena AVD tidak ditemukan; ini bukan pass.
+- APK pilot 3.45 tervalidasi v2/v3 dan zipalign 16KB; model hash cocok.
+  Ukuran 576401081 byte, SHA256 `4d3b86e9bf60d220978674ad29c253e0ad363b145763e5c75ecb56a662e00c64`.
+  Pilot telah dikirim; key uji baru, tidak untuk upgrade aplikasi resmi.
+- [CI #12](https://github.com/StrategyG/RusaAi/actions/runs/52540841195):
+  AVD path diperbaiki. Emulator Android benar-benar boot, install aplikasi
+  x86_64 UI-only berhasil. Pemeriksaan native 320dp gagal karena target
+  sentuh pemilih Kekuatan di bawah 48dp. Uji ini **gagal**, bukan 100%.
+- 3.45.1 (versionCode 58) memberi chip Kekuatan tinggi eksplisit 48dp dan
+  lebar/tinggi minimum. Test berikutnya merekam ukuran target dp dan screenshot
+  chat kosong sebelum pengecekan agar kegagalan mudah didiagnosis.

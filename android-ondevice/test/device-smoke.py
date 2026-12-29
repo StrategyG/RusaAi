@@ -2,7 +2,7 @@
 """Non-destructive UI smoke checks on a dedicated, empty Android test device.
 
 No installation, uninstall, clear-data, account, or network operations.
-Requires an explicitly selected serial and separate test profile with the 3.45 pilot.
+Requires an explicitly selected serial and separate test profile with the 3.45.1 pilot.
 No message is sent. Captures only the ordinary (non-temporary) screens.
 """
 import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
@@ -37,8 +37,9 @@ def center(n):
 
 def touch(n,density,label):
     a,b,c,d=bounds(n)
-    require((c-a)*160/density>=47.5 and (d-b)*160/density>=47.5,
-            label+" touch target below 48dp")
+    w,h=(c-a)*160/density,(d-b)*160/density
+    require(w>=47.5 and h>=47.5,label+f" touch target below 48dp: {w:.1f}×{h:.1f}dp")
+    print(f"TOUCH: {label}: {w:.1f}×{h:.1f}dp")
     require(n.get("clickable")=="true",label+" is not clickable")
 
 def has(root, text):
@@ -68,13 +69,13 @@ def run(serial, out, ui_emulator=False):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=57\b",pkg) is not None,"Pilot versionCode 57 not installed")
+    require(re.search(r"\bversionCode=58\b",pkg) is not None,"Pilot versionCode 58 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.45-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
+        require("3.45.1-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
@@ -124,6 +125,10 @@ def run(serial, out, ui_emulator=False):
     require(not has(root,"Colab belum tersambung"),"Technical header still visible in Chat")
     require(node(root,"Buka Sesuaikan RusaAi") is not None,"Settings shortcut missing")
     require(node(root,"Riwayat percakapan") is not None,"History shortcut missing")
+    if ui_emulator:
+        # Capture only the ordinary empty UI even when a subsequent check fails.
+        screenshot("00-before-touch-checks.png")
+        (out/"ordinary-chat-hierarchy.xml").write_bytes(ET.tostring(root,encoding="utf-8"))
     controls=["Buka Sesuaikan RusaAi","Percakapan baru","Riwayat percakapan","Chat sementara",
               "+ Lampiran/tindakan","@ Konteks: pilih bantuan khusus","Kekuatan jawaban lokal",
               "Suara: tekan untuk bicara","Buka Beranda","Buka Chat","Buka Ingatan","Buka Aktivitas"]
