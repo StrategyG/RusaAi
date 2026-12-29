@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Source/resource contracts. Does NOT claim rendered or visual parity."""
+import pathlib, re, xml.etree.ElementTree as ET
+P=pathlib.Path(__file__).resolve().parents[1]
+src=(P/'app/src/main/java/id/rusaai/ondevice/MainActivity.java').read_text()
+ns='{http://schemas.android.com/apk/res/android}'
+count=0
+def check(ok, label):
+    global count
+    if not ok: raise AssertionError(label)
+    count+=1
+    print('PASS:',label)
+vectors=sorted((P/'app/src/main/res/drawable').glob('ui344_*.xml'))
+check(len(vectors)==13,'13 native vector resources')
+for f in vectors:
+    r=ET.parse(f).getroot()
+    q=r.find('path')
+    check(r.tag=='vector' and r.get(ns+'viewportWidth')=='24' and r.get(ns+'viewportHeight')=='24' and
+          q is not None and q.get(ns+'strokeWidth')=='1.8' and q.get(ns+'strokeLineCap')=='round' and
+          ('R.drawable.'+f.stem) in src, f.stem+' consistency and real wiring')
+themes={r.get('name'):r for r in ET.parse(P/'app/src/main/res/values/themes.xml').getroot()}
+check(themes['Theme.RusaAi.Light'].get('parent')=='android:Theme.Material.Light.NoActionBar','native light theme')
+check(themes['Theme.RusaAi.Dark'].get('parent')=='android:Theme.Material.NoActionBar','native dark theme')
+check('setTheme(BG==0xFF0D0D0D?R.style.Theme_RusaAi_Dark:R.style.Theme_RusaAi_Light)' in src,'native theme selection')
+def luminance(hexcolor):
+    rgb=[int(hexcolor[i:i+2],16)/255 for i in (0,2,4)]
+    return sum(w*(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for w,v in zip((.2126,.7152,.0722),rgb))
+def ratio(a,b):
+    x,y=sorted((luminance(a),luminance(b)))
+    return (y+.05)/(x+.05)
+palets=re.findall(r'new int\[\]\{(0xFF[0-9A-F]{6},0xFF[0-9A-F]{6},0xFF[0-9A-F]{6},\s*0xFF[0-9A-F]{6},0xFF[0-9A-F]{6},0xFF[0-9A-F]{6},0xFF[0-9A-F]{6})\}',src)
+check(bool(palets),'palette available in implementation')
+for mode in ('dark','light'):
+    fn=src[src.index('static int[] palet339'):src.index('static boolean kontrasPalet339')]
+    values=re.findall(r'new int\[\]\{([^}]+)\}',fn)[0 if mode=='dark' else 1]
+    bg,s,s2,line,t,m,a=re.findall(r'0xFF([0-9A-F]{6})',values)
+    for c in (t,m):
+        check(all(ratio(c,b)>=4.5 for b in (bg,s,s2)),mode+' text '+c+' contrast >=4.5')
+    check(ratio('FFFFFF',a)>=4.5,mode+' bubble/send contrast')
+check(ratio('981B1B','F6E3E3')>=4.5,'microphone active contrast, both themes')
+# Actual control widths: 3 x 48dp plus 3 x 4dp gaps;
+# existing shared constants remain tested for legacy versions.
+check('dp(48),dp(48));\n        micLp' in src,'voice icon actual 48dp width')
+for width in (320,360,412):
+    available=width - 2*12 - 2*12 - 3*48 - 3*4
+    check(available>=96,f'composer mode width {available}dp at {width}dp (geometry, not text rendering)')
+check('setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE' in src,'multiline keyboard input')
+check('nav.setVisibility(insets.isVisible(android.view.WindowInsets.Type.ime())?View.GONE:View.VISIBLE)' in src,'API35 keyboard hides nav')
+check('v.setMinimumWidth(dp(48));v.setMinimumHeight(dp(48))' in src,'48dp icon touch contract')
+check('v.setTooltipText(label);v.setContentDescription(label)' in src,'named accessibility actions')
+check('((View)navIcons[i].getParent()).setSelected(act)' in src,'nav selected semantic')
+check('if(aksi!=null){\n            Ikon344 arrow' in src,'read-only settings do not show action arrow')
+check('if("Sesuaikan".equals(currentPanel)){ showPage("Chat"); return; }' in src,'settings back returns to chat')
+check('if(Logic.bolehDraf343(chatSementara339,terkunci330(),destroyed343))' in src,'privacy draft gate retained')
+print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

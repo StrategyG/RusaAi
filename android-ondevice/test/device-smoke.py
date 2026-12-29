@@ -2,7 +2,7 @@
 """Non-destructive UI smoke checks on a dedicated, empty Android test device.
 
 No installation, uninstall, clear-data, account, or network operations.
-Requires an explicitly selected serial and separate test profile with the 3.43 pilot.
+Requires an explicitly selected serial and separate test profile with the 3.44 pilot.
 No message is sent. Captures only the ordinary (non-temporary) screens.
 """
 import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
@@ -23,13 +23,23 @@ def node(root, label, by="content-desc"):
     return next((n for n in root.iter("node")
                  if n.get(by,"").casefold()==label.casefold()),None)
 
-def center(n):
+def bounds(n):
     require(n is not None,"UI control not found")
     m=re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",n.get("bounds",""))
     require(m is not None,"Invalid control bounds")
     a,b,c,d=map(int,m.groups())
     require(c>a and d>b,"Control is not visible")
+    return a,b,c,d
+
+def center(n):
+    a,b,c,d=bounds(n)
     return (a+c)//2,(b+d)//2
+
+def touch(n,density,label):
+    a,b,c,d=bounds(n)
+    require((c-a)*160/density>=47.5 and (d-b)*160/density>=47.5,
+            label+" touch target below 48dp")
+    require(n.get("clickable")=="true",label+" is not clickable")
 
 def has(root, text):
     return any(text.casefold() in n.get("text","").casefold() for n in root.iter("node"))
@@ -52,10 +62,15 @@ def run(serial, out):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=55\b",pkg) is not None,"Pilot versionCode 55 not installed")
+    require(re.search(r"\bversionCode=56\b",pkg) is not None,"Pilot versionCode 56 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     require("arm64-v8a" in abi,"This production candidate requires ARM64")
+    density_out=call("shell","wm","density")
+    values=re.findall(r"(?:Physical|Override) density:\s*(\d+)",density_out)
+    require(bool(values),"Display density unavailable")
+    density=int(values[-1])
+    print("Screen configuration (read-only):",call("shell","wm","size").strip(),";",density_out.strip())
     root=None
     def inspect():
         # /dev/tty outputs hierarchy without leaving chat data on shared storage.
@@ -83,13 +98,22 @@ def run(serial, out):
     require(not has(root,"Colab belum tersambung"),"Technical header still visible in Chat")
     require(node(root,"Buka Sesuaikan RusaAi") is not None,"Settings shortcut missing")
     require(node(root,"Riwayat percakapan") is not None,"History shortcut missing")
+    controls=["Buka Sesuaikan RusaAi","Percakapan baru","Riwayat percakapan","Chat sementara",
+              "+ Lampiran/tindakan","@ Konteks: pilih bantuan khusus","Kekuatan jawaban lokal",
+              "Suara: tekan untuk bicara","Buka Beranda","Buka Chat","Buka Ingatan","Buka Aktivitas"]
+    for label in controls: touch(node(root,label),density,label)
+    send=node(root,"Kirim")
+    require(send is not None and send.get("enabled")=="false","Empty composer Send should be disabled")
+    a,b,c,d=bounds(send)
+    require((c-a)*160/density>=47.5 and (d-b)*160/density>=47.5,"Send target below 48dp")
+    require(node(root,"Buka Chat").get("selected")=="true","Chat navigation selected state missing")
     screenshot("01-chat-awal.png")
-    print("PASS: empty Chat, compact header, settings/history shortcuts")
+    print("PASS: empty Chat, compact header, named controls, touch bounds, selected nav, empty Send")
     tap(node(root,"Chat sementara"))
     root=wait_for(lambda r:has(r,"Sementara · tidak disimpan"),"Temporary mode indicator missing")
     # ASCII synthetic input, not a message; never press Send.
     tap(node(root,"Kotak tulis pesan"))
-    marker="RUSA_QA_343_EPHEMERAL"
+    marker="RUSA_QA_344_EPHEMERAL"
     call("shell","input","text",marker)
     wait_for(lambda r:has(r,marker),"Synthetic temporary draft not entered")
     call("shell","input","keyevent","4")  # hide keyboard; temporary mode may ask to close
@@ -107,6 +131,14 @@ def run(serial, out):
     require(not has(root,marker),"Temporary marker leaked into settings")
     screenshot("02-sesuaikan.png")
     print("PASS: settings reachable; screenshots saved")
+    call("shell","input","keyevent","4")
+    root=wait_for(lambda r:node(r,"Kotak tulis pesan") is not None,"Settings back did not return to Chat")
+    tap(node(root,"Riwayat percakapan"))
+    root=wait_for(lambda r:has(r,"Riwayat percakapan") and has(r,"Cari riwayat lama"),"History not reachable")
+    screenshot("03-riwayat.png")
+    call("shell","input","keyevent","4")
+    wait_for(lambda r:node(r,"Kotak tulis pesan") is not None,"History back did not return to Chat")
+    print("PASS: back navigation settings and history")
     print("DEVICE UI SMOKE PASS (subset only; not model, signing, privacy-at-rest, or production certification)")
 
 if __name__=="__main__":

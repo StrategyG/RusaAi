@@ -26,6 +26,10 @@ jobs:
           cache-read-only: false
       - name: Test JVM
         run: bash test/run-jvm.sh
+      - name: UI source contract (not rendered UI)
+        run: |
+          python3 test/ui-contract344.py
+          python3 test/device-smoke.py --self-test
       - name: Test signing gate (synthetic key only)
         run: bash test/test-signing-gate.sh
       - name: Android SDK 35 (pinned official archives)
@@ -57,6 +61,11 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -P 16 -c 4 "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rusaai-3.44-debug-source-only-no-model
+          path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
       - name: Lint
         run: gradle --no-daemon :app:lintDebug
       - name: Show complete lint errors

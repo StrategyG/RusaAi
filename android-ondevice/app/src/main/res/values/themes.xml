@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.RusaAi" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FAF8F4</item>
-        <item name="android:statusBarColor">#FAF8F4</item>
-        <item name="android:navigationBarColor">#FAF8F4</item>
+    <style name="Theme.RusaAi" parent="Theme.RusaAi.Light"/>
+    <style name="Theme.RusaAi.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FCFCFC</item>
+        <item name="android:statusBarColor">#FCFCFC</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:colorAccent">#0D0D0D</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Theme.RusaAi.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D0D0D</item>
+        <item name="android:statusBarColor">#0D0D0D</item>
+        <item name="android:navigationBarColor">#1A1A1A</item>
+        <item name="android:colorAccent">#A6D6FF</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>
