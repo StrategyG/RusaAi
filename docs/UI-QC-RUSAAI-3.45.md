@@ -47,3 +47,20 @@ yang relevan lulus dengan bukti nyata.
 - 3.45.1 (versionCode 58) memberi chip Kekuatan tinggi eksplisit 48dp dan
   lebar/tinggi minimum. Test berikutnya merekam ukuran target dp dan screenshot
   chat kosong sebelum pengecekan agar kegagalan mudah didiagnosis.
+
+## Native Android 3.45.1 lulus matriks, audit visual lanjutan
+- [CI #13](https://github.com/StrategyG/RusaAi/actions/runs/52541573449),
+  source `82ec5b441bc29c402188f4fadd8e054ca3c9962a`, job ARM64 dan UI emulator
+  completed/success. 46/46 source, parser 7/7, JVM 1687, statistik 45/45,
+  signing 5/5, lint 0 error/324 warning.
+- 6/6 native UI smoke Android 35 x86_64, 320/360/412dp x terang/gelap.
+  Area Kekuatan masing-masing 116/156/208 × 48dp. Screenshot native
+  asli artifact 18153592921, digest
+  `ca9e983e24ce523f7c6254504e9c1d685830993c4caed423ca2778067fd7b69c`.
+- APK pilot 3.45.1 576401081 byte, SHA-256
+  `6d42aaf35af4632d7faca691e353cd80029c2149ef51cd76b307ee1563b164f0`.
+- Pemeriksaan visual screenshot menemukan ikon mikrofon kosong, walau label
+  dan target sentuh 48dp lolos. Karena itu skor visual penuh belum sah.
+- 3.45.2 (versionCode 59): mikrofon menjadi ImageButton Android dengan
+  vektor dan tint native. Gate screenshot baru mengukur piksel kontras
+  ikon pada area mikrofon asli; fixture memastikan area kosong ditolak.

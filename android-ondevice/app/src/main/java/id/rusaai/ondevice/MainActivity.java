@@ -195,7 +195,8 @@ public class MainActivity extends Activity {
     private TextToSpeech pembacaSuara;
     private volatile boolean mikrofonAktif=false, ttsSiap=false, risetBusy=false;
     private LinearLayout micBar;
-    private TextView micStatus, micBtn;
+    private TextView micStatus;
+    private android.widget.ImageButton micBtn;
     private final ExecutorService risetExec = Executors.newSingleThreadExecutor();
     private String kelasRisetPilih="sepele";
     // 3.27 riwayat terpisah + paket ZIP + indikator kerja
@@ -1423,13 +1424,16 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f);
         mlp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
         mode.setLayoutParams(mlp); row.addView(mode);
-        micBtn=new Ikon344(R.drawable.ui344_mic,24,TEXT);
-        micBtn.setGravity(Gravity.CENTER);
-        micBtn.setSingleLine(true);
+        micBtn=new android.widget.ImageButton(this);
+        micBtn.setImageResource(R.drawable.ui344_mic);
+        micBtn.setImageTintList(android.content.res.ColorStateList.valueOf(TEXT));
+        micBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         micBtn.setContentDescription("Suara: tekan untuk bicara");
         micBtn.setTooltipText("Suara");
         micBtn.setBackground(ripple344(Color.TRANSPARENT,24,0)); micBtn.setFocusable(true);
-        micBtn.setPadding(dp(8),dp(8),dp(8),dp(8)); micBtn.setMinHeight(dp(48));
+        micBtn.setPadding(dp(12),dp(12),dp(12),dp(12));
+        micBtn.setMinimumHeight(dp(48));micBtn.setMinimumWidth(dp(48));
+        micBtn.setStateListAnimator(null);
         LinearLayout.LayoutParams micLp=new LinearLayout.LayoutParams(
             dp(48),dp(48));
         micLp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
@@ -3308,7 +3312,7 @@ public class MainActivity extends Activity {
             if(micStatus!=null&&pesan!=null) micStatus.setText(pesan);
             if(micBtn!=null){
                 micBtn.setSelected(aktif);
-                micBtn.setTextColor(aktif?0xFF981B1B:TEXT);
+                micBtn.setImageTintList(android.content.res.ColorStateList.valueOf(aktif?0xFF981B1B:TEXT));
                 micBtn.setContentDescription(aktif
                     ?"Suara: sedang mendengarkan — ketuk untuk berhenti"
                     :"Suara: tekan untuk bicara");

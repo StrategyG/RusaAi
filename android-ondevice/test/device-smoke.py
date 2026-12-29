@@ -2,10 +2,13 @@
 """Non-destructive UI smoke checks on a dedicated, empty Android test device.
 
 No installation, uninstall, clear-data, account, or network operations.
-Requires an explicitly selected serial and separate test profile with the 3.45.1 pilot.
+Requires an explicitly selected serial and separate test profile with the 3.45.2 pilot.
 No message is sent. Captures only the ordinary (non-temporary) screens.
 """
 import argparse, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+import importlib.util
+_spec=importlib.util.spec_from_file_location("pixel_qc",pathlib.Path(__file__).with_name("png-icon-qc.py"))
+pixel_qc=importlib.util.module_from_spec(_spec);_spec.loader.exec_module(pixel_qc)
 
 class Failed(RuntimeError): pass
 
@@ -69,13 +72,13 @@ def run(serial, out, ui_emulator=False):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=58\b",pkg) is not None,"Pilot versionCode 58 not installed")
+    require(re.search(r"\bversionCode=59\b",pkg) is not None,"Pilot versionCode 59 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.45.1-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
+        require("3.45.2-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
@@ -111,6 +114,7 @@ def run(serial, out, ui_emulator=False):
         data=call("exec-out","screencap","-p",binary=True)
         require(data.startswith(b"\x89PNG"),"screenshot is not PNG")
         (out/name).write_bytes(data)
+        return data
     out.mkdir(parents=True,exist_ok=True)
     call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
     if ui_emulator:
@@ -138,7 +142,13 @@ def run(serial, out, ui_emulator=False):
     a,b,c,d=bounds(send)
     require((c-a)*160/density>=47.5 and (d-b)*160/density>=47.5,"Send target below 48dp")
     require(node(root,"Buka Chat").get("selected")=="true","Chat navigation selected state missing")
-    screenshot("01-chat-awal.png")
+    shot=screenshot("01-chat-awal.png")
+    mic=node(root,"Suara: tekan untuk bicara")
+    if ui_emulator:
+        # A named and clickable view is insufficient if no icon is drawn.
+        ink,pixels=pixel_qc.icon_ink(shot,bounds(mic))
+        require(ink>=max(8,pixels*.025),f"Microphone icon invisible: {ink}/{pixels} contrasting pixels")
+        print(f"PASS: microphone visible ({ink}/{pixels} contrasting pixels)")
     print("PASS: empty Chat, compact header, named controls, touch bounds, selected nav, empty Send")
     tap(node(root,"Chat sementara"))
     root=wait_for(lambda r:has(r,"Sementara · tidak disimpan"),"Temporary mode indicator missing")

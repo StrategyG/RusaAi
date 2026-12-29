@@ -30,6 +30,7 @@ jobs:
         run: |
           python3 test/ui-contract344.py
           python3 test/device-smoke.py --self-test
+          python3 test/png-icon-qc.py
       - name: Test signing gate (synthetic key only)
         run: bash test/test-signing-gate.sh
       - name: Android SDK 35 (pinned official archives)
@@ -63,7 +64,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - uses: actions/upload-artifact@v4
         with:
-          name: rusaai-3.45.1-debug-source-only-no-model
+          name: rusaai-3.45.2-debug-source-only-no-model
           path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Lint
@@ -177,7 +178,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.45.1-native-ui-evidence
+          name: rusaai-3.45.2-native-ui-evidence
           path: android-ondevice/native-ui-evidence/
           if-no-files-found: warn
           retention-days: 14
