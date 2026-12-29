@@ -16,6 +16,48 @@ lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.
 - Syarat: Android 8+ (API 26), CPU arm64, ruang kosong ±1,2 GB (APK 550 MB + salinan model), RAM bebas
   disarankan ≥1,5 GB saat model dimuat.
 
+## 3.43 — UI percakapan lebih bersih dan hardening produksi
+
+Status: **kandidat pilot; produksi tetap bergantung aset RAG resmi,
+sertifikat rilis 3.41, pengujian HP ARM64 nyata, dan persetujuan pemilik.**
+
+- Chat menjadi layar awal, melanjutkan percakapan aktif. Toolbar judul
+  ringkas ada di atas pesan, akses baru/riwayat/sementara dengan target
+  48dp. Detail teknis tetap tersedia di Beranda/Komputer dan Profil;
+  navigasi Aktivitas tetap ada. Komposer kekuatan lokal lebih ringkas,
+  menu tindakan pesan menggantikan deret tombol, sambutan sederhana,
+  tema terang/gelap tetap ada. Tidak ada klaim screenshot HP.
+- Android 12+ recognition memakai `createOnDeviceSpeechRecognizer`
+  hanya jika tersedia; tidak fallback ke cloud. TTS memilih suara
+  Indonesia offline yang telah terpasang; blokir network-only voice.
+  Izin mikrofon tidak otomatis memulai rekaman, pause/lock/ganti chat
+  membatalkan callback suara, dan draf/riwayat sementara tidak boleh
+  bocor ke brankas saat auto-lock. Clipboard ditandai sensitif.
+- Poll Activity lama dibersihkan saat destroy; background pantauan
+  mengikuti opt-in proaktif dan tidak berjalan saat sementara/terkunci.
+  URL pantauan HTTPS tanpa kredensial, redirect tidak diikuti, koneksi
+  ditutup dan isi dibatasi. Backup cloud/device-transfer dikecualikan.
+- Signing production harus sama dengan pin SHA-256 sertifikat APK rilis
+  lama: isi `RUSAAI_RELEASE_CERT_SHA256` dari verifikasi APK resmi 3.41,
+  serta environment signing sebelumnya. Jangan masukkan private key,
+  kata sandi, atau data pribadi ke repo/percakapan. Gerbang synthetic
+  key menolak pin salah, alias salah, password salah, pin kosong.
+- Packaging build-tools 35.0.0: native library uncompressed, zipalign
+  16KB, apksigner verify dalam CI. Model tetap ditandai sebagai model
+  Qwen/LiteRT Apache 2.0; lisensi dan atribusi ada di Sesuaikan.
+- Audit lint sebelumnya: 341 warnings = 191 SetTextI18n (Bahasa
+  Indonesia hardcoded), 93 ApplySharedPref (jangan ubah commit
+  persistensi kritis tanpa uji durability), 24 DrawAllocation,
+  14 DefaultLocale (diperbaiki dengan Locale.ROOT), dan 19 lainnya.
+  Data-extraction rules dan ikon monochrome diperbaiki. ARM64-only
+  disengaja; perubahan dependency/model butuh pengujian HP nyata.
+  Warning tidak disembunyikan/baseline palsu.
+
+Tes: `bash test/run-jvm.sh`; `bash test/test-signing-gate.sh`;
+`gradle :app:assembleDebug :app:lintDebug`. Untuk rilis:
+`gradle :app:assembleRelease`, dengan seluruh asset resmi dan
+pin sertifikat benar; build harus gagal bila ada ketidakcocokan.
+
 ## 3.42 — kandidat pilot pengalaman seperti Dot (29 Des 2026)
 
 **Status: BELUM READY PRODUCTION.** Basis persis branch APK 3.41,

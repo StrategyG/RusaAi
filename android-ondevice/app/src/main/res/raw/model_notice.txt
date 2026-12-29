@@ -1,0 +1,14 @@
+RusaAi On-Device — third-party components
+
+Qwen2.5-0.5B-Instruct (Qwen Team), Apache License 2.0.
+Base model: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+Android-compatible quantized variant:
+https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct
+Variant: Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task.
+SHA-256 e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2.
+Model has limitations; output may be inaccurate. RusaAi does not train these weights.
+
+MediaPipe Tasks GenAI and Tasks Core, 0.10.29, Google MediaPipe Authors,
+Apache License 2.0; see https://github.com/google-ai-edge/mediapipe.
+Transitive libraries retain their respective licenses. This notice does
+not replace a final third-party dependency license inventory.

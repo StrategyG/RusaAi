@@ -1,5 +1,5 @@
 plugins { id("com.android.application") }
-val signingNames = listOf("RUSAAI_KEYSTORE", "RUSAAI_STORE_PASSWORD", "RUSAAI_KEY_ALIAS", "RUSAAI_KEY_PASSWORD")
+val signingNames = listOf("RUSAAI_KEYSTORE", "RUSAAI_STORE_PASSWORD", "RUSAAI_KEY_ALIAS", "RUSAAI_KEY_PASSWORD", "RUSAAI_RELEASE_CERT_SHA256")
 val releaseSigningReady = signingNames.all { !System.getenv(it).isNullOrBlank() }
 android {
     namespace = "id.rusaai.ondevice"
@@ -9,8 +9,8 @@ android {
         applicationId = "id.rusaai.ondevice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 54
-        versionName = "3.42-ondevice"
+        versionCode = 55
+        versionName = "3.43-ondevice"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
@@ -28,7 +28,7 @@ android {
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"; jniLibs.useLegacyPackaging = true }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"; jniLibs.useLegacyPackaging = false }
     androidResources { noCompress += "task" }
 }
 dependencies {
@@ -41,11 +41,9 @@ val verifyProductionAssets by tasks.registering(Exec::class) {
     workingDir(rootProject.projectDir)
     commandLine("bash", "test/run-jvm.sh", "--verify-assets")
 }
-val verifyReleaseSigning by tasks.registering {
-    doLast {
-        check(releaseSigningReady) { "BLOCKED: owner release signing configuration required (never commit secrets)" }
-        check(file(System.getenv("RUSAAI_KEYSTORE")).isFile) { "BLOCKED: owner release keystore missing" }
-    }
+val verifyReleaseSigning by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    commandLine("bash", "test/verify-signing.sh")
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn(verifyProductionAssets, verifyReleaseSigning)

@@ -26,6 +26,8 @@ jobs:
           cache-read-only: false
       - name: Test JVM
         run: bash test/run-jvm.sh
+      - name: Test signing gate (synthetic key only)
+        run: bash test/test-signing-gate.sh
       - name: Android SDK 35 (pinned official archives)
         shell: bash
         run: |
@@ -48,6 +50,13 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
       - name: Build debug source-only (no production model/RAG/signing)
         run: gradle --no-daemon :app:assembleDebug
+      - name: APK package validation (debug only)
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -P 16 -c 4 "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - name: Lint
         run: gradle --no-daemon :app:lintDebug
       - name: Show complete lint errors
