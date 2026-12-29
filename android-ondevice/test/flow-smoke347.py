@@ -18,6 +18,9 @@ def run(serial,port,out):
     def fixture(path,body=None):
         req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={"Content-Type":"application/json"})
         with urllib.request.urlopen(req,timeout=5) as r:return json.loads(r.read())
+    for _ in range(20):
+        try:fixture("/test/stats");break
+        except Exception:time.sleep(.5)
     def stats():return fixture("/test/stats")
     def state(v):fixture("/test/state",{"state":v})
     out.mkdir(parents=True,exist_ok=True)
@@ -49,7 +52,7 @@ def run(serial,port,out):
                 r=inspect();n=node(r,label,by)
                 if n is not None:return r
             except Exception:pass
-            call("shell","input","swipe","208","635","208","250","350")
+            call("shell","input","swipe","208","535","208","195","350")
             time.sleep(.25)
         return wait(lambda r:node(r,label,by)is not None,"Missing "+label,seconds)
     def press(label,by="text",scroll=False):
@@ -78,7 +81,7 @@ def run(serial,port,out):
     require(has(r,base),"Wrong destination preview")
     press("Simpan alamat")
     # Return scroll top for pairing.
-    for _ in range(4):call("shell","input","swipe","208","220","208","640","300")
+    for _ in range(4):call("shell","input","swipe","208","205","208","535","300")
     press("Sambungkan",scroll=True)
     wait(lambda x:has(x,"Tempel kode ini di Colab"),"Pair code not shown",60)
     require(stats()["pair"]==1,"Pair not exactly once")
