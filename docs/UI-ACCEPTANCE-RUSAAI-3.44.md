@@ -59,3 +59,21 @@ memasang atau menghapus APK. Ulangi pada konfigurasi yang ditetapkan tester.
 CI artifact debug source-only tidak mengandung model; gunakan pilot
 bermodel untuk uji inferensi. Rilis produksi tetap membutuhkan RAG asli,
 signing pemilik dan validasi ARM64 (lihat dossier 3.43).
+
+## Hasil verifikasi 29 Desember 2026
+Source final: `7d64ad62ca06601d12c040cad1558ced14e564a6`.
+[CI #10](https://github.com/StrategyG/RusaAi/actions/runs/52535893091) completed/success.
+- JVM 1687 PASS, 0 FAIL; statistik 45/45; signing gate sintetis 5/5.
+- Kontrak UI source 37/37; parser smoke 5/5 fixture.
+- Build Android, package validation dan lint lulus. Lint 0 error, 323 warning.
+  CI #9 awal menemukan 2 error atribut navigation-bar API 27; diperbaiki
+  dengan mempertahankan flag runtime API 26, bukan menekan lint.
+- APK pilot dengan model dibuat dari artifact CI #10 (digest ZIP
+  `0fc4d0acffe75670c3f5d3be2c3e1b77e1cd27883036e5ec0e8f9bc7a7e37223`),
+  menambahkan model resmi dengan hash yang cocok, zipalign 16KB, signing debug
+  sementara terisolasi v2/v3. Ukuran APK 576384608 byte,
+  SHA-256 `a881fb56fd7187b581202d6438b0b5b368e61a3f89eca7f0ef59e527ef3cf8e3`.
+  Tidak kompatibel upgrade APK resmi atau pilot yang ditandatangani key berbeda.
+- Uji layar, kemiripan pixel terhadap Dot, inferensi dan upgrade ARM64 nyata
+  tetap **belum diuji**. Tidak ada screenshot perangkat atau referensi Dot
+  nyata tersedia. Gate visual tidak boleh diklaim 100% lulus.
