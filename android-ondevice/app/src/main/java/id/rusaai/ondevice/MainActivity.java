@@ -1895,10 +1895,10 @@ public class MainActivity extends Activity {
         b.setOnClickListener(v->r.run()); return b;
     }
     private static final String COLAB_INTERAKTIF349 =
-        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/a94328611876ed175932bc7bb27ee7abb2adbc1d/colab/RusaAi_Gratis_Satu_Run.ipynb";
+        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/815a297e249b8af5c853d76fda46217d12ec6056/colab/RusaAi_Gratis_Satu_Run_353.ipynb";
     // Immutable notebook: no project ID, chat, token, or user data in URI.
     private static final String COLAB_PROYEK352 =
-        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/462746f3c14efd3a58192b81b3c3a82b345a8b72/colab/RusaAi_Flow_Checkpoint.ipynb";
+        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/815a297e249b8af5c853d76fda46217d12ec6056/colab/RusaAi_Flow_Checkpoint_353.ipynb";
     private void bukaProyekDrive352(){
         if(!bolehColabManual349()){
             Toast.makeText(this,"Selesaikan tugas atau keluar dari chat sementara/terkunci dulu.",Toast.LENGTH_LONG).show();
@@ -8270,7 +8270,6 @@ public class MainActivity extends Activity {
                 new java.io.ByteArrayOutputStream()){
             byte[] buf=new byte[16384]; int n; long total=0;
             while((n=in.read(buf))>0){
-                if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
                 total+=n;
                 if(total>cap) throw new Exception(
                     "asset melebihi cap: "+nama);
@@ -8431,20 +8430,21 @@ public class MainActivity extends Activity {
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000); c.setReadTimeout(60000);
         if(bearer!=null&&!bearer.isEmpty())
             c.setRequestProperty("Authorization","Bearer "+bearer);
-        int code=c.getResponseCode();
-        if(code!=200) throw new Exception("Drive HTTP "+code);
-        try(java.io.InputStream in=c.getInputStream();
-            java.io.ByteArrayOutputStream bos=
-                new java.io.ByteArrayOutputStream()){
-            byte[] buf=new byte[16384]; int n,total=0;
-            while((n=in.read(buf))>0){
-                total+=n;
-                if(total>cap) throw new Exception(
-                    "shard melebihi cap "+cap+" — dihentikan");
-                bos.write(buf,0,n);
+        try {
+            if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
+            int code=c.getResponseCode();
+            if(code!=200)throw new IOException("Drive HTTP "+code);
+            try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bos=new java.io.ByteArrayOutputStream()){
+                byte[] buf=new byte[16384];int n;long total=0;
+                while((n=in.read(buf))>0){
+                    if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
+                    total+=n;if(total>cap)throw new IOException("Shard melebihi cap; dihentikan.");
+                    bos.write(buf,0,n);
+                }
+                if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
+                return bos.toByteArray();
             }
-            return bos.toByteArray();
-        }
+        }finally{c.disconnect();}
     }
     private void cekDriveRag337(TextView out){
         out.setText("Membaca folder indeks Drive (baca saja) …");

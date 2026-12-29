@@ -86,11 +86,11 @@ def run(serial,out):
     while time.monotonic()<deadline:
         logs=call("logcat","-d","-s","RusaAiColabFixture:I","*:S")
         evidence="\n".join(line for line in logs.splitlines()
-            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/a94328611876ed175932bc7bb27ee7abb2adbc1d/colab/RusaAi_Gratis_Satu_Run.ipynb" in line)
+            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/815a297e249b8af5c853d76fda46217d12ec6056/colab/RusaAi_Gratis_Satu_Run_353.ipynb" in line)
         if evidence:break
         time.sleep(1)
     require(bool(evidence),"One tap did not emit the official Colab VIEW intent")
-    require(evidence.strip().endswith("RusaAi_Gratis_Satu_Run.ipynb"),"Unexpected data in external URL")
+    require(evidence.strip().endswith("RusaAi_Gratis_Satu_Run_353.ipynb"),"Unexpected data in external URL")
     require("QC_COLAB_FREE_349" not in evidence,"Draft leaked in external URL")
     (out/"one-click-intent.txt").write_text(evidence+"\n")
     restore_app()
@@ -103,11 +103,11 @@ def run(serial,out):
     while time.monotonic()<deadline:
         logs=call("logcat","-d","-s","RusaAiColabFixture:I","*:S")
         evidence="\n".join(line for line in logs.splitlines()
-            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/462746f3c14efd3a58192b81b3c3a82b345a8b72/colab/RusaAi_Flow_Checkpoint.ipynb" in line)
+            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/815a297e249b8af5c853d76fda46217d12ec6056/colab/RusaAi_Flow_Checkpoint_353.ipynb" in line)
         if evidence:break
         time.sleep(1)
     require(bool(evidence),"Project resume did not emit pinned notebook VIEW intent")
-    require(evidence.strip().endswith("RusaAi_Flow_Checkpoint.ipynb"),"Unexpected data in project URL")
+    require(evidence.strip().endswith("RusaAi_Flow_Checkpoint_353.ipynb"),"Unexpected data in project URL")
     require("QC_COLAB_FREE_349" not in evidence,"Draft leaked in project URL")
     (out/"project-resume-intent.txt").write_text(evidence+"\n")
     restore_app()

@@ -48,7 +48,9 @@ jobs:
       - name: Test JVM
         run: bash test/run-jvm.sh
       - name: Colab checkpoint recovery (local filesystem, no Google credentials)
-        run: python3 ../colab/test_checkpoint352.py
+        run: |
+          python3 ../colab/test_checkpoint352.py
+          python3 ../colab/test_deterministic353.py
       - name: UI source contract (not rendered UI)
         run: |
           python3 test/ui-contract344.py
