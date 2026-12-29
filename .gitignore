@@ -24,3 +24,7 @@ credentials*.json
 .rusaai-webapp/
 rusaai-state-backup-*.json
 rusaai-state-backup-*.json.sha256
+# Kredensial Codex lokal (login di Codespace/PC, jangan pernah commit)
+.codex/
+auth.json
+.codex-auth.json
