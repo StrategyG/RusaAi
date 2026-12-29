@@ -10279,6 +10279,9 @@ public class MainActivity extends Activity {
         modeChip.setContentDescription(flow?"Sambungan; ketuk kembali lokal":"Kekuatan jawaban lokal");
         updateSendEnabled();
         if(flow){
+            // Entering Flow is explicit navigation. Show connection controls,
+            // even when the wizard title is unchanged after sleeping/reopening.
+            if(scroll!=null)scroll.post(()->{if(flowMode&&"Chat".equals(currentPage))scroll.scrollTo(0,0);});
             if(flowOnline&&Logic.statusBasi(flowLastOnlineMs,System.currentTimeMillis(),30000))
                 flowOnline=false; // bukti lama tidak cukup: cek ulang sebelum klaim Aktif
             setMeta(flowOnline?"Siap dipakai. Tulis pesan.":"");
