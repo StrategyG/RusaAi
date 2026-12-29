@@ -44,7 +44,7 @@ jobs:
               b.write('model.task','assets/qwen25-05b-q8.task',compress_type=zipfile.ZIP_STORED)
           print('49 compiled entries exact-match to delivered pilot; 546660344-byte model hash exact-match.')
           PY
-      - name: Prepare accelerated official Android 11 emulator
+      - name: Prepare accelerated official Android 15 emulator
         shell: bash
         run: |
           set -euo pipefail
@@ -55,10 +55,10 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$SDK"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-30;google_apis;x86_64"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           export ANDROID_USER_HOME="$RUNNER_TEMP/rusaai-apk" ANDROID_AVD_HOME="$RUNNER_TEMP/rusaai-apk/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --name rusa_binary --package "system-images;android-30;google_apis;x86_64" --path "$ANDROID_AVD_HOME/rusa_binary.avd" --force
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --name rusa_binary --package "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/rusa_binary.avd" --force
           echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
