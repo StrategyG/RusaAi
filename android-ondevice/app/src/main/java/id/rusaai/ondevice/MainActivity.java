@@ -1936,7 +1936,10 @@ public class MainActivity extends Activity {
         wizState=state;
         runOnUiThread(()->{
             if(wizTitle==null) return;
+            boolean stepChanged=!title.contentEquals(wizTitle.getText());
             wizTitle.setText(title); flowStatus.setText(body);
+            if(stepChanged&&flowMode&&"Chat".equals(currentPage)&&scroll!=null)
+                scroll.post(()->{if(flowMode&&"Chat".equals(currentPage))scroll.scrollTo(0,0);});
             wizStep.setText(state==3?"Langkah 3 dari 3   ● ● ●"
                 :state==2?"Langkah 2 dari 3   ● ● ○":"Langkah 1 dari 3   ● ○ ○");
             boolean hasCode=!pairCode.isEmpty();
