@@ -23,6 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+          cache-read-only: false
       - name: Test JVM
         run: bash test/run-jvm.sh
       - name: Android SDK 35 (pinned official archives)
@@ -49,3 +50,9 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Lint
         run: gradle --no-daemon :app:lintDebug
+      - name: Show complete lint errors
+        if: always()
+        run: |
+          if [ -f app/build/reports/lint-results-debug.txt ]; then
+            grep -E "Error:|[0-9]+ errors, [0-9]+ warnings" app/build/reports/lint-results-debug.txt || true
+          fi
