@@ -10625,6 +10625,7 @@ public class MainActivity extends Activity {
             wizardMenunggu();
         }else if("TIDUR".equals(label)){simpanStatusServer("tidur");wizardAwal();}
         else wizardGagal("Belum tersambung","Periksa status atau buat kode baru.","Periksa lagi");
+        if(!ready&&!flowChatBusy)setMeta("Belum tersambung · pesan baru tidak dikirim online.");
         updateSendEnabled();refreshFeatureStatus();
     }
     private void flowBlocked(){
@@ -11654,6 +11655,7 @@ public class MainActivity extends Activity {
                 return false;
             }
             if(!flowOnline||deviceToken().isEmpty()||Logic.statusBasi(flowLastOnlineMs,System.currentTimeMillis(),30000)){
+                setMeta("Belum tersambung. Draf Anda tetap di HP; tidak dikirim.");
                 Toast.makeText(this,"Belum tersambung — ketuk Sambungkan",Toast.LENGTH_LONG).show();
                 return false;
             }

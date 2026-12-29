@@ -110,8 +110,9 @@ def run(serial,port,out):
     wait(lambda x:has(x,"FLOW_FIXTURE_OK"),"Fixture answer missing",60)
     require(stats()["chat"]==1 and stats().get("last_sha")==expected,"Approved payload differed or chat was repeated")
     print("FLOW PASS: reject sends zero; approve sends once and receives reply")
-    # Force 503 after successful online proof. Never retry automatically.
-    state("sleeping")
+    # Keep status online until the next POST returns 503; polling must
+    # not race the intended request-failure test.
+    fixture("/test/next-503",{})
     press("Kotak tulis pesan","content-desc")
     call("shell","input","text","QC_FLOW_347_SYNTHETIC")
     press("Kirim","content-desc")
@@ -119,6 +120,13 @@ def run(serial,port,out):
     wait(lambda x:has(x,"Belum terjawab") and has(x,"QC_FLOW_347_SYNTHETIC"),"Failure did not show/recover draft",60)
     require(stats()["chat"]==2,"Ambiguous POST was repeated")
     print("FLOW PASS: 503 no resend, draft recovery")
+    # User pressing Send while already disconnected must preserve the draft
+    # and not create another remote chat.
+    press("Kirim","content-desc")
+    time.sleep(2)
+    require(stats()["chat"]==2,"Disconnected Send attempted remote chat")
+    wait(lambda x:has(x,"QC_FLOW_347_SYNTHETIC") and has(x,"Belum tersambung"),"Offline draft not visible")
+    print("FLOW PASS: offline Send blocked and draft preserved")
     # Return to local mode while preserving draft and no extra request.
     r=wait(lambda x:node(x,"Sambungan; ketuk kembali lokal") is not None,"Local switch missing")
     tap(node(r,"Sambungan; ketuk kembali lokal"))
@@ -144,7 +152,7 @@ def run(serial,port,out):
     time.sleep(7)
     require(stats()["status"]==before,"Revoked token used after reopen")
     print("FLOW PASS: device credential revoke, no automatic status after reopening")
-    print("FLOW NATIVE SMOKE: 7/7 PASS (local synthetic server, not Colab live)")
+    print("FLOW NATIVE SMOKE: 8/8 PASS (local synthetic server, not Colab live)")
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--port",type=int,default=8765);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args()
     try:run(a.serial,a.port,a.out)

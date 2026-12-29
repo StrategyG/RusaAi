@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN="fixture-347-device-token-synthetic"
 CODE="347123"
-state={"state":"sleeping","pair":0,"status":0,"chat":0,"auth_errors":0,"health_auth":0}
+state={"state":"sleeping","pair":0,"status":0,"chat":0,"auth_errors":0,"health_auth":0,"force_503":False}
 lock=threading.Lock()
 
 class Handler(BaseHTTPRequestHandler):
@@ -39,6 +39,9 @@ class Handler(BaseHTTPRequestHandler):
             if data.get("state") not in ("online","sleeping"):self.reply(400,{"error":"bad state"});return
             with lock:state["state"]=data["state"]
             self.reply(200,{"ok":True});return
+        if self.path=="/test/next-503":
+            with lock:state["force_503"]=True
+            self.reply(200,{"ok":True});return
         if self.path=="/api/flow/pair":
             with lock:bound=state["pair"]>0
             if bound and not self.authorized():return
@@ -48,7 +51,12 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200,body);return
         if self.path=="/api/flow/chat":
             if not self.authorized():return
-            with lock:state["chat"]+=1;v=state["state"]
+            with lock:
+                state["chat"]+=1
+                if state["force_503"]:
+                    state["force_503"]=False
+                    state["state"]="sleeping"
+                v=state["state"]
             if v!="online":self.reply(503,{"state":"sleeping"});return
             message=data.get("message")
             if not isinstance(message,str) or not message.startswith("QC_FLOW_347_SYNTHETIC"):
