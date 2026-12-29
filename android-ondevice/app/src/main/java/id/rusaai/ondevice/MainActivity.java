@@ -1264,12 +1264,7 @@ public class MainActivity extends Activity {
         }));
         wizSmall.addView(textBtn("Periksa status",()->flowCheckStatus(false)));
         wizSmall.addView(textBtn("Pulihkan ikatan lama",()->pulihkanIkatanFlow347()));
-        wizSmall.addView(textBtn("Putuskan Flow",()->new AlertDialog.Builder(this)
-            .setTitle("Putuskan Flow?")
-            .setMessage("Kunci dan kode Flow di HP ini dihapus. Server/Colab tidak dimatikan dan kunci di server tidak dicabut otomatis.")
-            .setPositiveButton("Putuskan",(d,w)->{
-                cabutFlow347();Toast.makeText(this,"Koneksi Flow di HP ini diputuskan.",Toast.LENGTH_SHORT).show();
-            }).setNegativeButton("Batal",null).show()));
+        wizSmall.addView(textBtn("Putuskan Flow",()->konfirmasiCabutFlow347()));
         wizSmall.addView(textBtn("Detail",()->{
             boolean buka=flowEndpoint.getVisibility()!=View.VISIBLE;
             flowEndpoint.setVisibility(buka?View.VISIBLE:View.GONE);
@@ -9967,7 +9962,8 @@ public class MainActivity extends Activity {
             chatSementara339?"Keluar chat sementara"
                 :"Chat sementara (tidak disimpan)",
             Logic.labelKekuatan339(kekuatan339()),
-            "Sesuaikan RusaAi","Sambungan Flow (opsional)"};
+            "Sesuaikan RusaAi","Sambungan Flow (opsional)",
+            flowMode?"Putuskan Flow":"Lihat kemampuan RusaAi"};
         new AlertDialog.Builder(this)
             .setTitle("Tambah / tindakan")
             .setItems(label,(d,w)->{
@@ -9978,7 +9974,9 @@ public class MainActivity extends Activity {
                     else masukChatSementara339(); }
                 else if(w==3) dialogKekuatan339();
                 else if(w==4) showPanel("Sesuaikan");
-                else showPanel("Mode Flow");
+                else if(w==5) showPanel("Mode Flow");
+                else if(flowMode)konfirmasiCabutFlow347();
+                else showPanel("Kemampuan");
             }).setNegativeButton("Batal",null).show();
     }
     private void perbaruiTombolKirim339(){
@@ -10419,6 +10417,13 @@ public class MainActivity extends Activity {
     }
     private void batalkanFlow347(){
         flowEpoch347.incrementAndGet(); flowOnline=false;flowLastOnlineMs=0;pairDiminta=false;
+    }
+    private void konfirmasiCabutFlow347(){
+        new AlertDialog.Builder(this).setTitle("Putuskan Flow?")
+            .setMessage("Kunci dan kode Flow di HP ini dihapus. Server/Colab tidak dimatikan dan kunci di server tidak dicabut otomatis.")
+            .setPositiveButton("Putuskan",(d,w)->{
+                cabutFlow347();Toast.makeText(this,"Koneksi Flow di HP ini diputuskan.",Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("Batal",null).show();
     }
     private void cabutFlow347(){
         batalkanFlow347();
