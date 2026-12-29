@@ -120,6 +120,9 @@ jobs:
           test -n "$SDK"
           test -x "$SDK/cmdline-tools/latest/bin/sdkmanager" || { echo "BLOCKED: hosted sdkmanager missing"; exit 1; }
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/rusaai-android/avd"
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/rusaai-android" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/rusaai-android/avd" >> "$GITHUB_ENV"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           echo "$SDK/emulator" >> "$GITHUB_PATH"
       - name: Prepare disposable official Android 35 emulator
@@ -127,7 +130,11 @@ jobs:
         run: |
           set -euo pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rusa_ui --package "system-images;android-35;google_apis;x86_64" --force
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name rusa_ui --package "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/rusa_ui.avd" --force
+          "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
+          emulator -list-avds | grep -Fx rusa_ui
+          test -f "$ANDROID_AVD_HOME/rusa_ui.ini"
+          test -f "$ANDROID_AVD_HOME/rusa_ui.avd/config.ini"
       - name: Compile x86_64 UI-only debug
         run: gradle --no-daemon -PrusaaiUiEmulator=true :app:assembleDebug
       - name: Run native UI smoke matrix (disposable emulator only)
@@ -138,7 +145,16 @@ jobs:
           emulator -avd rusa_ui -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on >native-ui-evidence/emulator.log 2>&1 &
           EMU_PID=$!
           trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
-          timeout 240 adb -s emulator-5554 wait-for-device
+          for i in $(seq 1 120); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              echo "BLOCKED: emulator process exited before ADB"; cat native-ui-evidence/emulator.log; exit 1
+            fi
+            if [ "$(adb -s emulator-5554 get-state 2>/dev/null || true)" = device ]; then break; fi
+            sleep 2
+          done
+          if [ "$(adb -s emulator-5554 get-state 2>/dev/null || true)" != device ]; then
+            echo "BLOCKED: emulator ADB timeout"; cat native-ui-evidence/emulator.log; exit 1
+          fi
           for i in $(seq 1 90); do
             if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
             sleep 2
