@@ -1,4 +1,4 @@
-"""Disposable Android UI-only smoke for free manual Colab. Never open website."""
+"""Disposable Android UI-only smoke; offline browser intent only, no Google login."""
 import argparse
 import importlib.util
 import pathlib
@@ -16,7 +16,7 @@ def run(serial,out):
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.50-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
+    require("3.51-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
@@ -63,13 +63,33 @@ def run(serial,out):
     call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
     r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Initial UI",60)
     if node(r,"Lewati","text") is not None:tap(node(r,"Lewati","text"))
-    # Confirm docs link, never open browser or login.
-    menu();press("Buka notebook gratis")
-    wait(lambda r:has(r,"Buka notebook gratis?") and has(r,"Login Google dan Run sel dilakukan oleh Anda"),"Missing honest login/Run explanation")
-    press("Batal");print("COLAB PASS: manual login/Run explanation; no browser launch")
+    # Offline emulator only. Exercise actual one-tap Android VIEW intent without
+    # hitting Google, and prove no private marker is transferred in the URI.
+    call("shell","svc","wifi","disable")
+    call("shell","svc","data","disable")
     press("Kotak tulis pesan","content-desc")
     call("shell","input","text","QC_COLAB_FREE_349")
     call("shell","input","keyevent","4")
+    call("logcat","-c")
+    press("Buka Colab gratis (login dan Run manual)","content-desc")
+    deadline=time.monotonic()+30
+    evidence=""
+    while time.monotonic()<deadline:
+        logs=call("logcat","-d","-s","ActivityTaskManager:I","ActivityManager:I","*:S")
+        evidence="\n".join(line for line in logs.splitlines()
+            if "android.intent.action.VIEW" in line and "colab.research.google.com" in line)
+        if evidence:break
+        time.sleep(1)
+    require(bool(evidence),"One tap did not emit the official Colab VIEW intent")
+    require("QC_COLAB_FREE_349" not in evidence,"Draft leaked in external URL")
+    (out/"one-click-intent.txt").write_text(evidence+"\n")
+    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    wait(lambda r:has(r,"QC_COLAB_FREE_349"),"Draft not preserved after browser launch")
+    print("COLAB PASS: one-tap official browser intent, no draft in URL, draft preserved")
+    # Existing menu still provides disclosure before a manual open.
+    menu();press("Buka notebook gratis")
+    wait(lambda r:has(r,"Buka notebook gratis?") and has(r,"Login Google dan Run sel dilakukan oleh Anda"),"Missing honest login/Run explanation")
+    press("Batal");print("COLAB PASS: manual login/Run explanation; no browser launch from menu")
     menu();press("Salin draf (manual)")
     r=wait(lambda r:has(r,"Pratinjau kiriman") and has(r,"QC_COLAB_FREE_349"),"Exact preview missing")
     require(has(r,"Google belum menerima pesan"),"Missing manual transfer disclosure")
@@ -86,7 +106,7 @@ def run(serial,out):
     press("Simpan ke chat lokal")
     wait(lambda r:has(r,"Hasil Colab · ditempel manual (belum diverifikasi)") and has(r,"QC_COLAB_RESULT_349"),"Manual result not labeled")
     shot("03-result-local.png");print("COLAB PASS: pasted result stored locally and labeled unverified")
-    print("COLAB MANUAL NATIVE SMOKE 4/4 PASS (synthetic emulator; no Google login or runtime)")
+    print("COLAB MANUAL NATIVE SMOKE 5/5 PASS (offline synthetic emulator; no Google login or runtime)")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args();run(a.serial,a.out)

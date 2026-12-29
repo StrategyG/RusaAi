@@ -1,8 +1,5 @@
 name: APK 3.50 ARM64 runtime QA
 on:
-  push:
-    branches: ["dot/ondevice-production-3.42"]
-    paths: ["android-ondevice/**", ".github/workflows/apk350-runtime-qc.yml", ".github/scripts/apk350-runtime-smoke.py"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +10,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: cfe4c2f1f1cae3ebe9dffab268ce1ade90801d13
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

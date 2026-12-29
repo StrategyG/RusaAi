@@ -72,13 +72,13 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=64\b",pkg) is not None,"Pilot versionCode 64 not installed")
+    require(re.search(r"\bversionCode=65\b",pkg) is not None,"Pilot versionCode 65 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.50-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
+        require("3.51-ondevice-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
@@ -135,7 +135,7 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         (out/"ordinary-chat-hierarchy.xml").write_bytes(ET.tostring(root,encoding="utf-8"))
     controls=["Buka Sesuaikan RusaAi","Percakapan baru","Riwayat percakapan","Chat sementara",
               "+ Lampiran/tindakan","@ Konteks: pilih bantuan khusus","Kekuatan jawaban lokal",
-              "Suara: tekan untuk bicara","Buka Beranda","Buka Chat","Buka Ingatan","Buka Aktivitas"]
+              "Suara: tekan untuk bicara","Buka Colab gratis (login dan Run manual)","Buka Beranda","Buka Chat","Buka Ingatan","Buka Aktivitas"]
     for label in controls: touch(node(root,label),density,label)
     send=node(root,"Kirim")
     require(send is not None and send.get("enabled")=="false","Empty composer Send should be disabled")
@@ -152,6 +152,8 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
     print("PASS: empty Chat, compact header, named controls, touch bounds, selected nav, empty Send")
     tap(node(root,"Chat sementara"))
     root=wait_for(lambda r:has(r,"Sementara · tidak disimpan"),"Temporary mode indicator missing")
+    colab=node(root,"Buka Colab gratis (login dan Run manual)")
+    require(colab is not None and colab.get("enabled")=="false","Temporary chat must block external Colab launch")
     # ASCII synthetic input, not a message; never press Send.
     tap(node(root,"Kotak tulis pesan"))
     marker="RUSA_QA_345_EPHEMERAL"

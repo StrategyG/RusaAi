@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
     private final ExecutorService flowExec = Executors.newSingleThreadExecutor();
     private volatile boolean generating = false;
     private volatile boolean flowMode = false;
-    private TextView deviceInfo, modeChip, tabLocal, tabFlow, flowStatus, hint, pairInfo, featureStatus;
+    private TextView deviceInfo, modeChip, tabLocal, tabFlow, flowStatus, hint, pairInfo, featureStatus, colabQuick351;
     private TextView[] indikatorStatus; // 3.28: Lokal / Colab / Pekerjaan
     private LinearLayout indikatorRow343;
     private View sambutan343;
@@ -1235,7 +1235,7 @@ public class MainActivity extends Activity {
             salinTeks339(pairCode);
         });
         wizBtnRow.addView(wizCopy,new LinearLayout.LayoutParams(0,dp(56),1f));
-        Button wizColab=smallBtn("Panduan worker",()->openColab());
+        Button wizColab=smallBtn("Buka Colab gratis",()->openColab());
         wizColab.setBackground(round(ACCENT,Logic.RADIUS_PIL_327,0)); wizColab.setTextColor(0xFFFFFFFF);
         LinearLayout.LayoutParams wcl=new LinearLayout.LayoutParams(0,dp(56),1f);
         wcl.setMargins(dp(8),0,0,0); wizBtnRow.addView(wizColab,wcl);
@@ -1459,6 +1459,20 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f);
         mlp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
         mode.setLayoutParams(mlp); row.addView(mode);
+        // Direct, one-tap launch: visible even on a 320dp chat; no implicit transfer.
+        colabQuick351=tv("Colab",13,TEXT,true);
+        colabQuick351.setGravity(Gravity.CENTER);
+        colabQuick351.setMinimumHeight(dp(48));colabQuick351.setMinimumWidth(dp(48));
+        colabQuick351.setSingleLine(true);
+        colabQuick351.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        colabQuick351.setContentDescription("Buka Colab gratis (login dan Run manual)");
+        colabQuick351.setTooltipText("Buka notebook Colab gratis · Run manual");
+        colabQuick351.setFocusable(true);
+        colabQuick351.setBackground(ripple344(Color.TRANSPARENT,24,0));
+        colabQuick351.setOnClickListener(v->bukaColabLangsung351());
+        LinearLayout.LayoutParams colabLp=new LinearLayout.LayoutParams(dp(56),dp(48));
+        colabLp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
+        row.addView(colabQuick351,colabLp);
         micBtn=new android.widget.ImageButton(this);
         micBtn.setImageResource(R.drawable.ui344_mic);
         micBtn.setImageTintList(android.content.res.ColorStateList.valueOf(TEXT));
@@ -1878,17 +1892,25 @@ public class MainActivity extends Activity {
         b.setOnClickListener(v->r.run()); return b;
     }
     private static final String COLAB_INTERAKTIF349 =
-        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/6336cf8638a9e99d2f978e4a368dca91626132cb/colab/RusaAi_Gratis_Interaktif.ipynb";
+        "https://colab.research.google.com/github/StrategyG/RusaAi/blob/a94328611876ed175932bc7bb27ee7abb2adbc1d/colab/RusaAi_Gratis_Satu_Run.ipynb";
     private boolean bolehColabManual349(){
         return !destroyed343&&!terkunci330()&&!chatSementara339&&!jedaAgen332()
             &&!chatLocalBusy&&!flowChatBusy&&!syncBusy;
     }
-    private void openColab(){
-        new AlertDialog.Builder(this).setTitle("Pilih cara menjalankan Colab")
-            .setMessage("Kode Flow diperlukan hanya untuk worker milik Anda yang mengizinkan sambungan eksternal. "
-                +"Colab gratis tidak dipakai sebagai VPS. Buka notebook interaktif untuk Run manual, tanpa pairing.")
-            .setPositiveButton("Colab gratis (interaktif)",(d,w)->menuColabGratis349())
-            .setNegativeButton("Batal",null).show();
+    private void openColab(){ bukaColabLangsung351(); }
+    /** Tap explicitly opens the fixed public notebook, never uploads chat or pairs a worker. */
+    private void bukaColabLangsung351(){
+        if(!bolehColabManual349()){
+            Toast.makeText(this,"Selesaikan tugas atau keluar dari chat sementara/terkunci dulu.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        try{
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(COLAB_INTERAKTIF349)));
+            setMeta("Notebook dibuka · login dan Run manual. Belum tersambung otomatis.");
+        }catch(Exception e){
+            setMeta("Browser belum tersedia. Notebook belum dibuka; tidak ada kiriman.");
+            Toast.makeText(this,"Browser belum tersedia.",Toast.LENGTH_LONG).show();
+        }
     }
     private void menuColabGratis349(){
         if(!bolehColabManual349()){
@@ -1907,11 +1929,8 @@ public class MainActivity extends Activity {
             .setMessage("Buka situs Google Colab resmi. Login Google dan Run sel dilakukan oleh Anda. "
                 +"Tidak ada VPS, tunnel, login otomatis, atau biaya yang dibuat oleh RusaAi. "
                 +"Jika tautan membutuhkan izin GitHub, unduh notebook lalu upload secara manual.")
-            .setPositiveButton("Buka Colab",(d,w)->{
-                if(!bolehColabManual349())return;
-                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(COLAB_INTERAKTIF349)));}
-                catch(Exception e){Toast.makeText(this,"Browser belum tersedia.",Toast.LENGTH_LONG).show();}
-            }).setNegativeButton("Batal",null).show();
+            .setPositiveButton("Buka Colab",(d,w)->bukaColabLangsung351())
+            .setNegativeButton("Batal",null).show();
     }
     private void salinDrafColab349(){
         if(!bolehColabManual349()||!izinKirimFlow347()){
@@ -10374,6 +10393,11 @@ public class MainActivity extends Activity {
         refreshIndikatorKerja();
         runOnUiThread(()->{
             perbaruiTombolKirim339();
+            if(colabQuick351!=null){
+                boolean boleh=bolehColabManual349();
+                colabQuick351.setEnabled(boleh);
+                colabQuick351.setAlpha(boleh?1f:0.4f);
+            }
             hint.setText(flowMode
                 ? (flowOnline?"Status: Aktif — siap dipakai. Tulis pesan."
                     :"Status: Belum tersambung — pesan tidak dikirim online.")
@@ -14385,8 +14409,8 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.50";
-    static final int VERSION_CODE=64;
+    static final String VERSI="3.51";
+    static final int VERSION_CODE=65;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));
