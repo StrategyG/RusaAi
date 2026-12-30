@@ -9,7 +9,7 @@ def run(serial,out):
         r=subprocess.run(adb+list(args),check=True,timeout=45,capture_output=True)
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
-    require("3.59-ondevice-core-ui-test" in call("shell","dumpsys","package","id.rusaai.ondevice"),"Wrong app")
+    require("3.60-ondevice-core-ui-test" in call("shell","dumpsys","package","id.rusaai.ondevice"),"Wrong app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))

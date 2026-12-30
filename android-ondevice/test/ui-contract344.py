@@ -58,7 +58,10 @@ check('v.setTooltipText(label);v.setContentDescription(label)' in src,'named acc
 check('((View)navIcons[i].getParent()).setSelected(act)' in src,'nav selected semantic')
 check('if(aksi!=null){\n            Ikon344 arrow' in src,'read-only settings do not show action arrow')
 check('if("Sesuaikan".equals(currentPanel)){ showPage("Chat"); return; }' in src,'settings back returns to chat')
-check('if(Logic.bolehDraf343(chatSementara339,terkunci330(),destroyed343))' in src,'privacy draft gate retained')
+check('if(!Logic.bolehDraf343(chatSementara339,terkunci330(),destroyed343))return;' in src
+      and 'if(Privasi360.privateComposer(draft))' in src
+      and 'prefs.edit().remove("draf_chat").commit()' in src,
+      'privacy draft gate retained and recognized marketplace payload fail closed')
 placeholder=ET.parse(P/'app/src/main/res/drawable/rusa_avatar_placeholder345.xml').getroot()
 check(placeholder.tag=='vector' and placeholder.get(ns+'viewportWidth')=='100' and len(placeholder.findall('path'))>=8,'bundled original vector avatar substitute')
 check('avatarPengganti345.draw(cv)' in src and 'getDrawable(R.drawable.rusa_avatar_placeholder345)' in src,'missing bitmap uses actual drawable')
@@ -67,7 +70,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 73' in gradle and '3.59-ondevice-core' in gradle,'version gate')
+check('versionCode = 74' in gradle and '3.60-ondevice-core' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'headerRow.addView(mode,new LinearLayout.LayoutParams(dp(84),dp(48)))' in src,
@@ -154,4 +157,12 @@ check('!OutboundGuard359.commonPii(payload)' in activity_src and 'Logic.saringTe
       'supplementary common PII refusal plus existing secret gate')
 check('pakaiIzin353(izin,"clipboard:marketplace359","COPY",payload,payload)' in activity_src and '!selected.equals(csv.getText().toString())' in activity_src,
       'marketplace safe brief exact approval and stale snapshot invalidation')
+check('Privasi360.secureWindow(chatSementara339,terkunci330(),marketplaceActive360(),draft)' in activity_src
+      and 'if(secure&&!set)getWindow().addFlags(flag)' in activity_src,
+      'secure window covers marketplace and protected drafts without weakening temp/lock')
+check('if(marketplaceActive360())clearMarketplace360(false)' in activity_src
+      and 'marketplaceCsv360.setText("")' in activity_src and 'marketplaceConsent360.dismiss()' in activity_src,
+      'background and navigation clear marketplace raw data and pending preview')
+check(activity_src.count('putString("draf_chat"')==1 and 'simpanDrafAman360(e.toString()' in activity_src,
+      'all chat draft writes consolidated under protected input policy')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

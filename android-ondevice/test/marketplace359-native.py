@@ -3,6 +3,8 @@
 import argparse, importlib.util, pathlib, subprocess, time, shlex, xml.etree.ElementTree as ET
 spec=importlib.util.spec_from_file_location("device_smoke",pathlib.Path(__file__).with_name("device-smoke.py"))
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+pixelspec=importlib.util.spec_from_file_location("pixel_qc",pathlib.Path(__file__).with_name("png-icon-qc.py"))
+pix=importlib.util.module_from_spec(pixelspec);pixelspec.loader.exec_module(pix)
 PKG="id.rusaai.ondevice"
 def run(serial,out,exact):
     adb=["adb","-s",serial];out.mkdir(parents=True,exist_ok=True)
@@ -66,8 +68,8 @@ def run(serial,out,exact):
                           for f in ("rusaai_dash.xml","rusaai_ui339.xml"))
     m.require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Only disposable emulator")
     pkg=call("shell","dumpsys","package",PKG)
-    m.require("versionCode=73" in pkg and "3.59-ondevice-core" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
-    m.require(("primaryCpuAbi=arm64-v8a" in pkg and "-ui-test" not in pkg) if exact else ("3.59-ondevice-core-ui-test" in pkg),"Wrong test APK kind")
+    m.require("versionCode=74" in pkg and "3.60-ondevice-core" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    m.require(("primaryCpuAbi=arm64-v8a" in pkg and "-ui-test" not in pkg) if exact else ("3.60-ondevice-core-ui-test" in pkg),"Wrong test APK kind")
     try:
         # Prior runtime suite left an empty ordinary chat. No user device or data.
         press("Kotak tulis pesan","content-desc")
@@ -90,6 +92,12 @@ def run(serial,out,exact):
         r=status("kontribusi Rp30700")
         m.require(m.has(r,"1 kandidat aset") and m.has(r,"2 ditahan") and m.has(r,"34.11%"),"Incorrect deterministic result")
         shot("04-local-plan",r);print("ASET NATIVE 4 PASS: sample exact profit/gates and ranking through APK",flush=True)
+        # The actual UI hierarchy contains the values, while secure-window screenshot
+        # must redact the app surface. No bypass or protected screenshot extraction.
+        w,h,c,rows=pix.rgb_pixels((out/"04-local-plan.png").read_bytes())
+        sample=[max(rows[y][x*c:x*c+3]) for y in range(h//5,4*h//5,5) for x in range(w//8,7*w//8,5)]
+        m.require(sample and sum(v<=5 for v in sample)/len(sample)>=.99,"Secure marketplace surface visible in screenshot")
+        print("PRIVASI360 NATIVE 1 PASS: actual marketplace UI present, secure screen blacked out",flush=True)
         def preview():
             press("Salin brief anonim",scroll=True)
             r=wait(lambda r:m.has(r,"Yang dikirim persis:") and m.has(r,"SHA-256:"),"Exact approval required")
@@ -108,6 +116,38 @@ def run(serial,out,exact):
         m.require(n.get("enabled")=="false","Stale export still enabled after clearing data")
         shot("07-cleared",r);print("ASET NATIVE 7 PASS: clear invalidates export",flush=True)
         print("MARKETPLACE359 NATIVE 7/7 PASS (synthetic data; no account or publication)",flush=True)
+        # Confirm a pending export and raw CSV never survive leaving the activity.
+        press("Isi contoh sintetis",scroll=True);press("Hitung & susun prioritas",scroll=True);status("kontribusi Rp30700")
+        preview()
+        call("shell","input","keyevent","3")
+        call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=120)
+        r=wait(lambda r:m.has(r,"Data dibersihkan saat konteks berakhir") or m.has(r,"CSV aset anonim") or visible(r,"Salin brief anonim") is not None or m.node(r,"Kotak tulis pesan") is not None,"Resume protected panel")
+        m.require(not m.has(r,"Yang dikirim persis:"),"Old approval dialog survived background")
+        if m.node(r,"Kotak tulis pesan") is not None:
+            press("Kotak tulis pesan","content-desc");call("shell","input","text","@aset")
+            call("shell","input","keyevent","4");press("Kirim","content-desc")
+            wait(lambda r:m.has(r,"CSV aset anonim"),"Reopen local panel")
+        for _ in range(6):
+            r=root()
+            if visible(r,"Tempel CSV anonim di sini") is not None:break
+            swipe(False)
+        m.require(visible(r,"Tempel CSV anonim di sini") is not None,"Raw CSV survived background")
+        r=seek("Salin brief anonim",scroll=True)
+        m.require(visible(r,"Salin brief anonim").get("enabled")=="false","Export still enabled after background")
+        m.require("sku,harga,modal" not in current_prefs(),"Raw input persisted")
+        print("PRIVASI360 NATIVE 2 PASS: background clears draft, result, and pending consent",flush=True)
+        # The generic composer must not save recognized accidental @aset/CSV inputs.
+        press("Buka Chat","content-desc")
+        marker360="Protected359Synthetic360"
+        press("Kotak tulis pesan","content-desc")
+        call("shell","input","text",shlex.quote("@aset%s"+marker360))
+        wait(lambda r:m.has(r,marker360),"protected draft entered")
+        m.require(marker360 not in current_prefs(),"Recognized @aset payload persisted in generic draft")
+        call("shell","input","keyevent","3");call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=120)
+        r=wait(lambda r:m.node(r,"Kotak tulis pesan") is not None,"return ordinary chat")
+        m.require(not m.has(r,marker360) and marker360 not in current_prefs(),"protected generic draft survived pause")
+        print("PRIVASI360 NATIVE 3 PASS: protected composer not persisted and cleared on background",flush=True)
+        print("PRIVASI360 NATIVE 3/3 PASS (actual disposable emulator)",flush=True)
     except Exception:
         try:shot("failure",root())
         except Exception:pass

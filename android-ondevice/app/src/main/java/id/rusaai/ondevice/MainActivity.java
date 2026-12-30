@@ -158,6 +158,9 @@ public class MainActivity extends Activity {
     private LinearLayout attachBar;
     private TextView attachInfo;
     private String currentPanel = "Menu";
+    private EditText marketplaceCsv360;
+    private TextView marketplaceStatus360;
+    private AlertDialog marketplaceConsent360;
     private long openRoomId = -1;
     private int openProjectIdx = -1;
     private String pendingSkill = "", pendingSkillText = "";
@@ -1135,7 +1138,7 @@ public class MainActivity extends Activity {
         clearAttachment();
         if(input!=null) input.setText(""); // watcher still sees temporary mode
         chatSementara339=false;
-        if(!terkunci330()) getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        updateSecure360();
         if(input!=null){
             input.setImeOptions(input.getImeOptions()
                 &~android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
@@ -1561,9 +1564,8 @@ public class MainActivity extends Activity {
             public void beforeTextChanged(CharSequence a,int b,int c,int d){}
             public void onTextChanged(CharSequence a,int b,int c,int d){}
             public void afterTextChanged(android.text.Editable e){
-                if(Logic.bolehDraf343(chatSementara339,terkunci330(),destroyed343))
-                    dashPrefs().edit().putString("draf_chat",
-                        e.toString()).apply();
+                simpanDrafAman360(e.toString(),Privasi360.privateComposer(e.toString()));
+                updateSecure360();
                 perbaruiTombolKirim339(); }
         });
         hint.setPadding(dp(16),0,dp(16),dp(8)); hint.setVisibility(View.GONE); root.addView(hint);
@@ -1622,7 +1624,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         if(Build.VERSION.SDK_INT>=35) root342.requestApplyInsets();
         restorePairCode(); restoreDraftCart();
-        String draf=dashPrefs().getString("draf_chat","");
+        String draf=bacaDrafAman360();
         if(draf!=null&&!draf.isEmpty()){ input.setText(draf); input.setSelection(draf.length()); }
         // Rekonsiliasi: BERJALAN dari sesi lalu tidak mungkin masih jalan.
         for(String key:new String[]{"worker_manual","worker","room"}){
@@ -2259,11 +2261,52 @@ public class MainActivity extends Activity {
             navLabels[i].setTypeface(act?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
         }
     }
+    private boolean marketplaceActive360(){return "Aset marketplace".equals(currentPanel);}
+    private void updateSecure360(){
+        String draft=input==null?"":input.getText().toString();
+        boolean secure=Privasi360.secureWindow(chatSementara339,terkunci330(),marketplaceActive360(),draft);
+        int flag=android.view.WindowManager.LayoutParams.FLAG_SECURE;
+        boolean set=(getWindow().getAttributes().flags&flag)!=0;
+        if(secure&&!set)getWindow().addFlags(flag);
+        else if(!secure&&set)getWindow().clearFlags(flag);
+    }
+    private void simpanDrafAman360(String draft,boolean sync){
+        if(!Logic.bolehDraf343(chatSementara339,terkunci330(),destroyed343))return;
+        SharedPreferences prefs=dashPrefs();
+        if(Privasi360.privateComposer(draft)){
+            // Commit only the transition; never write the protected text, and
+            // don't repeat disk commits on each subsequent protected keystroke.
+            if(prefs.contains("draf_chat"))prefs.edit().remove("draf_chat").commit();
+            return;
+        }
+        SharedPreferences.Editor ed=prefs.edit().putString("draf_chat",draft);
+        if(sync)ed.commit();else ed.apply();
+    }
+    private String bacaDrafAman360(){
+        String draft=dashPrefs().getString("draf_chat","");
+        if(Privasi360.privateComposer(draft)){
+            dashPrefs().edit().remove("draf_chat").commit();
+            return "";
+        }
+        return draft;
+    }
+    private void clearMarketplace360(boolean detach){
+        if(marketplaceConsent360!=null){
+            marketplaceConsent360.dismiss();marketplaceConsent360=null;
+        }
+        if(marketplaceCsv360!=null){
+            marketplaceCsv360.setText(""); // watcher invalidates snapshot, plan and copy
+            if(marketplaceStatus360!=null)marketplaceStatus360.setText("Data dibersihkan saat konteks berakhir. Hitung ulang dari CSV anonim.");
+        }
+        if(detach){marketplaceCsv360=null;marketplaceStatus360=null;}
+    }
     private void showPage(String name){
         if(!"Chat".equals(name)) batalMedia343();
         if(!"Beranda".equals(name)) stopMascot();
         if("Chat".equals(name)){
+            if(marketplaceActive360())clearMarketplace360(true);
             currentPage="Chat"; currentPanel="Chat";
+            updateSecure360();
             if(indikatorRow343!=null) indikatorRow343.setVisibility(View.GONE);
             tabsBar.setVisibility(View.GONE);
             flowCard.setVisibility(flowMode?View.VISIBLE:View.GONE);
@@ -2287,8 +2330,10 @@ public class MainActivity extends Activity {
         if(!"Chat".equals(name)) batalMedia343();
         if(!"Beranda".equals(name)) stopMascot();
         if("Mode Flow".equals(name)){ showPage("Chat"); setMode(true); return; }
+        if(marketplaceActive360())clearMarketplace360(true);
         currentPanel=name;
         currentPage=halamanInduk(name);
+        updateSecure360();
         if(indikatorRow343!=null) indikatorRow343.setVisibility(
             "Beranda".equals(name)||"Komputer".equals(name)?View.VISIBLE:View.GONE);
         // Kotak tulis hanya di Beranda dan Chat; panel lain bersih tanpa composer.
@@ -3361,7 +3406,7 @@ public class MainActivity extends Activity {
         }
         final Izin353 izin=new Izin353(target,method,body,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get());
         final String auditId="kirim-"+java.util.UUID.randomUUID();
-        new AlertDialog.Builder(this).setTitle("Pratinjau kiriman")
+        AlertDialog dialog360=new AlertDialog.Builder(this).setTitle("Pratinjau kiriman")
             .setMessage(Logic.teksPratinjauKiriman326(tujuan,untukApa,payload)
                 +"\n\nTujuan tepat: "+target+"\nMetode: "+method
                 +"\nSHA-256: "+izin.fingerprint()+"\nBerlaku 2 menit, sekali pakai."
@@ -3381,7 +3426,13 @@ public class MainActivity extends Activity {
                 if(aksiTolak!=null)aksiTolak.run();
             }).setOnCancelListener(d->{
                 izin.invalidate();if(aksiTolak!=null)aksiTolak.run();
-            }).show();
+            }).create();
+        if(marketplaceActive360()){
+            marketplaceConsent360=dialog360;
+            if(dialog360.getWindow()!=null)dialog360.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            dialog360.setOnDismissListener(d->{if(marketplaceConsent360==dialog360)marketplaceConsent360=null;});
+        }
+        dialog360.show();
     }
     private void auditHasil(String auditId,String hasil){
         if(auditId==null||auditId.isEmpty()) return;
@@ -6848,6 +6899,7 @@ public class MainActivity extends Activity {
         TextView head=tv(Marketplace359.HEADER,13,MUTED,false);
         head.setTextIsSelectable(true);c.addView(head);
         EditText csv=fieldMulti("Tempel CSV anonim di sini",5);
+        marketplaceCsv360=csv;
         csv.setSaveEnabled(false);
         csv.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         csv.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -6855,8 +6907,10 @@ public class MainActivity extends Activity {
         c.addView(csv);
         c.addView(smallBtn("Isi contoh sintetis",()->csv.setText(Marketplace359.SAMPLE)),new LinearLayout.LayoutParams(-1,dp(48)));
         TextView status=resultView();
-        status.setText("Belum dihitung. Catatan mentah tidak disimpan oleh panel ini; gunakan keyboard tepercaya.");
+        marketplaceStatus360=status;
+        status.setText("Belum dihitung. Layar dilindungi; data dibersihkan saat meninggalkan panel/app. Gunakan keyboard tepercaya.");
         TextView hasil=resultView();
+        hasil.setTextIsSelectable(false); // avoid accidental copy of local financial results
         final Marketplace359.Plan[] plan={null};
         final String[] snapshot={""};
         Button copy=smallBtn("Salin brief anonim",()->{
@@ -6921,9 +6975,12 @@ public class MainActivity extends Activity {
                 status.setText("Data berubah; hitung ulang. Belum dikirim.");
             }
         });
-        c.addView(calc,new LinearLayout.LayoutParams(-1,dp(56)));
-        c.addView(copy,new LinearLayout.LayoutParams(-1,dp(52)));
-        c.addView(smallBtn("Bersihkan data",()->csv.setText("")),new LinearLayout.LayoutParams(-1,dp(48)));
+        LinearLayout.LayoutParams calcLp=new LinearLayout.LayoutParams(-1,dp(56));
+        calcLp.topMargin=dp(6);c.addView(calc,calcLp);
+        LinearLayout.LayoutParams copyLp=new LinearLayout.LayoutParams(-1,dp(52));
+        copyLp.topMargin=dp(6);c.addView(copy,copyLp);
+        LinearLayout.LayoutParams clearLp=new LinearLayout.LayoutParams(-1,dp(48));
+        clearLp.topMargin=dp(6);c.addView(smallBtn("Bersihkan data",()->csv.setText("")),clearLp);
         c.addView(status);c.addView(hasil);
         pageBox.addView(c);
         pageBox.addView(card("Batas pilot","Hasil berupa rencana/brief, bukan gambar produk, posting, prediksi penjualan, atau bukti kompetensi bisnis. Uji dengan produk asli dan review manusia sebelum tindakan."));
@@ -11642,7 +11699,7 @@ public class MainActivity extends Activity {
     private boolean dispatchPrompt(String q){
         promptUlang339="";
         if(perintahAdaptif356(q))return true;
-        if(q.equalsIgnoreCase("@aset")||q.toLowerCase(java.util.Locale.ROOT).matches("(?s)^@aset\\s.*")){
+        if(Privasi360.privateComposer(q)){
             // Never echo raw CSV into chat; use dedicated ephemeral field.
             clearAttachment();
             showPanel("Aset marketplace");
@@ -12116,13 +12173,14 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){
         resumed343=false;
         batalkanFlow347();if(flowChatBusy)batalChat342();
+        if(marketplaceActive360())clearMarketplace360(false);
+        if(input!=null&&Privasi360.privateComposer(input.getText().toString()))input.setText("");
         batalMedia343();
         pergiMs330=System.currentTimeMillis();
         stopWizardTick(); stopMascot();
         dashPrefs().edit().putLong("terakhir_dibuka_ms",System.currentTimeMillis()).apply();
         saveCart();
-        if(input!=null&&Logic.bolehDraf343(chatSementara339,terkunci330(),destroyed343))
-            dashPrefs().edit().putString("draf_chat",input.getText().toString()).apply();
+        if(input!=null)simpanDrafAman360(input.getText().toString(),false);
         super.onPause();
     }
 
@@ -13077,8 +13135,7 @@ public class MainActivity extends Activity {
     private void sembunyiKunci330(){
         if(kunciOverlay330!=null)
             kunciOverlay330.setVisibility(View.GONE);
-        if(!chatSementara339) getWindow().clearFlags(
-            android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        updateSecure360();
         terakhirSentuh330=System.currentTimeMillis();
         pergiMs330=0;
     }
@@ -13090,8 +13147,9 @@ public class MainActivity extends Activity {
         batalMedia343();
         if(chatSementara339) keluarChatSementara339(false);
         batalChat342();
-        if(input!=null&&Logic.bolehDraf343(chatSementara339,terkunci330(),destroyed343))
-            dashPrefs().edit().putString("draf_chat",input.getText().toString()).commit();
+        if(marketplaceActive360())clearMarketplace360(false);
+        if(input!=null&&Privasi360.privateComposer(input.getText().toString()))input.setText("");
+        if(input!=null)simpanDrafAman360(input.getText().toString(),true);
         java.util.Arrays.fill(dek330,(byte)0);
         dek330=null;
         if(input!=null) input.setText("");
@@ -13100,7 +13158,7 @@ public class MainActivity extends Activity {
     private void sesudahTerbuka330(String pesan){
         int[] sapu=migrasiSapu330();
         sembunyiKunci330();
-        String draf=dashPrefs().getString("draf_chat","");
+        String draf=bacaDrafAman360();
         if(input!=null&&draf!=null&&!draf.isEmpty()){
             input.setText(draf);
             input.setSelection(draf.length());
@@ -14462,6 +14520,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         destroyed343=true; resumed343=false;
+        if(marketplaceActive360())clearMarketplace360(true);
         batalMedia343();
         try{ if(pembacaSuara!=null){ pembacaSuara.shutdown(); pembacaSuara=null; } }
         catch(Exception ignored){}
@@ -14489,11 +14548,11 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.59";
+    static final String VERSI="3.60";
     static final String EDISI="Core";
     static final boolean RAG_AKTIF=false;
     static final String STATUS_RAG_CORE357="RAG tidak disertakan dalam RusaAi Core. Tidak ada indeks atau pencarian bukti bersitasi RAG.";
-    static final int VERSION_CODE=73;
+    static final int VERSION_CODE=74;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));
