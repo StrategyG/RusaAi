@@ -102,3 +102,18 @@ Bukti lokal: fixture hold 9/9 dan kontrak UI sumber 70/70 PASS.
 **Build, runtime dan QC native kandidat koreksi masih menunggu CI.**
 APK yang dibagikan sebelumnya tidak otomatis berubah. Gate produksi
 lainnya tidak berubah; status rilis tetap NO-GO.
+
+### Hasil kandidat 8d466659, 30 Desember (WIB)
+- Android CI 52676332498: 4/5 job PASS; bukti native busy gagal
+  karena hold fixture 12 detik habis sebelum pemeriksaan UI selesai.
+  Pairing masih satu, chat dua, nol auth error. Screenshot hasil
+  menunjukkan status gagal dan tombol Periksa lagi; bukan bukti
+  bahwa tombol sibuk benar-benar nonaktif.
+- Preflight 52676332528 PASS; APK ARM64 runtime 52676332418 PASS.
+- Koreksi harness lanjutan mempertahankan assertion nonaktif dan
+  menambah sentuhan nyata saat nonaktif (tidak boleh mengirim atau
+  pairing). Fixture loopback mengirim whitespace JSON valid secara
+  bertahap dengan batas 60 detik hingga dilepas, sehingga inspeksi
+  dapat selesai tanpa memperpanjang timeout produksi. Bukti UI
+  selama hold juga disimpan. Tidak ada perubahan sumber APK pada
+  koreksi harness ini. Menunggu CI native ulang, **bukan rilis**.

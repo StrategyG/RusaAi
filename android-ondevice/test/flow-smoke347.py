@@ -148,13 +148,27 @@ def run(serial,port,out,vps=False):
     try:
         press("Sambungan Flow (opsional)")
         if not vps:
+            end=time.monotonic()+8
+            while time.monotonic()<end and not stats().get("status_held",False):
+                time.sleep(.1)
+            require(stats().get("status_held",False),"Status request did not enter the controlled hold")
+            shot("03-pair-busy-initial.png")
+            # Make the primary button visible before inspecting accessibility;
+            # uiautomator may take much longer than a normal network response.
+            call("shell","input","swipe","205","480","205","400","400")
             def busy_control(r):
+                if not stats().get("status_held",False):return False
+                (out/"03-pair-busy-last.xml").write_bytes(ET.tostring(r,encoding="utf-8"))
                 n=node(r,"Tunggu pemeriksaan sambungan selesai","content-desc")
-                return (stats().get("status_held",False) and n is not None
-                        and n.get("enabled")=="false")
-            wait(busy_control,"Pair button did not visibly disable during an authenticated status request",12)
-            require(stats()["pair"]==1,"Pair request while busy")
+                return n is not None and n.get("enabled")=="false"
+            r=wait(busy_control,"Pair button did not visibly disable during an authenticated status request",35)
+            n=node(r,"Tunggu pemeriksaan sambungan selesai","content-desc")
             shot("03-pair-busy-disabled.png")
+            # Real touch on the disabled control must not pair or send.
+            tap(n)
+            time.sleep(.5)
+            require(stats().get("status_held",False) and stats()["pair"]==1 and stats()["chat"]==2,
+                    "Disabled pair tap caused a request or hold expired")
             print("FLOW PASS: pairing control disabled during real held status request")
     finally:
         if not vps:fixture("/test/release-status",{})

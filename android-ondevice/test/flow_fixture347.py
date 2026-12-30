@@ -1,5 +1,5 @@
 """Disposable loopback Android Flow API fixture; no external traffic/model."""
-import argparse, json, threading, hashlib
+import argparse, json, threading, hashlib, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 TOKEN="fixture-347-device-token-synthetic"
@@ -38,9 +38,28 @@ class Handler(BaseHTTPRequestHandler):
                 hold_next_status=False
                 if held:state["status_held"]=True
             if held:
-                released=release_status.wait(timeout=12)
-                with lock:state["status_held"]=False
-                if not released:self.reply(503,{"error":"fixture hold timeout"});return
+                # Stream a bounded amount of valid JSON whitespace while
+                # the emulator inspects its UI, then the actual status.
+                # Each socket read stays below the app's normal timeout;
+                # never change production read timeouts to satisfy the test.
+                raw=json.dumps({"state":v,"runtime":state["runtime"]}).encode()
+                padding=60;sent=0
+                try:
+                    self.send_response(200);self.send_header("Content-Type","application/json")
+                    self.send_header("Content-Length",str(padding+len(raw)));self.end_headers()
+                    deadline=time.monotonic()+padding
+                    while sent<padding and time.monotonic()<deadline and not release_status.is_set():
+                        self.wfile.write(b" ");self.wfile.flush();sent+=1
+                        release_status.wait(timeout=1)
+                    if release_status.is_set():
+                        self.wfile.write(b" "*(padding-sent)+raw);self.wfile.flush()
+                    else:
+                        # Truncated response is a deliberate failure if the
+                        # test never releases; no false successful status.
+                        self.close_connection=True
+                finally:
+                    with lock:state["status_held"]=False
+                return
             self.reply(200,{"state":v,"runtime":state["runtime"]});return
         self.reply(404,{"error":"unknown"})
     def do_POST(self):
