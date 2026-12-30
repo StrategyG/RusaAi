@@ -1,0 +1,36 @@
+name: VPS A2A mandiri QC
+on:
+  push:
+    branches: ["dot/ondevice-*"]
+    paths: ["vps-a2a/**", ".github/workflows/vps-a2a-qc.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vps-a2a-loopback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Real role transport, policy, restart and artifact verification
+        run: |
+          set -euo pipefail
+          mkdir -p vps-a2a-evidence
+          python3 vps-a2a/test_vps_a2a.py | tee vps-a2a-evidence/server.log
+          python3 vps-a2a/test_client.py | tee vps-a2a-evidence/apk-client.log
+          python3 scripts/cek_rahasia.py . | tee vps-a2a-evidence/secrets.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rusaai-vps-a2a-qc
+          path: vps-a2a-evidence/
+          retention-days: 14

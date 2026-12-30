@@ -1,0 +1,34 @@
+[Unit]
+Description=RusaAi owner-operated A2A work gateway and local role agents
+After=network.target
+
+[Service]
+Type=simple
+User=rusaai-a2a
+Group=rusaai-a2a
+WorkingDirectory=/opt/rusaai
+EnvironmentFile=/etc/rusaai/a2a.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/rusaai/vps-a2a/rusa_vps_a2a.py
+StateDirectory=rusaai-a2a
+StateDirectoryMode=0700
+UMask=0077
+LimitCORE=0
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+TasksMax=80
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

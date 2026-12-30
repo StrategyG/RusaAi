@@ -1,0 +1,17 @@
+# Standalone A2A gateway only; do not overwrite an existing Flow Caddyfile.
+# Exact private VPN peer identity is a prerequisite; IP alone is not identity.
+{
+	admin off
+}
+{$RUSAAI_DOMAIN} {
+	route {
+		@a2a_owner {
+			remote_ip {$RUSAAI_A2A_VPN_IP:192.0.2.255}
+			path /.well-known/agent-card.json /a2a
+		}
+		reverse_proxy @a2a_owner 127.0.0.1:8791 {
+			header_up -X-RusaAi-Enrollment
+		}
+		respond 404
+	}
+}
