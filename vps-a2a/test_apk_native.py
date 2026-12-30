@@ -23,12 +23,12 @@ spec=importlib.util.spec_from_file_location("smoke", ROOT/"android-ondevice/test
 smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(smoke)
 node,has,center,require=smoke.node,smoke.has,smoke.center,smoke.require
 TRIAL=os.environ.get("RUSA_TRIAL")=="1"
-PKG="id.rusaai.ondevice.trial3601" if TRIAL else "id.rusaai.ondevice"
+PKG="id.rusaai.ondevice.trial361" if TRIAL else "id.rusaai.ondevice"
 APK_SHA="5171ed9587ff338217f7ecce562bb96c435f84d54aaac651265b681866578e70"
 
 def run(serial, apk, out, core=False, expected_sha=None):
-    version=75 if TRIAL else 74 if core else 70
-    version_name="3.60.1-core-trial" if TRIAL else "3.60-ondevice-core" if core else "3.56-ondevice"
+    version=76 if TRIAL else 74 if core else 70
+    version_name="3.61-core-trial" if TRIAL else "3.60-ondevice-core" if core else "3.56-ondevice"
     expected_sha=expected_sha or APK_SHA
     require((not core and expected_sha==APK_SHA) or (core and re.fullmatch(r"[a-f0-9]{64}",expected_sha)),"A pinned Core SHA is required")
     adb=["adb","-s",serial]

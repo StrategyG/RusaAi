@@ -2261,7 +2261,7 @@ public class MainActivity extends Activity {
             navLabels[i].setTypeface(act?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
         }
     }
-    private boolean marketplaceActive360(){return "Aset marketplace".equals(currentPanel);}
+    private boolean marketplaceActive360(){return "Aset marketplace".equals(currentPanel)||bisnisAktif361()||PROFIL361.equals(currentPanel)||"Brankas usaha".equals(currentPanel);}
     private void updateSecure360(){
         String draft=input==null?"":input.getText().toString();
         boolean secure=Privasi360.secureWindow(chatSementara339,terkunci330(),marketplaceActive360(),draft);
@@ -2291,6 +2291,9 @@ public class MainActivity extends Activity {
         return draft;
     }
     private void clearMarketplace360(boolean detach){
+        if(bisnisAktif361())bersihBisnis361(detach);
+        if(PROFIL361.equals(currentPanel))bersihProfil361(detach);
+        if("Brankas usaha".equals(currentPanel)&&pageBox!=null)bersihIsian361(pageBox);
         if(marketplaceConsent360!=null){
             marketplaceConsent360.dismiss();marketplaceConsent360=null;
         }
@@ -2372,6 +2375,12 @@ public class MainActivity extends Activity {
             case "Percakapan": backToMenu(); buildPercakapan(); break;
             case "Tindak lanjut": buildTindakLanjut346(); break;
             case "Aset marketplace": backToMenu(); buildMarketplace359(); break;
+            case "Analisis bisnis": backToMenu(); buildBisnis361(); break;
+            case "Akses platform": backToMenu(); buildKanal361(); break;
+            case "Profil pendaftaran": buildProfil361(); break;
+            case "Brankas usaha":
+                pageBox.addView(smallBtn("Kembali ke pendaftaran",()->bukaProfil361(null)));
+                pageBox.addView(kartuBrankas330());break;
             case "Kemampuan": pageTitle("Kemampuan RusaAi","Status implementasi, bukan sertifikasi. Fitur luar tetap opsional."); pageBox.addView(kartuFiturDots()); break;
             case "Komputer": backToMenu(); buildKomputer(); break;
             case "Sesuaikan": buildSesuaikan339(); break;
@@ -4942,7 +4951,7 @@ public class MainActivity extends Activity {
         pageBox.addView(stat341);
         LinearLayout lisensi343=card("Tentang RusaAi",
             ("id.rusaai.ondevice".equals(getPackageName())?"Versi "+Logic.VERSI
-                :"Uji 3.60.1 · Data terpisah. Jangan hapus aplikasi asal.")+" · Pemrosesan lokal · Lisensi model dan komponen.");
+                :"Uji 3.61 · Data terpisah. Jangan hapus aplikasi asal.")+" · Pemrosesan lokal · Lisensi model dan komponen.");
         Button bacaLisensi=smallBtn("Lisensi dan atribusi",()->{
             try{
                 StringBuilder isi=new StringBuilder();
@@ -6871,6 +6880,8 @@ public class MainActivity extends Activity {
         menuRow("Buat konten & dokumen","Dokumen, materi pemasaran, presentasi, dan laporan kasir dari data nyata Anda.",()->showPanel("Konten"));
         menuRow("Riset pantauan","Pantau alamat halaman atau teks pilihan Anda sendiri; hanya perubahan yang dilaporkan.",()->showPanel("Riset"));
         bagianJudul("Usaha & jadwal");
+        menuRow("Analisis bisnis","Omzet, biaya iklan dan konversi penjualan.",()->bisnisBuka361(0));
+        menuRow("Akses platform","Panduan pendaftaran dan status akun manual.",()->showPanel(KANAL361));
         menuRow("Aset marketplace","Pilot satu alur: simulasi kontribusi, prioritas aset, brief anonim lokal.",()->showPanel("Aset marketplace"));
         menuRow("Kasir","Jualan dari HP ini: produk, keranjang, bayar, laporan.",()->showPanel("Kasir"));
         menuRow("Jadwal","Pengingat dan tugas harian otomatis.",()->showPanel("Terjadwal"));
@@ -6890,6 +6901,286 @@ public class MainActivity extends Activity {
         menuRow("Sambungan (tambahan)","Lewat Colab, hanya bila Anda mau. Di HP ini tetap utama.",()->showPanel("Mode Flow"));
     }
     /** Narrow asset workflow; raw CSV never becomes a message, memory, draft or network request. */
+    // Financial input never enters Qwen, Flow, chat history, or SharedPreferences.
+    private int bisnisTab361;
+    private EditText[] bisnisFields361;
+    private TextView bisnisOutput361;
+    private boolean bisnisDemo361;
+    private boolean bisnisAktif361(){return "Analisis bisnis".equals(currentPanel);}
+    private void bersihBisnis361(boolean detach){
+        if(bisnisFields361!=null)for(EditText e:bisnisFields361)if(e!=null)e.setText("");
+        if(bisnisOutput361!=null)bisnisOutput361.setText("Data dibersihkan. Isi angka atau gunakan contoh.");
+        bisnisDemo361=false;
+        if(detach){bisnisFields361=null;bisnisOutput361=null;}
+    }
+    private void bisnisBuka361(int mode){
+        bisnisTab361=mode;
+        if(input!=null){
+            android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+            if(im!=null)im.hideSoftInputFromWindow(input.getWindowToken(),0);
+            input.clearFocus();
+        }
+        showPanel("Analisis bisnis");
+    }
+    private EditText bisnisKolom361(String label,String hint,int ix){
+        EditText e=field(hint);
+        bisnisFields361[ix]=e;
+        e.setContentDescription(label);
+        e.setSaveEnabled(false);
+        e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setRawInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        e.setTextSize(15);
+        e.setPadding(dp(10),dp(8),dp(10),dp(8));
+        e.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence x,int b,int c,int d){}
+            public void onTextChanged(CharSequence x,int b,int c,int d){}
+            public void afterTextChanged(android.text.Editable x){
+                if(bisnisOutput361!=null)bisnisOutput361.setText("Angka berubah. Ketuk Analisis untuk menghitung ulang.");
+            }
+        });
+        return e;
+    }
+    private void bisnisHitung361(){
+        if(!bisnisAktif361()||bisnisFields361==null||terkunci330()||!resumed343)return;
+        String[] n=new String[8],p=new String[8];
+        for(int i=0;i<8;i++){
+            n[i]=bisnisFields361[i].getText().toString();
+            p[i]=bisnisFields361[i+8].getText().toString();
+        }
+        try{
+            Bisnis361.Report r=Bisnis361.analyze(n,p,bisnisFields361[16].getText().toString());
+            bisnisOutput361.setText((bisnisDemo361?"Contoh simulasi · bukan data toko Anda\n\n":"")+r.show(bisnisTab361));
+        }catch(IllegalArgumentException ex){
+            bisnisOutput361.setText("Periksa data\n"+ex.getMessage());
+        }
+        android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+        if(im!=null)im.hideSoftInputFromWindow(bisnisOutput361.getWindowToken(),0);
+        pageBox.requestFocus();
+        pageScroll.post(()->{if(bisnisAktif361())pageScroll.scrollTo(0,0);});
+    }
+    private void buildBisnis361(){
+        pageTitle("Analisis bisnis","Hanya di HP ini. Angka dan hasil dihapus saat keluar. Jangan isi data pribadi.");
+        if(terkunci330()){pageBox.addView(card("Ditahan","Buka kunci terlebih dahulu."));return;}
+        bisnisFields361=new EditText[17];
+        bisnisOutput361=tv("Isi tiga angka pertama di kolom Kini atau coba contoh toko.",16,TEXT,false);
+        bisnisOutput361.setLineSpacing(dp(2),1.14f);
+        bisnisOutput361.setSaveEnabled(false);
+        bisnisOutput361.setTextIsSelectable(false);
+        LinearLayout tools=card("Fokus","Pilih sudut pandang. Rekomendasi tidak dijalankan otomatis.");
+        LinearLayout modes=new LinearLayout(this);
+        modes.setOrientation(LinearLayout.HORIZONTAL);
+        final Button[] choices=new Button[4];
+        Runnable select=()->{
+            for(int i=0;i<4;i++){
+                choices[i].setSelected(i==bisnisTab361);
+                choices[i].setTextColor(i==bisnisTab361?SURFACE:TEXT);
+                choices[i].setBackground(round(i==bisnisTab361?TEXT:SURFACE2,18,0));
+            }
+        };
+        for(int i=0;i<4;i++){
+            final int j=i;
+            Button b=smallBtn(Bisnis361.MODES[i],()->{
+                bisnisTab361=j;select.run();
+                if(bisnisFields361!=null&&!bisnisFields361[0].getText().toString().isEmpty())bisnisHitung361();
+            });
+            choices[i]=b;b.setTextSize(14);b.setPadding(dp(2),dp(8),dp(2),dp(8));
+            b.setContentDescription("Fokus "+Bisnis361.MODES[i]);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,i==2?1.45f:i==1?0.56f:1f);
+            lp.setMargins(dp(1),dp(10),dp(1),dp(8));modes.addView(b,lp);
+        }
+        select.run();tools.addView(modes);
+        tools.addView(smallBtn("Coba contoh toko",()->{
+            if(bisnisFields361==null)return;
+            for(EditText e:bisnisFields361)if(e.getText().length()>0){
+                Toast.makeText(this,"Kosongkan dulu agar data tidak tertimpa.",Toast.LENGTH_SHORT).show();return;
+            }
+            for(int i=0;i<8;i++){bisnisFields361[i].setText(Bisnis361.NOW[i]);bisnisFields361[i+8].setText(Bisnis361.BEFORE[i]);}
+            bisnisFields361[16].setText("15000000");bisnisDemo361=true;bisnisHitung361();
+        }),new LinearLayout.LayoutParams(-1,-2));
+        tools.addView(textBtn("Kosongkan angka",()->bersihBisnis361(false)),new LinearLayout.LayoutParams(-1,-2));
+        tools.addView(bisnisOutput361);pageBox.addView(tools);
+        LinearLayout form=card("Angka toko","Rupiah bulat tanpa tanda baca. Lalu boleh dikosongkan. Samakan durasi, kanal dan definisi tiap periode. Isi 0 hanya jika benar-benar nol.");
+        for(int i=0;i<8;i++){
+            if(i==0)form.addView(tv("Omzet setelah diskon dan retur. Biaya mencakup HPP, komisi dan ongkir penjual.",14,MUTED,false));
+            if(i==3)form.addView(bagianJudulTeks("Iklan · opsional"));
+            if(i==3)form.addView(tv("Bagian dari total di atas, bukan tambahan. Biaya variabel iklan tidak termasuk belanja iklan.",14,MUTED,false));
+            if(i==5)form.addView(bagianJudulTeks("Penjualan · opsional"));
+            if(i==5)form.addView(tv("Satu alur kunjungan sampai bayar. Hitung satu kali per sesi, maksimal satu pesanan per sesi.",14,MUTED,false));
+            form.addView(bagianJudulTeks(Bisnis361.FIELDS[i]));
+            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);
+            for(int k=0;k<2;k++){
+                String hint=k==0?"Kini":"Lalu";
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(0,dp(4),dp(5),dp(2));
+                row.addView(bisnisKolom361(hint+" "+Bisnis361.FIELDS[i],hint,i+8*k),lp);
+            }
+            form.addView(row);
+        }
+        form.addView(bagianJudulTeks("Target omzet · opsional"));
+        form.addView(bisnisKolom361("Target omzet","Target periode kini",16));
+        form.addView(smallBtn("Analisis",this::bisnisHitung361),new LinearLayout.LayoutParams(-1,dp(56)));
+        pageBox.addView(form);
+    }
+
+    private void bersihIsian361(android.view.View v){
+        if(v instanceof EditText)((EditText)v).setText("");
+        else if(v instanceof android.view.ViewGroup){
+            android.view.ViewGroup box=(android.view.ViewGroup)v;
+            for(int i=0;i<box.getChildCount();i++)bersihIsian361(box.getChildAt(i));
+        }
+    }
+    private EditText[] dataDaftar361;
+    private final String PROFIL361="Profil pendaftaran";
+    private Kanal361.Channel draftKanal361;
+    private boolean brankas361(){return resumed343&&akunAda330()&&dek330!=null&&!chatSementara339&&!destroyed343;}
+    private void bersihProfil361(boolean detach){
+        if(dataDaftar361!=null)for(EditText e:dataDaftar361)if(e!=null)e.setText("");
+        if(detach){dataDaftar361=null;draftKanal361=null;}
+    }
+    private void bukaProfil361(Kanal361.Channel c){
+        draftKanal361=c;
+        showPanel(PROFIL361);
+    }
+    private void buildProfil361(){
+        final Kanal361.Channel c=draftKanal361;
+        pageTitle("Profil pendaftaran","Hanya di HP. Jangan isi kata sandi, OTP, nomor identitas, rekening atau kunci API. Pakai data contoh di versi uji.");
+        pageBox.addView(textBtn("Kembali ke platform",()->showPanel(KANAL361)));
+        if(!akunAda330()||dek330==null||chatSementara339){
+            pageBox.addView(card("Brankas wajib","Buka Profil → Akun lokal & enkripsi. Buat atau buka akun lokal lebih dulu. Tidak ada penyimpanan tanpa enkripsi."));
+            pageBox.addView(smallBtn("Buka brankas",()->showPanel("Brankas usaha")));
+            return;
+        }
+        final SharedPreferences raw=getSharedPreferences("rusaai_dash",MODE_PRIVATE);
+        LinearLayout box=card(c==null?"Informasi usaha":"Draf lokal · "+c.title,
+            (c==null?"Nama dan email usaha untuk menyiapkan draf.":c.help)+" Tidak mengisi atau mengirim formulir situs. Gunakan keyboard tepercaya.");
+        final String[] labels={"Nama usaha","Email usaha","Situs usaha (opsional)"};
+        final EditText[] edits=new EditText[3];
+        dataDaftar361=edits;
+        for(int i=0;i<3;i++){
+            EditText e=field(i==2?"https://contoh.id":labels[i]);edits[i]=e;
+            e.setSaveEnabled(false);e.setFreezesText(false);e.setLongClickable(false);
+            e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|
+                (i==1?InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS:i==2?InputType.TYPE_TEXT_VARIATION_URI:0));
+            box.addView(bagianJudulTeks(labels[i]));box.addView(e);
+        }
+        TextView note=tv("Perubahan yang belum disimpan dibersihkan saat layar ditinggalkan.",15,MUTED,false);
+        box.addView(note);
+        Button read=smallBtn("Muat profil tersimpan",()->{
+            if(!brankas361()||edits!=dataDaftar361)return;
+            try{
+                if(!raw.contains(Profil361.KEY)){note.setText("Belum ada profil.");return;}
+                String[] fields=Profil361.open(dek330,raw.getString(Profil361.KEY,""));
+                for(int i=0;i<3;i++)edits[i].setText(fields[i]);
+                note.setText("Draf dimuat di HP. Tidak ada data yang dikirim.");
+            }catch(Exception ex){note.setText("Profil tidak dapat diverifikasi. Tidak ditampilkan.");}
+        });
+        box.addView(read,new LinearLayout.LayoutParams(-1,-2));
+        box.addView(smallBtn("Simpan terenkripsi",()->{
+            if(!brankas361()||edits!=dataDaftar361)return;
+            try{
+                String a=edits[0].getText().toString().trim(),b=edits[1].getText().toString().trim(),w=edits[2].getText().toString().trim();
+                if(raw.contains(Profil361.KEY))Profil361.open(dek330,raw.getString(Profil361.KEY,""));
+                String sealed=Profil361.seal(dek330,a,b,w);
+                if(!raw.edit().putString(Profil361.KEY,sealed).commit()||
+                   !java.util.Arrays.equals(new String[]{a,b,w},Profil361.open(dek330,raw.getString(Profil361.KEY,""))))
+                    throw new IllegalStateException();
+                bersihProfil361(false);note.setText("Profil terenkripsi tersimpan di HP. Tidak dikirim.");
+            }catch(IllegalArgumentException ex){note.setText("Periksa nama, email dan alamat https:// tanpa jalur. Jangan isi rahasia.");}
+            catch(Exception ex){note.setText("Penyimpanan belum terverifikasi. Tidak ada salinan teks biasa.");}
+        }),new LinearLayout.LayoutParams(-1,-2));
+        box.addView(textBtn("Hapus profil lokal",()->new AlertDialog.Builder(this)
+            .setTitle("Hapus profil pendaftaran?").setMessage("Akun platform tetap ada. Tindakan ini hanya menghapus profil usaha dari RusaAi.")
+            .setPositiveButton("Hapus",(d,z)->{
+                if(!brankas361()||edits!=dataDaftar361)return;
+                boolean ok=raw.edit().remove(Profil361.KEY).commit();bersihProfil361(false);
+                note.setText(ok?"Profil lokal dihapus.":"Penghapusan belum terverifikasi.");
+            }).setNegativeButton("Batal",null).show()),new LinearLayout.LayoutParams(-1,-2));
+        pageBox.addView(box);
+        if(c!=null&&Kanal361.plan(kanalStatus361(c)).draft){
+            if(raw.contains(Profil361.KEY)&&brankas361())read.performClick();
+            pageBox.addView(smallBtn("Lanjut ke "+c.title,()->kanalBuka361(c)));
+        }
+    }
+
+    private int kanalGroup361=0;
+    private final String KANAL361="Akses platform";
+    private int kanalStatus361(Kanal361.Channel c){
+        if(!akunAda330())return 0;
+        if(dek330==null)return -1;
+        int n=0;
+        try{n=Integer.parseInt(dashPrefs().getString("kanal361_"+c.id,"0"));}catch(RuntimeException ignored){return -1;}
+        return n>=0&&n<Kanal361.STATUS.length?n:-1;
+    }
+    private String namaStatus361(Kanal361.Channel c){
+        int n=kanalStatus361(c);
+        return n<0?"Periksa status":Kanal361.STATUS[n];
+    }
+    private boolean kanalBoleh361(Kanal361.Channel c){
+        return (KANAL361.equals(currentPanel)||(PROFIL361.equals(currentPanel)&&draftKanal361==c&&brankas361()))&&eksternalAktif353()
+            &&"boleh".equals(periksaKontrak("kirim",c.title)[0])
+            &&Kanal361.plan(kanalStatus361(c)).site
+            &&"boleh".equals(periksaKontrak("kirim",Kanal361.destination(c,kanalStatus361(c)))[0]);
+    }
+    private void kanalBuka361(Kanal361.Channel c){
+        if(!kanalBoleh361(c)){Toast.makeText(this,"Ditahan: periksa kunci, jeda, chat sementara dan izin.",Toast.LENGTH_LONG).show();return;}
+        final long epoch=flowEpoch347.get(),start=android.os.SystemClock.elapsedRealtime();
+        final int state=kanalStatus361(c);
+        final String url=Kanal361.destination(c,state);
+        if(url.isEmpty())return;
+        final Kanal361.Consent consent=new Kanal361.Consent(c,state,start,epoch);
+        new AlertDialog.Builder(this).setTitle("Buka situs resmi?")
+            .setMessage(c.title+"\n"+url+"\n\n"+Kanal361.plan(state).instruction+"\n\nPeriksa alamat sebelum login. Browser atau aplikasi resmi dapat memakai sesi Anda. RusaAi tidak mengirim angka bisnis, tidak mengambil sandi dan tidak mendaftarkan akun. Anda menangani login dan verifikasi di sana.")
+            .setNegativeButton("Batal",null)
+            .setPositiveButton("Buka situs",(d,w)->{
+                if(!consent.consume(c,kanalStatus361(c),url,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get(),kanalBoleh361(c))){
+                    Toast.makeText(this,"Izin berakhir. Buka ulang panduan.",Toast.LENGTH_SHORT).show();return;
+                }
+                try{
+                    Intent site=new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
+                    startActivity(Intent.createChooser(site,"Pilih browser tepercaya"));
+                }
+                catch(RuntimeException e){Toast.makeText(this,"Situs tidak terbuka. Periksa browser.",Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+    private void kanalDetail361(Kanal361.Channel c){
+        if(!KANAL361.equals(currentPanel)||terkunci330())return;
+        final Kanal361.Plan plan=Kanal361.plan(kanalStatus361(c));
+        AlertDialog detail=new AlertDialog.Builder(this).setTitle(c.title)
+            .setMessage(plan.instruction+"\n\n"+c.help+"\n\n"+Kanal361.guard(c.group)+"\n\nCatatan Anda: "+namaStatus361(c)
+                +".\nAPI: belum diverifikasi di RusaAi. Status manual tidak memberikan akses.")
+            .setNegativeButton(plan.draft?"Draf lokal":"Tutup",(d,w)->{if(plan.draft&&Kanal361.plan(kanalStatus361(c)).draft)bukaProfil361(c);})
+            .setNeutralButton("Status",(d,w)->new AlertDialog.Builder(this).setTitle("Catat status di HP")
+                .setItems(Kanal361.STATUS,(z,n)->{
+                    if(!KANAL361.equals(currentPanel)||terkunci330()||chatSementara339||!resumed343)return;
+                    if(!brankas361()){Toast.makeText(this,"Aktifkan akun lokal dan enkripsi terlebih dahulu.",Toast.LENGTH_LONG).show();return;}
+                    SharedPreferences.Editor edit=dashPrefs().edit();
+                    if(n==0)edit.remove("kanal361_"+c.id);else edit.putString("kanal361_"+c.id,Integer.toString(n));
+                    if(edit.commit()&&kanalStatus361(c)==n)showPanel(KANAL361);
+                    else Toast.makeText(this,"Status belum pasti tersimpan.",Toast.LENGTH_SHORT).show();
+                }).setNegativeButton("Batal",null).show())
+            .setPositiveButton(plan.site?"Situs resmi":null,(d,w)->kanalBuka361(c)).create();
+        if(detail.getWindow()!=null)detail.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        detail.show();
+    }
+    private void buildKanal361(){
+        pageTitle("Akses platform","39 panduan · 6 kelompok. Cek akun lama sebelum mendaftar. Status manual di HP, bukan koneksi API.");
+        if(terkunci330()||chatSementara339){
+            pageBox.addView(card("Ditahan","Gunakan chat biasa dan buka kunci terlebih dahulu."));return;
+        }
+        pageBox.addView(smallBtn("Profil pendaftaran",()->bukaProfil361(null)),new LinearLayout.LayoutParams(-1,-2));
+        final String[] groups=Kanal361.GROUPS;
+        pageBox.addView(smallBtn("Pilih kelompok",()->new AlertDialog.Builder(this)
+            .setTitle("Kelompok platform").setItems(groups,(d,n)->{kanalGroup361=n;showPanel(KANAL361);})
+            .setNegativeButton("Batal",null).show()),new LinearLayout.LayoutParams(-1,-2));
+        bagianJudul(groups[kanalGroup361]);
+        for(Kanal361.Channel c:Kanal361.ALL)if(c.group==kanalGroup361){
+            menuRow(c.title,namaStatus361(c),()->kanalDetail361(c));
+        }
+    }
+
     private void buildMarketplace359(){
         pageTitle("Aset marketplace","Deterministic-First · pilot lokal. Tidak terhubung ke akun marketplace.");
         if(terkunci330()){
@@ -10112,10 +10403,10 @@ public class MainActivity extends Activity {
     }
     private void showMentionPicker(){
         final String[] items={"@kerja","@analisis","@holistik","@evaluasi","@pola","@banding","@agent-orchestrator","@customer_discovery_tergerbang","@quality_control_pro",
-            "@copywriting","@template-roadmap-harian","@template-qc-produksi","@aset"};
+            "@copywriting","@template-roadmap-harian","@template-qc-produksi","@aset","@bisnis","@platform"};
         final String[] labels={"Kerja presisi — hitung, margin, FAQ tanpa model","Analisis mendalam — bukti, opsi, risiko, uji","Holistik — hubungan, hipotesis, skenario","Evaluasi — bukti, gap, kritik, prioritas","Pola data — tren, anomali, hubungan","Bandingkan pilihan — skor, gate, sensitivitas","Tugas besar — RusaAi mengerjakan berurutan",
             "Cari pelanggan yang butuh","Cek mutu produk","Tulis promosi jujur",
-            "Rencana hari ini — langsung jadi","Pemeriksaan mutu — isi kriterianya","Aset marketplace — prioritas dan brief lokal"};
+            "Rencana hari ini — langsung jadi","Pemeriksaan mutu — isi kriterianya","Aset marketplace — prioritas dan brief lokal","Analisis bisnis — BI, marketing dan sales","Platform — panduan akun dan izin"};
         new AlertDialog.Builder(this).setTitle("Pilih bantuan khusus")
             .setItems(labels,(d,which)->{
                 String cur=input.getText().toString();
@@ -11705,6 +11996,13 @@ public class MainActivity extends Activity {
      *  Lampiran teks dilampirkan (dipotong sesuai konteks). true bila tertangani. */
     private boolean dispatchPrompt(String q){
         promptUlang339="";
+        int fokusBisnis=Bisnis361.mode(q);
+        if(fokusBisnis>=0){
+            clearAttachment();bisnisBuka361(fokusBisnis);return true;
+        }
+        if(Kanal361.command(q)){
+            clearAttachment();showPanel(KANAL361);return true;
+        }
         if(perintahAdaptif356(q))return true;
         if(Privasi360.privateComposer(q)){
             // Never echo raw CSV into chat; use dedicated ephemeral field.
@@ -11867,6 +12165,8 @@ public class MainActivity extends Activity {
                 +"@chatgpt <pertanyaan> — siapkan prompt tersaring untuk "
                 +"ditempel sendiri ke ChatGPT\n"
                 +"@kerja — bantuan kerja presisi; @hitung, @margin, @faq\n"
+                +"@bisnis · @bi · @marketing · @sales — analisis angka toko lokal\n"
+                +"@platform · @registrasi — panduan akun dan izin\n"
                 +"@aset — buka panel CSV anonim dan brief marketplace lokal\n"
                 +"@adaptif — pengaturan, @adaptif <contoh tugas> — pratinjau lokal\n"
                 +"@analisis / @holistik / @evaluasi — draf terstruktur; @pola / @banding — kode deterministik\n"
@@ -11889,6 +12189,17 @@ public class MainActivity extends Activity {
     }
     private boolean tampilPresisi353(String q,Deterministik353.Result result){
         showPage("Chat");addUser(q);addAssistant(result.text);
+        // The viewport may be resized by the IME after the bubble is added.
+        final long generation=chatGenId;
+        final ScrollView area=scroll;
+        area.postOnAnimation(()->{
+            if(!destroyed343&&area==scroll&&generation==chatGenId&&"Chat".equals(currentPage)&&!flowMode){
+                area.postOnAnimation(()->{
+                    if(!destroyed343&&area==scroll&&generation==chatGenId&&"Chat".equals(currentPage)
+                       &&!flowMode&&area.getChildCount()>0)area.scrollTo(0,area.getChildAt(0).getBottom());
+                });
+            }
+        });
         setMeta(result.label()+" · tanpa model atau koneksi");
         if(!chatSementara339){saveHistory(q);catatPesanTerkirim(q);}
         clearAttachment();return true;
@@ -13008,6 +13319,8 @@ public class MainActivity extends Activity {
     }
     private EditText fieldSandi330(String hint){
         EditText e=new EditText(this);
+        e.setSaveEnabled(false);e.setContentDescription(hint);
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         e.setHint(hint); e.setHintTextColor(MUTED);
         e.setTextColor(TEXT); e.setTextSize(16);
         e.setSingleLine(true);
@@ -13345,6 +13658,7 @@ public class MainActivity extends Activity {
             .setTitle("Kode pemulihan Anda")
             .setView(box).setCancelable(false)
             .setPositiveButton("Selesai",null).create();
+        if(d.getWindow()!=null)d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         d.setOnShowListener(x->{
             Button ok=d.getButton(AlertDialog.BUTTON_POSITIVE);
             ok.setEnabled(false);
@@ -23044,7 +23358,7 @@ class Logic {
      *  rahasia), status server, dan metadata akun brankas. */
     static boolean kunciSensitif330(String key){
         if(key==null) return false;
-        if(key.startsWith("a2a_token_")||key.startsWith("mcp334_key_")
+        if(key.startsWith("kanal361_")||key.equals("profil_pendaftaran361")||key.startsWith("a2a_token_")||key.startsWith("mcp334_key_")
                 ||key.startsWith("google334_")||key.contains("_korup_"))
             return true;
         for(String k:KUNCI_SENSITIF_330) if(k.equals(key)) return true;

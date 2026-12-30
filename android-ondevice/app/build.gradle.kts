@@ -19,10 +19,10 @@ android {
         versionName = "3.60-ondevice-core"
         manifestPlaceholders["appLabel"] = "RusaAi On-Device"
         if (trial != null) {
-            applicationId = "id.rusaai.ondevice.trial3601"
-            versionCode = if (trial == "seed") 74 else 75
-            versionName = if (trial == "seed") "3.60-trial-seed" else "3.60.1-core-trial"
-            manifestPlaceholders["appLabel"] = "RusaAi Uji 3.60.1"
+            applicationId = "id.rusaai.ondevice.trial361"
+            versionCode = if (trial == "seed") 75 else 76
+            versionName = if (trial == "seed") "3.61-trial-seed" else "3.61-core-trial"
+            manifestPlaceholders["appLabel"] = "RusaAi Uji 3.61"
         }
         ndk { abiFilters += if (uiEmulator) "x86_64" else "arm64-v8a" }
     }
@@ -49,8 +49,8 @@ android {
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
-            output.versionCode.set(75)
-            output.versionName.set("3.60.1-ondevice-core")
+            output.versionCode.set(76)
+            output.versionName.set("3.61-ondevice-core")
         }
     }
     beforeVariants(selector().withBuildType("release")) {

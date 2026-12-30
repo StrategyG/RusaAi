@@ -37,7 +37,7 @@ def start(pkg):
 
 def main():
     tools=pathlib.Path(os.environ["ANDROID_HOME"])/"build-tools"/"35.0.0"
-    old,conflict,seed,trial=map(pathlib.Path,("359.apk","360.apk","seed.apk","RusaAi-3.60.1-Uji.apk"))
+    old,conflict,seed,trial=map(pathlib.Path,("359.apk","360.apk","seed.apk","RusaAi-3.61-Uji.apk"))
     testing359 = os.environ["SUITE"] == "upgrade"
     b,c,d=[inspect(tools,p) for p in (conflict,seed,trial)]
     if testing359:
@@ -46,7 +46,7 @@ def main():
     else:
         old=conflict
         check(b.code==74 and b.package==MAIN and b.signer=="533825d6f003058551240b457135af03c1a1f5be38fa3960f99fbf2c87cd5e9d", "original 3.60 verified")
-    check(gate(c,d,c.signer,True)=="TRIAL_ONLY" and (c.code,d.code)==(74,75),"one trial signer, increasing version")
+    check(gate(c,d,c.signer,True)=="TRIAL_ONLY" and (c.code,d.code)==(75,76),"one trial signer, increasing version")
     adb("wait-for-device")
     for _ in range(150):
         if adb("shell","getprop","sys.boot_completed")=="1":break
@@ -66,12 +66,12 @@ def main():
     check("Success" in adb("install","-t",str(seed)), "isolated seed installed alongside original")
     start(TRIAL)
     adb("shell","am","force-stop",TRIAL)
-    check(marker(TRIAL,"TRIAL_74")=="TRIAL_74" and marker(MAIN)=="ORIGINAL","two independent files")
-    check("Success" in adb("install","-r","-t",str(trial)),"actual signed trial update 74 -> 75")
+    check(marker(TRIAL,"TRIAL_75")=="TRIAL_75" and marker(MAIN)=="ORIGINAL","two independent files")
+    check("Success" in adb("install","-r","-t",str(trial)),"actual signed trial update 75 -> 76")
     start(TRIAL)
-    check("versionCode=75 " in adb("shell","dumpsys","package",TRIAL) and marker(TRIAL)=="TRIAL_74","updated app retained synthetic file")
+    check("versionCode=76 " in adb("shell","dumpsys","package",TRIAL) and marker(TRIAL)=="TRIAL_75","updated app retained synthetic file")
     start(MAIN)
-    check(marker(MAIN)=="ORIGINAL" and marker(TRIAL)=="TRIAL_74","both apps still open with separate data")
+    check(marker(MAIN)=="ORIGINAL" and marker(TRIAL)=="TRIAL_75","both apps still open with separate data")
     print("SAFE UPDATE PASS; no legacy migration, no owner release attestation")
 
 

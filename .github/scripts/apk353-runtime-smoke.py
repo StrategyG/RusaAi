@@ -2,10 +2,10 @@ from pathlib import Path
 import subprocess as sp, sys, time, re, xml.etree.ElementTree as ET, os, hashlib, shutil
 
 trial=os.environ.get("RUSA_TRIAL")=="1"
-pkgname="id.rusaai.ondevice.trial3601" if trial else "id.rusaai.ondevice"
+pkgname="id.rusaai.ondevice.trial361" if trial else "id.rusaai.ondevice"
 component=pkgname+"/id.rusaai.ondevice.MainActivity"
-expected_version=75 if trial else 74
-expected_name="3.60.1-core-trial" if trial else "3.60-ondevice-core"
+expected_version=76 if trial else 74
+expected_name="3.61-core-trial" if trial else "3.60-ondevice-core"
 ROOT=Path.cwd(); OUT=ROOT/"live-evidence"; OUT.mkdir(exist_ok=True)
 ADB=[shutil.which("adb") or "adb","-s","emulator-5554"]
 def adb(*a,timeout=30,binary=False,check=True):
@@ -61,7 +61,7 @@ def main():
     adb("shell","wm","density","160",check=False);adb("shell","wm","size","412x800",check=False)
     adb("shell","svc","wifi","disable",check=False);adb("shell","svc","data","disable",check=False)
     step("Installing compiled candidate APK with exact model and debug signature")
-    print(adb("install","-t",str(ROOT/("RusaAi-3.60.1-Uji.apk" if trial else "RusaAi-3.60-Core-pilot.apk")),timeout=300))
+    print(adb("install","-t",str(ROOT/("RusaAi-3.61-Uji.apk" if trial else "RusaAi-3.60-Core-pilot.apk")),timeout=300))
     pkg=adb("shell","dumpsys","package",pkgname,timeout=60)
     assert f"versionCode={expected_version} " in pkg and expected_name in pkg
     assert "primaryCpuAbi=arm64-v8a" in pkg or "arm64-v8a" in pkg

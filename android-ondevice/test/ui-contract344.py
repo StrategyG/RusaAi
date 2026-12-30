@@ -71,7 +71,7 @@ check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onb
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
 check('if (trial != null) it.enable = false' in gradle,'isolated trial must not build a release variant')
-trial_pkg="id.rusaai.ondevice.trial3601"
+trial_pkg="id.rusaai.ondevice.trial361"
 trial_xml=ET.parse(P/"app/src/trial/res/xml/shortcuts.xml").getroot()
 intents=trial_xml.findall(".//intent")
 check(len(intents)==2 and all(i.get(ns+"targetPackage")==trial_pkg and i.get(ns+"targetClass")=="id.rusaai.ondevice.MainActivity" for i in intents),"trial shortcuts stay isolated")

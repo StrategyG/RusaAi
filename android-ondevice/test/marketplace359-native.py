@@ -7,7 +7,7 @@ pixelspec=importlib.util.spec_from_file_location("pixel_qc",pathlib.Path(__file_
 pix=importlib.util.module_from_spec(pixelspec);pixelspec.loader.exec_module(pix)
 import os
 trial=os.environ.get("RUSA_TRIAL")=="1"
-PKG="id.rusaai.ondevice.trial3601" if trial else "id.rusaai.ondevice"
+PKG="id.rusaai.ondevice.trial361" if trial else "id.rusaai.ondevice"
 def run(serial,out,exact):
     adb=["adb","-s",serial];out.mkdir(parents=True,exist_ok=True)
     def call(*args,check=True,binary=False,timeout=45):
@@ -70,7 +70,7 @@ def run(serial,out,exact):
                           for f in ("rusaai_dash.xml","rusaai_ui339.xml"))
     m.require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Only disposable emulator")
     pkg=call("shell","dumpsys","package",PKG)
-    m.require(("versionCode=75 " if trial else "versionCode=74 ") in pkg and ("3.60.1-core-trial" if trial else "3.60-ondevice-core") in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    m.require(("versionCode=76 " if trial else "versionCode=74 ") in pkg and ("3.61-core-trial" if trial else "3.60-ondevice-core") in pkg and "DEBUGGABLE" in pkg,"Wrong app")
     m.require(("primaryCpuAbi=arm64-v8a" in pkg and "-ui-test" not in pkg) if exact else ("3.60-ondevice-core-ui-test" in pkg),"Wrong test APK kind")
     try:
         # Prior runtime suite left an empty ordinary chat. No user device or data.

@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 MAIN = 'id.rusaai.ondevice'
-TRIAL = MAIN + '.trial3601'
+TRIAL = MAIN + '.trial361'
 
 
 @dataclass(frozen=True)
