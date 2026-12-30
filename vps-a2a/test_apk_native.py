@@ -81,10 +81,25 @@ def run(serial, apk, out, core=False, expected_sha=None, journal_notion=False):
         r=seek(label,by,scroll);tap(visible(r,label,by))
     def fill(label,value,hide=True,scroll=True,password=False):
         r=seek(label,"text",scroll);tap(visible(r,label,"text"))
-        # adb shell input text receives one quoted argument; only synthetic ASCII.
-        call("shell","input","text",shlex.quote(value.replace(" ","%s")),timeout=90)
+        # Long synthetic text typed through real Android UI in bounded chunks:
+        # emulator input delivery can drop events for a single long command.
+        for i in range(0,len(value),80):
+            chunk=value[i:i+80]
+            call("shell","input","text",shlex.quote(chunk.replace(" ","%s")),timeout=90)
+            time.sleep(.18)
         if not password:
-            wait(lambda r:node(r,value,"text") is not None,"Exact synthetic field mismatch")
+            try:
+                wait(lambda r:any(n.get("text","")==value for n in r.iter("node")),
+                     "Exact synthetic field mismatch")
+            except smoke.Failed:
+                r=inspect()
+                # Only the synthetic non-password input, never agent credentials.
+                edits=[n.get("text","") for n in r.iter("node") if n.get("class","")=="android.widget.EditText"]
+                print("Synthetic field expected length",len(value),"actual lengths",[len(x) for x in edits],flush=True)
+                for actual in edits:
+                    mismatch=next((i for i,(a,b) in enumerate(zip(value,actual)) if a!=b),min(len(value),len(actual)))
+                    print("First differing index",mismatch,"expected",repr(value[max(0,mismatch-8):mismatch+12]),"actual",repr(actual[max(0,mismatch-8):mismatch+12]),flush=True)
+                raise
         if hide:call("shell","input","keyevent","4")
     def main_chat():
         r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Onboarding",180)
@@ -195,6 +210,7 @@ def run(serial, apk, out, core=False, expected_sha=None, journal_notion=False):
             preview=next((n.get("text","") for n in r.iter("node") if "Yang dikirim persis:" in n.get("text","")),"")
             require("Yang dikirim persis:\n" in preview and "\n\nData berlabel Privat" in preview,"Preview not readable")
             payload=preview.split("Yang dikirim persis:\n",1)[1].split("\n\nData berlabel Privat",1)[0]
+            require(payload==prompt,"Exact preview differs from synthetic input")
             expected=hashlib.sha256(payload.encode()).hexdigest()
             press("Tolak")
             require(not gw.coordinator.store.list(),"Rejected request sent")
