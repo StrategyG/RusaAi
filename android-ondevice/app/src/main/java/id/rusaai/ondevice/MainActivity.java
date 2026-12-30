@@ -1222,8 +1222,27 @@ public class MainActivity extends Activity {
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         titles.addView(sub);
         headerRow.addView(titles,new LinearLayout.LayoutParams(0,-2,1f));
+        // 3.58: session strength moves out of composer into the header.
+        modeChip=tv(Logic.labelModeRingkas343(false,kekuatan339()),13,TEXT,true);
+        TextView mode=modeChip;
+        kekuatanChip339=modeChip;
+        mode.setGravity(Gravity.CENTER);
+        mode.setBackground(ripple344(Color.TRANSPARENT,Logic.RADIUS_PIL_327,0));
+        mode.setFocusable(true);
+        mode.setPadding(dp(2),0,dp(2),0);
+        mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48));
+        mode.setSingleLine(true);
+        mode.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        mode.setContentDescription("Kekuatan jawaban lokal");
+        mode.setTooltipText("Pilih kekuatan jawaban");
+        mode.setOnClickListener(v->{
+            if(flowMode){ setMode(false);
+                Toast.makeText(this,"Mode Di HP ini. Pesan/draf Anda tetap ada.",Toast.LENGTH_LONG).show(); }
+            else dialogKekuatan339();
+        });
+        headerRow.addView(mode,new LinearLayout.LayoutParams(dp(84),dp(48)));
         TextView sesuaikan342=iconAction344(R.drawable.ui344_settings,"Buka Sesuaikan RusaAi",()->showPanel("Sesuaikan"));
-        sesuaikan342.setBackground(ripple344(SURFACE2,24,0));
+        sesuaikan342.setBackground(ripple344(Color.TRANSPARENT,24,0));
         headerRow.addView(sesuaikan342,new LinearLayout.LayoutParams(dp(48),dp(48)));
         titles.setContentDescription("Buka profil RusaAi");
         titles.setMinimumHeight(dp(48));titles.setGravity(Gravity.CENTER_VERTICAL);
@@ -1450,18 +1469,14 @@ public class MainActivity extends Activity {
         meta.setPadding(dp(16),0,dp(16),dp(4));
         root.addView(meta);
 
-        // Komposer ringkas 3.28: baris input (+ tombol kirim bulat
-        // utuh di dalam batas) lalu baris kontrol ringkas. Lebar
-        // dihitung token Logic: muat di layar sempit 360dp, chip
-        // Mode fleksibel menyusut agar tidak ada yang terpotong.
+        // 3.58: one-line composer. Only attachment/actions, input, microphone
+        // and send; advanced controls in the action sheet/header.
         LinearLayout composer=new LinearLayout(this); composerBox=composer; composer.setOrientation(LinearLayout.VERTICAL);
         composer.setBackground(round(SURFACE,Logic.RADIUS_KOMPOSER_327,BORDER));
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);
-        cp.setMargins(dp(Logic.MARGIN_KOMPOSER_328),dp(4),
-            dp(Logic.MARGIN_KOMPOSER_328),dp(8));
+        cp.setMargins(dp(12),dp(4),dp(12),dp(4));
         composer.setLayoutParams(cp);
-        composer.setPadding(dp(Logic.PADDING_KOMPOSER_328),dp(8),
-            dp(Logic.PADDING_KOMPOSER_328),dp(6));
+        composer.setPadding(dp(4),dp(4),dp(4),dp(4));
         attachBar=new LinearLayout(this); attachBar.setOrientation(LinearLayout.HORIZONTAL);
         attachBar.setGravity(Gravity.CENTER_VERTICAL); attachBar.setVisibility(View.GONE);
         attachBar.setBackground(round(SURFACE2,Logic.RADIUS_ISIAN_327,BORDER));
@@ -1499,6 +1514,8 @@ public class MainActivity extends Activity {
         LinearLayout inputRow=new LinearLayout(this);
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
         inputRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView plus=iconAction344(R.drawable.ui344_plus,"+ Lampiran/tindakan",()->menuPlus339());
+        inputRow.addView(plus,new LinearLayout.LayoutParams(dp(48),dp(48)));
         input=new EditText(this);
         input.setSaveEnabled(false); // persist only through the guarded draft path
         input.setHint("Tulis pesan…"); input.setHintTextColor(MUTED);
@@ -1509,72 +1526,6 @@ public class MainActivity extends Activity {
         input.setPadding(dp(4),dp(8),dp(4),dp(8));
         input.setContentDescription("Kotak tulis pesan");
         inputRow.addView(input,new LinearLayout.LayoutParams(0,-2,1f));
-        sendBtn=new Button(this); sendBtn.setText("\u2191"); sendBtn.setTextSize(20); sendBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        sendBtn.setTextColor(0xFFFFFFFF); sendBtn.setBackground(ripple344(ACCENT,Logic.RADIUS_PIL_327,0));
-        sendBtn.setContentDescription("Kirim");
-        sendBtn.setTooltipText("Kirim");
-        sendBtn.setMinWidth(0); sendBtn.setMinimumWidth(0);
-        sendBtn.setStateListAnimator(null);
-        sendBtn.setEnabled(false); sendBtn.setAlpha(0.4f); sendBtn.setPadding(0,0,0,0);
-        sendBtn.setOnClickListener(v->onSend());
-        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(
-            dp(Logic.TOMBOL_KIRIM_328),dp(Logic.TOMBOL_KIRIM_328));
-        sendLp.setMargins(dp(Logic.CELAH_KONTROL_328*2),0,0,0);
-        inputRow.addView(sendBtn,sendLp);
-        composer.addView(inputRow);
-        // Baris kontrol ringkas: + lampiran/tindakan, @ konteks,
-        // Mode (fleksibel), Suara. Total lebar token Logic.
-        LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(0,dp(4),0,0);
-        TextView plus=iconAction344(R.drawable.ui344_plus,"+ Lampiran/tindakan",()->menuPlus339());
-        row.addView(plus,new LinearLayout.LayoutParams(
-            dp(Logic.TOMBOL_PLUS_328),dp(48)));
-        TextView at=tv("@",19,MUTED,true); at.setGravity(Gravity.CENTER);
-        at.setContentDescription("@ Konteks: pilih bantuan khusus");
-        at.setTooltipText("@ Konteks");
-        at.setBackground(ripple344(Color.TRANSPARENT,24,0));
-        at.setFocusable(true);
-        LinearLayout.LayoutParams alp=new LinearLayout.LayoutParams(
-            dp(Logic.TOMBOL_KONTEKS_328),dp(48));
-        alp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
-        at.setLayoutParams(alp);
-        at.setOnClickListener(v->showMentionPicker());
-        row.addView(at);
-        modeChip=tv(Logic.labelModeRingkas343(false,kekuatan339()),14,TEXT,true); TextView mode=modeChip;
-        kekuatanChip339=modeChip;
-        mode.setBackground(ripple344(SURFACE2,Logic.RADIUS_PIL_327,0));
-        mode.setFocusable(true);
-        mode.setPadding(dp(8),dp(8),dp(8),dp(8));
-        mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48));
-        mode.setMinHeight(dp(48)); mode.setGravity(Gravity.CENTER);
-        mode.setSingleLine(true);
-        mode.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        mode.setContentDescription("Kekuatan jawaban lokal");
-        mode.setTooltipText("Pilih kekuatan jawaban");
-        mode.setOnClickListener(v->{
-            if(flowMode){ setMode(false);
-                Toast.makeText(this,"Mode Di HP ini. Pesan/draf Anda tetap ada.",Toast.LENGTH_LONG).show(); }
-            else dialogKekuatan339();
-        });
-        // Native 320dp QC found the wrap-content mode chip could be
-        // reported below 48dp. Use an explicit touch-height, not glyph height.
-        LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f);
-        mlp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
-        mode.setLayoutParams(mlp); row.addView(mode);
-        // Direct, one-tap launch: visible even on a 320dp chat; no implicit transfer.
-        colabQuick351=tv("Colab",13,TEXT,true);
-        colabQuick351.setGravity(Gravity.CENTER);
-        colabQuick351.setMinimumHeight(dp(48));colabQuick351.setMinimumWidth(dp(48));
-        colabQuick351.setSingleLine(true);
-        colabQuick351.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        colabQuick351.setContentDescription("Buka Colab gratis (login dan Run manual)");
-        colabQuick351.setTooltipText("Buka notebook Colab gratis · Run manual");
-        colabQuick351.setFocusable(true);
-        colabQuick351.setBackground(ripple344(Color.TRANSPARENT,24,0));
-        colabQuick351.setOnClickListener(v->bukaColabLangsung351());
-        LinearLayout.LayoutParams colabLp=new LinearLayout.LayoutParams(dp(56),dp(48));
-        colabLp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
-        row.addView(colabQuick351,colabLp);
         micBtn=new android.widget.ImageButton(this);
         micBtn.setImageResource(R.drawable.ui344_mic);
         micBtn.setImageTintList(android.content.res.ColorStateList.valueOf(TEXT));
@@ -1587,11 +1538,23 @@ public class MainActivity extends Activity {
         micBtn.setStateListAnimator(null);
         LinearLayout.LayoutParams micLp=new LinearLayout.LayoutParams(
             dp(48),dp(48));
-        micLp.setMargins(dp(Logic.CELAH_KONTROL_328),0,0,0);
+        micLp.setMargins(dp(0),0,0,0);
         micBtn.setLayoutParams(micLp);
         micBtn.setOnClickListener(v->mulaiMendengar());
-        row.addView(micBtn);
-        composer.addView(row);
+        inputRow.addView(micBtn);
+        sendBtn=new Button(this); sendBtn.setText("\u2191"); sendBtn.setTextSize(20); sendBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        sendBtn.setTextColor(0xFFFFFFFF); sendBtn.setBackground(ripple344(ACCENT,Logic.RADIUS_PIL_327,0));
+        sendBtn.setContentDescription("Kirim");
+        sendBtn.setTooltipText("Kirim");
+        sendBtn.setMinWidth(0); sendBtn.setMinimumWidth(0);
+        sendBtn.setStateListAnimator(null);
+        sendBtn.setEnabled(false); sendBtn.setAlpha(0.4f); sendBtn.setPadding(0,0,0,0);
+        sendBtn.setOnClickListener(v->onSend());
+        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(
+            dp(Logic.TOMBOL_KIRIM_328),dp(Logic.TOMBOL_KIRIM_328));
+        sendLp.setMargins(0,0,0,0);
+        inputRow.addView(sendBtn,sendLp);
+        composer.addView(inputRow);
         root.addView(composer);
         hint=tv("Menyiapkan…",16,MUTED,false);
         input.addTextChangedListener(new android.text.TextWatcher(){
@@ -1614,7 +1577,7 @@ public class MainActivity extends Activity {
 
         // Nav bawah seperti web
         LinearLayout nav=new LinearLayout(this); nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setBackgroundColor(SURFACE); nav.setPadding(0,dp(4),0,dp(4));
+        nav.setBackgroundColor(SURFACE); nav.setPadding(0,dp(2),0,dp(2));
         String[] items={"Beranda","Chat","Ingatan","Aktivitas"};
         int[] ikon={R.drawable.ui344_home,R.drawable.ui344_chat,R.drawable.ui344_memory,R.drawable.ui344_activity};
         String[] pages={"Beranda","Chat","Ingatan","Kerja"};
@@ -1622,17 +1585,17 @@ public class MainActivity extends Activity {
         for(int i=0;i<items.length;i++){
             LinearLayout it=new LinearLayout(this); it.setOrientation(LinearLayout.VERTICAL);
             it.setGravity(Gravity.CENTER);
-            TextView ic=new Ikon344(ikon[i],24,i==0?TEXT:MUTED);
+            TextView ic=new Ikon344(ikon[i],22,i==0?TEXT:MUTED);
             ic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             if(i==0) ic.setBackground(round(SURFACE,Logic.RADIUS_PIL_327,0));
-            it.addView(ic,new LinearLayout.LayoutParams(dp(56),dp(32)));
-            TextView lb=tv(items[i],12,i==0?TEXT:MUTED,i==0); lb.setGravity(Gravity.CENTER);
+            it.addView(ic,new LinearLayout.LayoutParams(dp(48),dp(26)));
+            TextView lb=tv(items[i],11,i==0?TEXT:MUTED,i==0); lb.setGravity(Gravity.CENTER);
             lb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             it.addView(lb);
             navIcons[i]=ic; navLabels[i]=lb;
             final String name=pages[i];
             it.setContentDescription("Buka "+items[i]);
-            it.setMinimumHeight(dp(56));
+            it.setMinimumHeight(dp(48));
             it.setFocusable(true);it.setBackground(ripple344(Color.TRANSPARENT,16,0));
             it.setOnClickListener(v->showPage(name));
             nav.addView(it,new LinearLayout.LayoutParams(0,-2,1f));
@@ -2307,6 +2270,7 @@ public class MainActivity extends Activity {
             progressCard.setVisibility(!flowMode&&(modelGagal||modelMemuat)?View.VISIBLE:View.GONE);
             scroll.setVisibility(View.VISIBLE);
             if(chatBar!=null) chatBar.setVisibility(View.VISIBLE);
+            if(modeChip!=null) modeChip.setVisibility(View.VISIBLE);
             refreshChatBar();
             meta.setVisibility(meta.getText().length()==0?View.GONE:View.VISIBLE);
             composerBox.setVisibility(View.VISIBLE);
@@ -2333,6 +2297,7 @@ public class MainActivity extends Activity {
         progressCard.setVisibility(View.GONE);
         scroll.setVisibility(View.GONE);
         if(chatBar!=null) chatBar.setVisibility(View.GONE);
+        if(modeChip!=null) modeChip.setVisibility(View.GONE);
         meta.setVisibility(View.GONE);
         hint.setVisibility(View.GONE);
         composerBox.setVisibility(View.GONE);
@@ -6192,27 +6157,26 @@ public class MainActivity extends Activity {
         LinearLayout welcome=new LinearLayout(this);
         welcome.setOrientation(LinearLayout.VERTICAL);
         welcome.setGravity(Gravity.CENTER_HORIZONTAL);
-        welcome.setPadding(dp(8),dp(28),dp(8),dp(24));
-        AvatarView av=buatAvatar(false,"Avatar "+namaAsisten());
-        welcome.addView(av,new LinearLayout.LayoutParams(dp(64),dp(64)));
+        // Brand avatar stays in the header, not duplicated in the empty chat.
+        welcome.setPadding(dp(12),dp(52),dp(12),dp(24));
         TextView title=tv("Ada yang bisa saya bantu?",24,TEXT,true);
         title.setGravity(Gravity.CENTER);
         title.setLetterSpacing(-0.025f);
-        title.setPadding(0,dp(16),0,0); welcome.addView(title);
-        TextView desc=tv("Ngobrol, buat rencana, atau tanyakan apa saja. Pesan diproses di HP ini.",14,MUTED,false);
+        title.setPadding(0,0,0,0); welcome.addView(title);
+        TextView desc=tv("Siap membantu. Pesan diproses di HP ini.",14,MUTED,false);
         desc.setGravity(Gravity.CENTER); desc.setLineSpacing(0,1.15f);
         desc.setPadding(dp(10),dp(6),dp(10),dp(16)); welcome.addView(desc);
         String[][] prompts={{"Buat rencana hari ini","Bantu saya membuat rencana hari ini."},
             {"Ringkas teks","Bantu saya meringkas teks yang akan saya kirim."},
             {"Belajar sesuatu","Bantu saya memahami suatu topik langkah demi langkah."}};
         for(String[] item:prompts){
-            TextView chip=tv(item[0]+"  ›",15,TEXT,true);
+            TextView chip=tv(item[0]+"  ›",15,TEXT,false);
             chip.setMinHeight(dp(48));chip.setGravity(Gravity.CENTER_VERTICAL);
             chip.setPadding(dp(16),dp(8),dp(16),dp(8));
-            chip.setBackground(ripple344(SURFACE,16,BORDER));
+            chip.setBackground(ripple344(SURFACE2,14,0));
             chip.setFocusable(true);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-            lp.setMargins(0,0,0,dp(8)); welcome.addView(chip,lp);
+            lp.setMargins(0,0,0,dp(4)); welcome.addView(chip,lp);
             chip.setContentDescription("Isi pesan contoh: "+item[0]); chip.setOnClickListener(v->fillComposer(item[1]));
         }
         sambutan343=welcome;
@@ -6243,6 +6207,19 @@ public class MainActivity extends Activity {
         chatBarJudul.setOnClickListener(v->dialogRingkasan346());
         chatBarJudul.setFocusable(true);chatBarJudul.setBackground(ripple344(Color.TRANSPARENT,12,0));
         row.addView(chatBarJudul,new LinearLayout.LayoutParams(0,dp(48),1f));
+        colabQuick351=tv("Colab",13,TEXT,true);
+        colabQuick351.setGravity(Gravity.CENTER);
+        colabQuick351.setMinimumHeight(dp(48));colabQuick351.setMinimumWidth(dp(48));
+        colabQuick351.setSingleLine(true);
+        colabQuick351.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        colabQuick351.setContentDescription("Buka Colab gratis (login dan Run manual)");
+        colabQuick351.setTooltipText("Buka notebook Colab gratis · Run manual");
+        colabQuick351.setFocusable(true);
+        colabQuick351.setBackground(ripple344(Color.TRANSPARENT,24,0));
+        colabQuick351.setOnClickListener(v->bukaColabLangsung351());
+        LinearLayout.LayoutParams colabLp=new LinearLayout.LayoutParams(dp(56),dp(48));
+        colabLp.setMargins(0,0,0,0);
+        row.addView(colabQuick351,colabLp);
         row.addView(iconAction344(R.drawable.ui344_plus,"Percakapan baru",()->percakapanBaru327()),new LinearLayout.LayoutParams(dp(48),dp(48)));
         row.addView(iconAction344(R.drawable.ui344_history,"Riwayat percakapan",()->showPanel("Percakapan")),new LinearLayout.LayoutParams(dp(48),dp(48)));
         row.addView(iconAction344(R.drawable.ui344_temporary,"Chat sementara",()->{
@@ -14411,11 +14388,11 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.57";
+    static final String VERSI="3.58";
     static final String EDISI="Core";
     static final boolean RAG_AKTIF=false;
     static final String STATUS_RAG_CORE357="RAG tidak disertakan dalam RusaAi Core. Tidak ada indeks atau pencarian bukti bersitasi RAG.";
-    static final int VERSION_CODE=71;
+    static final int VERSION_CODE=72;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));
@@ -26316,8 +26293,8 @@ class Logic {
         boolean gelap="dark".equals(normalTema339(tema))
             ||("system".equals(normalTema339(tema))&&sistemGelap);
         if(gelap) return new int[]{0xFF0D0D0D,0xFF1A1A1A,0xFF262626,
-            0xFF3A3A3A,0xFFFCFCFC,0xFFB8B8B8,0xFF1F6FAD};
-        return new int[]{0xFFFCFCFC,0xFFFFFFFF,0xFFF3F3F3,
+            0xFF3A3A3A,0xFFFCFCFC,0xFFB8B8B8,0xFF404040};
+        return new int[]{0xFFFFFFFF,0xFFFFFFFF,0xFFF3F3F3,
             0xFFE4E4E4,0xFF0D0D0D,0xFF5F5F5F,0xFF0D0D0D};
     }
     static boolean kontrasPalet339(String tema,boolean sistemGelap){

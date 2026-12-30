@@ -72,13 +72,13 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require(re.search(r"\bversionCode=71\b",pkg) is not None,"Pilot versionCode 71 not installed")
+    require(re.search(r"\bversionCode=72\b",pkg) is not None,"Pilot versionCode 72 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.57-ondevice-core-ui-test" in pkg,"Refusing non-UI-only build")
+        require("3.58-ondevice-core-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
@@ -134,7 +134,7 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         screenshot("00-before-touch-checks.png")
         (out/"ordinary-chat-hierarchy.xml").write_bytes(ET.tostring(root,encoding="utf-8"))
     controls=["Buka Sesuaikan RusaAi","Percakapan baru","Riwayat percakapan","Chat sementara",
-              "+ Lampiran/tindakan","@ Konteks: pilih bantuan khusus","Kekuatan jawaban lokal",
+              "+ Lampiran/tindakan","Kekuatan jawaban lokal",
               "Suara: tekan untuk bicara","Buka Colab gratis (login dan Run manual)","Buka Beranda","Buka Chat","Buka Ingatan","Buka Aktivitas"]
     for label in controls: touch(node(root,label),density,label)
     send=node(root,"Kirim")
@@ -142,7 +142,21 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
     a,b,c,d=bounds(send)
     require((c-a)*160/density>=47.5 and (d-b)*160/density>=47.5,"Send target below 48dp")
     require(node(root,"Buka Chat").get("selected")=="true","Chat navigation selected state missing")
+    # The composer has exactly one row; advanced choices are now one menu away.
+    same_row=[node(root,k) for k in ("+ Lampiran/tindakan","Kotak tulis pesan","Suara: tekan untuk bicara","Kirim")]
+    ys=[center(n)[1] for n in same_row];xs=[center(n)[0] for n in same_row]
+    require(max(ys)-min(ys)<=4*density/160 and xs==sorted(xs),"Composer controls not one horizontal row")
+    require(node(root,"@ Konteks: pilih bantuan khusus") is None,"Legacy second-row context shortcut still shown")
+    require(center(node(root,"Kekuatan jawaban lokal"))[1]<min(ys) and center(node(root,"Buka Colab gratis (login dan Run manual)"))[1]<min(ys),"Advanced controls did not move above composer")
     shot=screenshot("01-chat-awal.png")
+    tap(node(root,"+ Lampiran/tindakan"))
+    rr=wait_for(lambda r:node(r,"Bantuan khusus (@)",by="text") is not None,"Context action missing from plus menu")
+    tap(node(rr,"Bantuan khusus (@)",by="text"))
+    wait_for(lambda r:has(r,"Pilih bantuan khusus") and has(r,"Holistik"),"Advanced help picker missing")
+    call("shell","input","keyevent","4")
+    root=wait_for(lambda r:node(r,"Kotak tulis pesan") is not None,"Context picker back did not return to composer")
+    print("PREMIUM PASS: one-row composer, direct mode and Colab, context picker reachable")
+
     mic=node(root,"Suara: tekan untuk bicara")
     if ui_emulator:
         # A named and clickable view is insufficient if no icon is drawn.

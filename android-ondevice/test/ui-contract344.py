@@ -38,12 +38,19 @@ for mode in ('dark','light'):
         check(all(ratio(c,b)>=4.5 for b in (bg,s,s2)),mode+' text '+c+' contrast >=4.5')
     check(ratio('FFFFFF',a)>=4.5,mode+' bubble/send contrast')
 check(ratio('981B1B','F6E3E3')>=4.5,'microphone active contrast, both themes')
-# Actual control widths: 3 x 48dp plus 3 x 4dp gaps;
-# existing shared constants remain tested for legacy versions.
-check('dp(48),dp(48));\n        micLp' in src,'voice icon actual 48dp width')
+# Premium composer: three fixed 48dp controls in a single horizontal
+# row, the remaining width is the real editable field.
+check('inputRow.addView(plus,new LinearLayout.LayoutParams(dp(48),dp(48)))' in src
+      and 'inputRow.addView(micBtn)' in src and 'inputRow.addView(sendBtn,sendLp)' in src
+      and 'composer.addView(row)' not in src,'single composer action row')
 for width in (320,360,412):
-    available=width - 2*12 - 2*12 - 3*48 - 3*4
-    check(available>=96,f'composer mode width {available}dp at {width}dp (geometry, not text rendering)')
+    available=width-2*12-2*4-3*48
+    check(available>=120,f'composer edit field at least 120dp at {width}dp')
+check('headerRow.addView(mode,new LinearLayout.LayoutParams(dp(84),dp(48)))' in src
+    and 'row.addView(colabQuick351,colabLp)' in src,'mode and direct Colab moved above conversation')
+check('"Bantuan khusus (@)"' in src and 'else if(w==1) showMentionPicker()' in src,
+    'advanced context action preserved inside plus menu')
+check('it.setMinimumHeight(dp(48))' in src and 'dp(48),dp(26)' in src,'compact bottom nav touch remains 48dp')
 check('setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE' in src,'multiline keyboard input')
 check('nav.setVisibility(insets.isVisible(android.view.WindowInsets.Type.ime())?View.GONE:View.VISIBLE)' in src,'API35 keyboard hides nav')
 check('v.setMinimumWidth(dp(48));v.setMinimumHeight(dp(48))' in src,'48dp icon touch contract')
@@ -60,10 +67,10 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 71' in gradle and '3.57-ondevice-core' in gradle,'version gate')
+check('versionCode = 72' in gradle and '3.58-ondevice-core' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
-      'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
+      'headerRow.addView(mode,new LinearLayout.LayoutParams(dp(84),dp(48)))' in src,
       'strength chip explicit 48dp native touch height')
 check('micBtn=new android.widget.ImageButton(this)' in src and 'micBtn.setImageResource(R.drawable.ui344_mic)' in src and
       'micBtn.setImageTintList' in src,'native microphone drawable and tint')

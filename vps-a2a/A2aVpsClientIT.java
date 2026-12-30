@@ -26,6 +26,6 @@ public final class A2aVpsClientIT {
         ok("gagal".equals(kill[0]),"existing client kill guard");
         String[] origin=Logic.a2aKirimDanPantau(base,"https://example.com/a2a",key,payload[0],id,20,50,()->false,null);
         ok("gagal".equals(origin[0]),"foreign origin blocked before network");
-        System.out.println("RUSAAI 3.57 CORE ACTUAL A2A CLIENT "+count+"/"+count+" PASS");
+        System.out.println("RUSAAI 3.58 CORE ACTUAL A2A CLIENT "+count+"/"+count+" PASS");
     }
 }

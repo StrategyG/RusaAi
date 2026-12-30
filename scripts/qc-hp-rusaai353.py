@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run only on a dedicated test phone with a fresh RusaAi 3.57 Core pilot.
+"""Run only on a dedicated test phone with a fresh RusaAi 3.58 Core pilot.
 No install, clear data, account access, logcat upload, settings edits or network.
 User turns airplane mode on and disables WiFi before launch.
 """
@@ -24,7 +24,7 @@ def preflight(qemu,abi,bridge,plane,wifi,pkg):
     req(qemu not in ('1','true'),'BLOCKED: emulator, bukan HP fisik')
     req('arm64-v8a' in abi and bridge in ('','0','none'),'BLOCKED: bukan ARM64 native')
     req(plane=='1' and wifi=='0','BLOCKED: aktifkan mode pesawat dan matikan WiFi dulu')
-    req(re.search(r'\bversionCode=71\b',pkg) and '3.57-ondevice-core' in pkg,'BLOCKED: bukan APK 3.57 Core')
+    req(re.search(r'\bversionCode=72\b',pkg) and '3.58-ondevice-core' in pkg,'BLOCKED: bukan APK 3.58 Core')
 class Phone:
     def __init__(self,serial):self.args=['adb','-s',serial]
     def adb(self,*args,timeout=40):
@@ -102,7 +102,7 @@ def main(a):
         a.out.write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
 def self_test():
     n=0
-    pkg='versionCode=71 versionName=3.57-ondevice-core'
+    pkg='versionCode=72 versionName=3.58-ondevice-core'
     preflight('0','arm64-v8a','0','1','0',pkg);n+=1
     for fields in [('1','arm64-v8a','0','1','0',pkg),('0','x86_64','0','1','0',pkg),('0','arm64-v8a','libndk_translation.so','1','0',pkg),('0','arm64-v8a','0','0','0',pkg),('0','arm64-v8a','0','1','1',pkg),('0','arm64-v8a','0','1','0','versionCode=63')]:
         try:preflight(*fields);raise AssertionError('invalid accepted')
