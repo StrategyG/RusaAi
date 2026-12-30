@@ -88,4 +88,10 @@ check('pakaiIzin353(izin,endpoint,"POST",body353,teks)' in src,'A2A exact wire a
 check('pakaiIzin353(izin,url,"POST",body353' in src,'MCP exact wire approval at send')
 check('Izin353.sameOrigin(b,ep)' in src and 'a2aGuard353(allowed)' in src,'A2A origin + kill gate')
 check('colabQuick351.setEnabled(boleh)' in src and 'boolean boleh=bolehColabManual349()' in src,'quick Colab respects temporary/lock/busy gate')
+check('boolean enabled=!flowBusy;' in src and 'wizPrimary.setEnabled(enabled)' in src
+      and 'flowBusy=true;flowQuiet=quiet;\n        updateSendEnabled();' in src,
+      'Flow primary cannot be tapped while checking status')
+check('flowBusy=false;flowQuiet=false;flowChecked=true;updateSendEnabled()' in src
+      and 'refreshFlowPrimaryEnabled353();' in src,
+      'Flow primary is refreshed after status completion')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

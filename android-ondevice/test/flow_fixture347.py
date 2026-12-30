@@ -6,6 +6,10 @@ TOKEN="fixture-347-device-token-synthetic"
 CODE="347123"
 state={"runtime":"colab","state":"sleeping","pair":0,"status":0,"chat":0,"auth_errors":0,"health_auth":0,"force_503":False}
 lock=threading.Lock()
+# Test-only, single status hold: force the visible busy state without
+# delaying normal calls or repeating any pairing/chat request.
+hold_next_status=False
+release_status=threading.Event()
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -27,7 +31,16 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200,data);return
         if self.path=="/api/flow/status":
             if not self.authorized():return
-            with lock:state["status"]+=1;v=state["state"]
+            global hold_next_status
+            with lock:
+                state["status"]+=1;v=state["state"]
+                held=hold_next_status
+                hold_next_status=False
+                if held:state["status_held"]=True
+            if held:
+                released=release_status.wait(timeout=12)
+                with lock:state["status_held"]=False
+                if not released:self.reply(503,{"error":"fixture hold timeout"});return
             self.reply(200,{"state":v,"runtime":state["runtime"]});return
         self.reply(404,{"error":"unknown"})
     def do_POST(self):
@@ -38,6 +51,16 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/test/state":
             if data.get("state") not in ("online","sleeping"):self.reply(400,{"error":"bad state"});return
             with lock:state["state"]=data["state"]
+            self.reply(200,{"ok":True});return
+        if self.path=="/test/hold-next-status":
+            global hold_next_status
+            with lock:
+                if hold_next_status or state.get("status_held",False):
+                    self.reply(409,{"error":"already held"});return
+                release_status.clear();hold_next_status=True
+            self.reply(200,{"ok":True});return
+        if self.path=="/test/release-status":
+            release_status.set()
             self.reply(200,{"ok":True});return
         if self.path=="/test/next-503":
             with lock:state["force_503"]=True

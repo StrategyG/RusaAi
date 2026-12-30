@@ -2,6 +2,7 @@
 """UI-only Android Flow integration using only loopback fixture and synthetic data."""
 import argparse, hashlib, json, pathlib, subprocess, time, re, urllib.request
 import importlib.util
+import xml.etree.ElementTree as ET
 spec=importlib.util.spec_from_file_location("smoke",pathlib.Path(__file__).with_name("device-smoke.py"))
 smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(smoke)
 require=smoke.require;node=smoke.node;has=smoke.has;center=smoke.center
@@ -44,6 +45,8 @@ def run(serial,port,out,vps=False):
         (out/"failure.png").write_bytes(call("exec-out","screencap","-p",binary=True))
         print("Fixture counters:",stats())
         (out/"flow-keystore-diagnostics.txt").write_text(call("shell","logcat","-d","-s","RusaAiFlow:W","*:S"))
+        try:(out/"failure-hierarchy.xml").write_bytes(ET.tostring(inspect(),encoding="utf-8"))
+        except (smoke.Failed,ET.ParseError,subprocess.SubprocessError):pass
         raise smoke.Failed(label)
     def tap(n):
         x,y=center(n);call("shell","input","tap",str(x),str(y))
@@ -137,8 +140,24 @@ def run(serial,port,out,vps=False):
     wait(lambda x:node(x,"Kekuatan jawaban lokal") is not None,"Local mode missing")
     require(stats()["chat"]==2,"Local switch triggered remote chat")
     print("FLOW PASS: return to local without sending")
-    # Revoke directly via wizard; do not contact fixture after reopening without token.
-    press("+ Lampiran/tindakan","content-desc");press("Sambungan Flow (opsional)")
+    # Reopening triggers an authenticated, read-only status check. Wait
+    # for that check rather than racing a tap against the busy guard.
+    status_before_reopen=stats()["status"]
+    press("+ Lampiran/tindakan","content-desc")
+    if not vps:fixture("/test/hold-next-status",{})
+    try:
+        press("Sambungan Flow (opsional)")
+        if not vps:
+            def busy_control(r):
+                n=node(r,"Tunggu pemeriksaan sambungan selesai","content-desc")
+                return (stats().get("status_held",False) and n is not None
+                        and n.get("enabled")=="false")
+            wait(busy_control,"Pair button did not visibly disable during an authenticated status request",12)
+            require(stats()["pair"]==1,"Pair request while busy")
+            shot("03-pair-busy-disabled.png")
+            print("FLOW PASS: pairing control disabled during real held status request")
+    finally:
+        if not vps:fixture("/test/release-status",{})
     # Actual v1.10 re-pair response does not repeat device_token.
     for _ in range(3):call("shell","input","swipe","208","205","208","535","300")
     if vps:
@@ -146,8 +165,23 @@ def run(serial,port,out,vps=False):
         press("Periksa lagi",scroll=True)
         require(stats()["pair"]==1,"VPS reconnect must not create another enrollment")
     else:
-        wait(lambda x:has(x,"Sambungkan HP ini"),"Bound sleeping mode did not recover",45)
-        press("Sambungkan",scroll=True)
+        def re_pair_ready(r):
+            n=node(r,"Sambungkan","text")
+            return (stats()["status"]>status_before_reopen and has(r,"Sambungkan HP ini")
+                    and has(r,"Belum tersambung · pesan baru tidak dikirim online.")
+                    and n is not None and n.get("enabled")=="true" and n.get("clickable")=="true")
+        wait(re_pair_ready,"Authenticated sleeping status / enabled pair control missing",45)
+        # Reveal the button completely, then re-check the exact enabled control.
+        # This is one deliberate tap, never an automatic repeat of the pair POST.
+        call("shell","input","swipe","205","480","205","400","400")
+        r=wait(re_pair_ready,"Pair control no longer ready after scroll",45)
+        n=node(r,"Sambungkan","text")
+        require(stats()["pair"]==1,"Unexpected pair before explicit re-pair")
+        density=int(re.findall(r"(?:Physical|Override) density:\s*(\d+)",call("shell","wm","density"))[-1])
+        smoke.touch(n,density,"Re-pair")
+        shot("03-before-re-pair.png")
+        (out/"03-before-re-pair.xml").write_bytes(ET.tostring(r,encoding="utf-8"))
+        tap(n)
         wait(lambda x:has(x,"Kode untuk worker yang diizinkan"),"Re-pair without repeated token failed",60)
         require(stats()["pair"]==2,"Re-pair not exactly once")
     state("online")
@@ -163,7 +197,7 @@ def run(serial,port,out,vps=False):
     time.sleep(7)
     require(stats()["status"]==before,"Revoked token used after reopen")
     print("FLOW PASS: device credential revoke, no automatic status after reopening")
-    print("VPS NATIVE SMOKE: 8/8 PASS (local synthetic server, not VM live)" if vps else "FLOW NATIVE SMOKE: 8/8 PASS (local synthetic server, not Colab live)")
+    print("VPS NATIVE SMOKE: 8/8 PASS (local synthetic server, not VM live)" if vps else "FLOW NATIVE SMOKE: 9/9 PASS (local synthetic server, not Colab live)")
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--port",type=int,default=8765);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--vps",action="store_true");a=p.parse_args()
     try:run(a.serial,a.port,a.out,a.vps)

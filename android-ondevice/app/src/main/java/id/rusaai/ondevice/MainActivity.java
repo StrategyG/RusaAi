@@ -2069,6 +2069,7 @@ public class MainActivity extends Activity {
             wizCodeBox.setVisibility(hasCode&&(state==2||state==4)?View.VISIBLE:View.GONE);
             wizBtnRow.setVisibility(state==2&&hasCode?View.VISIBLE:View.GONE);
             wizPrimary.setVisibility((state==1||state==4)?View.VISIBLE:View.GONE);
+            refreshFlowPrimaryEnabled353();
             wizChat.setVisibility(state==3?View.VISIBLE:View.GONE);
             if(wizGuide!=null) wizGuide.setVisibility((state==3||state==4||flowVps348())?View.GONE:View.VISIBLE);
             if(wizCancelCode348!=null)wizCancelCode348.setVisibility(flowVps348()?View.GONE:View.VISIBLE);
@@ -10457,9 +10458,20 @@ public class MainActivity extends Activity {
             if(!flowBusy&&(!deviceToken().isEmpty()||!pendingToken347().isEmpty())) flowCheckStatus(true);
         } else { stopWizardTick(); setMeta(""); }
     }
+    /** A busy status request must never leave a tappable pairing button
+     * that silently discards the user's click. Only UI state changes here;
+     * all actual Flow action eligibility remains enforced by its handler. */
+    private void refreshFlowPrimaryEnabled353(){
+        if(wizPrimary==null)return;
+        boolean enabled=!flowBusy;
+        wizPrimary.setEnabled(enabled);
+        wizPrimary.setAlpha(enabled?1f:0.4f);
+        wizPrimary.setContentDescription(enabled?null:"Tunggu pemeriksaan sambungan selesai");
+    }
     private void updateSendEnabled(){
         refreshIndikatorKerja();
         runOnUiThread(()->{
+            refreshFlowPrimaryEnabled353();
             perbaruiTombolKirim339();
             if(colabQuick351!=null){
                 boolean boleh=bolehColabManual349();
@@ -10824,6 +10836,7 @@ public class MainActivity extends Activity {
         final String auth=usingPending?pending:active;
         if(auth.isEmpty()){flowOnline=false;wizardAwal();updateSendEnabled();return;}
         flowBusy=true;flowQuiet=quiet;
+        updateSendEnabled();
         if(!quiet)setFlowStatus("Sedang menyambung…");
         flowExec.execute(()->{
             try{
@@ -10847,7 +10860,7 @@ public class MainActivity extends Activity {
         if(flowBusy||!flowMode||!saveFlowPrefs())return;
         final FlowContext347 ctx=new FlowContext347(true);final String auth=deviceToken();
         if(!ctx.fresh()||auth.isEmpty()){wizardAwal();return;}
-        flowBusy=true;setFlowStatus("Sedang menyambung…");
+        flowBusy=true;updateSendEnabled();setFlowStatus("Sedang menyambung…");
         flowExec.execute(()->{
             try{
                 if(!ensureServerAwake(ctx))throw new IOException("Server tidak menjawab");
@@ -10891,7 +10904,7 @@ public class MainActivity extends Activity {
             String[] pm=Logic.pemulihanUntuk("terlalu-sering");wizardGagal(pm[0],pm[1],pm[2]);return;
         }
         final long winStartF=winStart;final int attemptsF=attempts;final String old=deviceToken();
-        flowBusy=true;flowPairing=true;flowOnline=false;clearPairCode();
+        flowBusy=true;flowPairing=true;flowOnline=false;updateSendEnabled();clearPairCode();
         showWizard(2,"Sedang menyambung","Menyiapkan kode pairing.");
         flowExec.execute(()->{
             try{

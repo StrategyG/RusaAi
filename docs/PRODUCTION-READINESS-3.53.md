@@ -81,3 +81,24 @@ ResourceWarning dari beberapa fixture lama belum seluruhnya dibereskan.
 
 Keputusan: **tes yang benar-benar dijalankan lulus sesuai lingkup,
 tetapi rilis produksi ditahan oleh gate yang belum dapat diuji.**
+
+## Audit lanjutan: tombol penyambungan ulang Flow
+CI tambahan [52614290969](https://github.com/StrategyG/RusaAi/actions/runs/52614290969)
+percobaan pertama: 4/5 job lulus; Flow native gagal pada re-pair.
+Enam skenario sebelumnya lulus, namun hanya satu pairing tercatat
+(setelah tap re-pair yang diharapkan), sehingga ini bukan PASS.
+Screenshot menunjukkan tombol Sambungkan di layar saat gagal. Bukti
+ini tidak membuktikan penyebab tepat; audit sumber menemukan bahwa
+tombol dapat terlihat aktif walaupun `flowBusy` membuat handler
+mengabaikan tap selama pemeriksaan status.
+
+Kandidat koreksi: tombol dinonaktifkan selama status/pair/wake berjalan
+dan diperbarui di akhir. Tidak menambah retry, tidak menghapus persetujuan,
+tidak mengubah token atau alamat. Tes native mempertahankan pemeriksaan
+satu re-pair yang eksplisit, menahan satu respons status sintetis untuk
+membuktikan tombol benar-benar nonaktif, lalu melepaskan respons,
+memeriksa status autentik, dan menguji tap tunggal setelah kontrol siap.
+Bukti lokal: fixture hold 9/9 dan kontrak UI sumber 70/70 PASS.
+**Build, runtime dan QC native kandidat koreksi masih menunggu CI.**
+APK yang dibagikan sebelumnya tidak otomatis berubah. Gate produksi
+lainnya tidak berubah; status rilis tetap NO-GO.
