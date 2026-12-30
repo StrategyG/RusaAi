@@ -14,7 +14,7 @@ def run(serial,port,out,vps=False):
     require(serial.startswith("emulator-"),"Only disposable emulator")
     require(call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1","Not an emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.53-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    require("3.54-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
     base=f"http://127.0.0.1:{port}"
     def fixture(path,body=None):
         req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={"Content-Type":"application/json"})
@@ -201,6 +201,20 @@ def run(serial,port,out,vps=False):
     state("online")
     wait(lambda x:has(x,"Siap dipakai"),"Re-pair status did not return ONLINE",65)
     print("FLOW PASS: VPS automatic reconnect without new enrollment" if vps else "FLOW PASS: v1.10 re-pair with existing endpoint-bound token")
+    # Explicit analysis gets the exact expanded wire preview; reject sends zero,
+    # approve once, and generated label is not a factual verification.
+    press("Kotak tulis pesan","content-desc")
+    call("shell","input","keyevent","123");call("shell","input","keyevent",*(["67"]*100))
+    call("shell","input","text","@analisis%sQC_FLOW_347_SYNTHETIC")
+    press("Kirim","content-desc")
+    r=wait(lambda x:has(x,"Pratinjau kiriman") and has(x,"[Analisis terstruktur 3.54]"),"Structured wire preview missing")
+    preview=next((n.get("text","") for n in r.iter("node") if "Yang dikirim persis:" in n.get("text","")),"")
+    expected=hashlib.sha256(preview.split("Yang dikirim persis:\n",1)[1].split("\n\nData berlabel Privat",1)[0].encode()).hexdigest()
+    press("Tolak");require(stats()["chat"]==2,"Rejected analysis sent")
+    press("Kirim","content-desc");press("Setujui")
+    wait(lambda x:has(x,"Draf analisis terstruktur (belum diverifikasi)") and has(x,"KESIMPULAN: belum diverifikasi"),"Structured draft label missing",60)
+    require(stats()["chat"]==3 and stats()["last_sha"]==expected,"Analysis payload differed or repeated")
+    print("FLOW PASS: structured analysis exact preview and single approved send")
     press("+ Lampiran/tindakan","content-desc")
     press("Putuskan Flow")
     press("Putuskan")
@@ -211,7 +225,7 @@ def run(serial,port,out,vps=False):
     time.sleep(7)
     require(stats()["status"]==before,"Revoked token used after reopen")
     print("FLOW PASS: device credential revoke, no automatic status after reopening")
-    print("VPS NATIVE SMOKE: 8/8 PASS (local synthetic server, not VM live)" if vps else "FLOW NATIVE SMOKE: 9/9 PASS (local synthetic server, not Colab live)")
+    print("VPS NATIVE SMOKE: 9/9 PASS (local synthetic server, not VM live)" if vps else "FLOW NATIVE SMOKE: 10/10 PASS (local synthetic server, not Colab live)")
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--port",type=int,default=8765);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--vps",action="store_true");a=p.parse_args()
     try:run(a.serial,a.port,a.out,a.vps)

@@ -41,5 +41,6 @@ jobs:
         run: |
           python3 colab/test_checkpoint352.py
           python3 colab/test_deterministic353.py
+          python3 colab/test_reasoning354.py
       - name: Native phone test parser (not a phone)
         run: python3 scripts/qc-hp-rusaai353.py --self-test

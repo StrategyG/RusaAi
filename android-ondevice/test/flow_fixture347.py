@@ -101,10 +101,12 @@ class Handler(BaseHTTPRequestHandler):
                 v=state["state"]
             if v!="online":self.reply(503,{"state":"sleeping"});return
             message=data.get("message")
-            if not isinstance(message,str) or not message.startswith("QC_FLOW_347_SYNTHETIC"):
+            analysis=isinstance(message,str) and message.startswith("[Analisis terstruktur 3.54]\n") and "@analisis QC_FLOW_347_SYNTHETIC" in message
+            if not isinstance(message,str) or not (message.startswith("QC_FLOW_347_SYNTHETIC") or analysis):
                 self.reply(400,{"error":"unexpected payload"});return
             with lock:state["last_sha"]=hashlib.sha256(message.encode()).hexdigest()
-            self.reply(200,{"reply":"FLOW_FIXTURE_OK"});return
+            answer="TUJUAN: tujuan uji\nDATA: data sintetis\nASUMSI: belum diketahui\nOPSI: dua pilihan\nRISIKO: simulasi\nUJI: periksa bukti\nKESIMPULAN: belum diverifikasi" if analysis else "FLOW_FIXTURE_OK"
+            self.reply(200,{"reply":answer});return
         if self.path=="/api/flow/wake":
             if not self.authorized():return
             self.reply(200,{"action":"notebook","notebook_url":"https://colab.research.google.com/drive/fixture"});return

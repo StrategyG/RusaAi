@@ -9,7 +9,7 @@ def run(serial,out):
         r=subprocess.run(adb+list(args),check=True,timeout=45,capture_output=True)
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
-    require("3.53-ondevice-ui-test" in call("shell","dumpsys","package","id.rusaai.ondevice"),"Wrong app")
+    require("3.54-ondevice-ui-test" in call("shell","dumpsys","package","id.rusaai.ondevice"),"Wrong app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
@@ -57,12 +57,28 @@ def run(serial,out):
     print("NATIVE 353 PASS unknown fact abstains")
     send("berapa margin toko saya","Tidak saya tebak atau kirim ke LLM","05-critical.png")
     print("NATIVE 353 PASS unstructured critical query withheld")
+    send("@analisis hitung margin","Tidak saya tebak atau kirim ke LLM","06-analysis-critical.png")
+    print("NATIVE 354 PASS critical analysis withheld")
+    # Build the exact explicit multiline decision matrix via the native composer.
+    import shlex
+    r=wait(lambda r:node(r,"Kotak tulis pesan") is not None,"decision composer")
+    tap(node(r,"Kotak tulis pesan"))
+    lines=["@banding","tujuan=pilih","kriteria=cepat:3;privasi:5","opsi=HP|4,5|lulus|bukti user","opsi=Colab|5,2|lulus|bukti user"]
+    for i,line in enumerate(lines):
+        if i:call("shell","input","keyevent","66")
+        call("shell","input","text",shlex.quote(line.replace(" ","%s")))
+    call("shell","input","keyevent","4")
+    r=wait(lambda r:node(r,"Kirim") is not None and has(r,lines[-1]),"multiline decision data")
+    tap(node(r,"Kirim"))
+    r=wait(lambda r:has(r,"HP: 37/40") and has(r,"Colab: 25/40") and has(r,"SELISIH PUNCAK: 12"),"exact decision matrix")
+    (out/"07-decision.png").write_bytes(call("exec-out","screencap","-p",binary=True))
+    print("NATIVE 354 PASS exact decision matrix and gap")
     # Fresh source-only app may have no files/ directory at all. Verify
     # run-as succeeds, then check the file's existence rather than ls folder.
     require(call("shell","run-as","id.rusaai.ondevice","pwd").strip().endswith("/id.rusaai.ondevice"),"run-as failed")
     exists=subprocess.run(adb+["shell","run-as","id.rusaai.ondevice","test","-e","files/qwen25-05b-q8.task"],capture_output=True,timeout=15)
     require(exists.returncode==1 and not exists.stderr.strip(),"Model file present or run-as error")
     print("NATIVE 353 PASS model file absent")
-    print("DETERMINISTIC NATIVE 6/6 PASS")
+    print("DETERMINISTIC NATIVE 8/8 PASS")
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--out",required=True,type=pathlib.Path);a=p.parse_args();run(a.serial,a.out)

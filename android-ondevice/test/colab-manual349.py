@@ -16,7 +16,7 @@ def run(serial,out):
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
     pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.53-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
+    require("3.54-ondevice-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
@@ -86,11 +86,11 @@ def run(serial,out):
     while time.monotonic()<deadline:
         logs=call("logcat","-d","-s","RusaAiColabFixture:I","*:S")
         evidence="\n".join(line for line in logs.splitlines()
-            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/815a297e249b8af5c853d76fda46217d12ec6056/colab/RusaAi_Gratis_Satu_Run_353.ipynb" in line)
+            if "RECEIVED https://colab.research.google.com/github/StrategyG/RusaAi/blob/c18d06fa06510de5b40f6a2a5c3fbed9c249dab1/colab/RusaAi_Gratis_Analisis_354.ipynb" in line)
         if evidence:break
         time.sleep(1)
     require(bool(evidence),"One tap did not emit the official Colab VIEW intent")
-    require(evidence.strip().endswith("RusaAi_Gratis_Satu_Run_353.ipynb"),"Unexpected data in external URL")
+    require(evidence.strip().endswith("RusaAi_Gratis_Analisis_354.ipynb"),"Unexpected data in external URL")
     require("QC_COLAB_FREE_349" not in evidence,"Draft leaked in external URL")
     (out/"one-click-intent.txt").write_text(evidence+"\n")
     restore_app()
