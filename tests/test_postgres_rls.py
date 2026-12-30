@@ -369,3 +369,55 @@ def test_task_api_enforces_tenant_policy_under_runtime_roles(monkeypatch, caplog
         ("audit-b", "worker:policy-test-worker", "task.execute", "allow"),
         ("audit-b", "worker:policy-test-worker", "task.execute", "deny"),
     }.issubset(persisted_decisions)
+
+    # Actual two-tenant rows and the real API runtime audit sink, rather than a fake queue.
+    second_task_id = str(uuid4())
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO aicode_jobs(task_id, tenant_id, payload) VALUES (%s, %s, %s::jsonb)",
+            (second_task_id, "audit-a", '{"objective":"worker-role-isolation"}'),
+        )
+        before = conn.execute(
+            "SELECT task_id, status FROM aicode_jobs WHERE task_id IN (%s, %s) ORDER BY task_id",
+            (task_id, second_task_id),
+        ).fetchall()
+
+    worker_keys = {tenant: "synthetic-worker-" + uuid4().hex for tenant in ("audit-a", "audit-b")}
+    worker_subjects = {tenant: "inference-" + uuid4().hex for tenant in worker_keys}
+    for tenant, key in worker_keys.items():
+        registry[hashlib.sha256(key.encode()).hexdigest()] = {
+            "subject": worker_subjects[tenant], "tenant_id": tenant, "roles": ["inference_worker"],
+        }
+    monkeypatch.setenv("RUSA_API_KEYS_JSON", json.dumps(registry))
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    for key in worker_keys.values():
+        headers = {"X-API-Key": key}
+        assert client.get("/v1/aicode/tasks", headers=headers).status_code == 403
+        for denied_id in (task_id, second_task_id):
+            denied_path = f"/v1/aicode/tasks/{denied_id}"
+            assert client.get(denied_path, headers=headers).status_code == 403
+            assert client.delete(denied_path, headers=headers).status_code == 403
+            assert client.post(f"{denied_path}/retry", headers=headers).status_code == 403
+        assert client.post("/v1/aicode/tasks", headers=headers, json={
+            "objective": "must never enqueue",
+            "repository": {"full_name": "StrategyG/RusaAi"},
+            "acceptance_criteria": ["denied"],
+        }).status_code == 403
+    with connect() as conn:
+        assert conn.execute(
+            "SELECT task_id, status FROM aicode_jobs WHERE task_id IN (%s, %s) ORDER BY task_id",
+            (task_id, second_task_id),
+        ).fetchall() == before
+        for tenant, subject in worker_subjects.items():
+            rows = conn.execute(
+                """SELECT tenant_id, action, decision FROM aicode_task_policy_events
+                   WHERE actor=%s""", (f"api:{subject}",),
+            ).fetchall()
+            assert len(rows) == 8
+            assert set(rows) == {
+                (tenant, "task.read", "deny"),
+                (tenant, "task.cancel", "deny"),
+                (tenant, "task.retry", "deny"),
+                (tenant, "task.create", "deny"),
+            }
+    assert not any(key in caplog.text for key in worker_keys.values())

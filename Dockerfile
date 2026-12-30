@@ -63,8 +63,8 @@ def linked_library(module, expected):
     if expected not in result.stdout:
         raise SystemExit(f"{module.__name__} is not using patched library {expected}: {result.stdout}")
 
-if expat_version != "expat_2.10.0":
-    raise SystemExit(f"Unpatched Expat runtime: {expat_version}")
+if expat_version != "expat_2.11.0" or pyexpat.EXPAT_VERSION != expat_version:
+    raise SystemExit(f"Unpatched Expat runtime: {pyexpat.EXPAT_VERSION} / {expat_version}")
 if sqlite3.sqlite_version_info < (3, 54, 1):
     raise SystemExit(f"Unpatched SQLite runtime: {sqlite3.sqlite_version}")
 linked_library(pyexpat, "/usr/local/lib/libexpat.so.1")

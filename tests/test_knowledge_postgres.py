@@ -20,6 +20,7 @@ def knowledge_store():
     embedding_migration = open("migrations/009_knowledge_embedding_384.sql", encoding="utf-8").read()
     scope_migration = open("migrations/011_rag_agent_project_scope.sql", encoding="utf-8").read()
     version_migration = open("migrations/012_rag_knowledge_version_history.sql", encoding="utf-8").read()
+    hardening_migration = open("migrations/014_rag_knowledge_tenant_fail_closed.sql", encoding="utf-8").read()
     role_name = "rusa_knowledge_test_" + uuid.uuid4().hex[:12]
     role_password = secrets.token_urlsafe(32)
 
@@ -30,6 +31,8 @@ def knowledge_store():
         admin.execute(embedding_migration)
         admin.execute(scope_migration)
         admin.execute(version_migration)
+        admin.execute(hardening_migration)
+        admin.execute(hardening_migration)  # Reapplication is safe on a disposable database.
         admin.execute(
             sql.SQL("CREATE ROLE {} LOGIN NOBYPASSRLS PASSWORD {}").format(
                 sql.Identifier(role_name),
@@ -700,3 +703,168 @@ def test_document_version_history_is_tenant_scoped(knowledge_store):
         query_embedding=_unit_vector(0),
         limit=5,
     ) == []
+
+
+RAG_TABLES = (
+    "rusa_knowledge_documents",
+    "rusa_knowledge_chunks",
+    "rusa_knowledge_document_versions",
+    "rusa_knowledge_version_chunks",
+)
+
+
+def test_rls_empty_unset_and_wrong_tenant_denied_on_all_rag_tables(knowledge_store):
+    import psycopg
+    from psycopg import sql
+
+    store, restricted_dsn = knowledge_store
+    tenants = [f"rls-t-{uuid.uuid4().hex}" for _ in range(2)]
+    documents = {}
+    for tenant in tenants:
+        documents[tenant] = store.ingest_document(
+            tenant_id=tenant, collection="security", source_uri=f"kb://{tenant}/fixture",
+            title="Synthetic tenant isolation fixture", content_hash="a" * 64,
+            metadata={}, chunks=["synthetic RLS fixture"], embeddings=[_unit_vector(0)],
+        )
+
+    with psycopg.connect(restricted_dsn) as conn:
+        queries = [
+            sql.SQL("SELECT DISTINCT tenant_id FROM public.{}").format(sql.Identifier(table))
+            for table in RAG_TABLES
+        ]
+        # Fresh session without a tenant GUC sees zero rows, including version history.
+        for query in queries:
+            assert conn.execute(query).fetchall() == []
+        for tenant in ["", "not-a-configured-tenant", *tenants]:
+            conn.execute("SELECT set_config('rusa.tenant_id', %s, true)", (tenant,))
+            for query in queries:
+                assert conn.execute(query).fetchall() == ([(tenant,)] if tenant in tenants else [])
+        # A transaction-local context must not survive commit / pooled connection reuse.
+        conn.commit()
+        assert conn.execute("SELECT current_setting('rusa.tenant_id', true)").fetchone()[0] in ("", None)
+        for query in queries:
+            assert conn.execute(query).fetchall() == []
+
+        # INSERT a valid-shaped foreign tenant document, with missing/empty/foreign context.
+        statement = """INSERT INTO public.rusa_knowledge_documents
+            (tenant_id, collection, source_uri, title, content_hash)
+            VALUES (%s, 'security', %s, 'denied fixture', %s)"""
+        for context in ("", tenants[1]):
+            conn.execute("SELECT set_config('rusa.tenant_id', %s, true)", (context,))
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                with conn.transaction():
+                    conn.execute(statement, (tenants[0], "kb://denied/" + uuid.uuid4().hex, "b" * 64))
+        # Direct object identifier requested by another tenant remains invisible.
+        conn.execute("SELECT set_config('rusa.tenant_id', %s, true)", (tenants[1],))
+        assert conn.execute(
+            "SELECT document_id FROM public.rusa_knowledge_documents WHERE document_id=%s",
+            (documents[tenants[0]],),
+        ).fetchall() == []
+
+    # A privileged migration owner bypasses RLS, but the validated CHECK constraints
+    # still forbid a blank tenant_id on each of the four tables.
+    with psycopg.connect(DSN) as admin:
+        for table in RAG_TABLES:
+            insert = sql.SQL(
+                "INSERT INTO public.{table} ({columns}) SELECT '', {source} "
+                "FROM public.{table} WHERE tenant_id=%s LIMIT 1"
+            )
+            columns = {
+                "rusa_knowledge_documents": (
+                    "document_id", "collection", "source_uri", "title", "content_hash", "metadata"
+                ),
+                "rusa_knowledge_chunks": (
+                    "chunk_id", "document_id", "collection", "chunk_index", "content", "embedding"
+                ),
+                "rusa_knowledge_document_versions": (
+                    "version_id", "document_id", "version_number", "collection",
+                    "source_uri", "title", "content_hash", "version_fingerprint"
+                ),
+                "rusa_knowledge_version_chunks": (
+                    "version_id", "chunk_index", "content", "embedding", "embedding_384"
+                ),
+            }[table]
+            query = insert.format(
+                table=sql.Identifier(table),
+                columns=sql.SQL(", ").join(map(sql.Identifier, ("tenant_id", *columns))),
+                source=sql.SQL(", ").join(map(sql.Identifier, columns)),
+            )
+            with pytest.raises(psycopg.errors.CheckViolation) as caught:
+                with admin.transaction():
+                    admin.execute(query, (tenants[0],))
+            assert caught.value.diag.constraint_name == table + "_tenant_nonempty"
+
+
+def test_readiness_rejects_legacy_or_additional_policy_and_unvalidated_constraint(knowledge_store):
+    import psycopg
+
+    store, _ = knowledge_store
+    migration = open("migrations/014_rag_knowledge_tenant_fail_closed.sql", encoding="utf-8").read()
+    with psycopg.connect(DSN, autocommit=True) as admin:
+        try:
+            admin.execute(
+                """ALTER POLICY rusa_knowledge_documents_tenant_isolation
+                   ON public.rusa_knowledge_documents
+                   USING (tenant_id = current_setting('rusa.tenant_id', true))
+                   WITH CHECK (tenant_id = current_setting('rusa.tenant_id', true))"""
+            )
+            assert store.check_ready() is False
+            admin.execute(migration)
+            assert store.check_ready() is True
+            admin.execute(
+                "CREATE POLICY qc_unexpected_policy ON public.rusa_knowledge_chunks USING (true)"
+            )
+            assert store.check_ready() is False
+        finally:
+            admin.execute("DROP POLICY IF EXISTS qc_unexpected_policy ON public.rusa_knowledge_chunks")
+            admin.execute(migration)
+        try:
+            admin.execute(
+                """ALTER TABLE public.rusa_knowledge_version_chunks
+                   DROP CONSTRAINT rusa_knowledge_version_chunks_tenant_nonempty,
+                   ADD CONSTRAINT rusa_knowledge_version_chunks_tenant_nonempty
+                   CHECK (tenant_id <> '') NOT VALID"""
+            )
+            assert store.check_ready() is False
+        finally:
+            admin.execute(migration)
+    assert store.check_ready() is True
+
+
+def test_migration_rejects_existing_blank_tenant_without_deleting_data(knowledge_store):
+    import psycopg
+
+    store, _ = knowledge_store
+    migration = open("migrations/014_rag_knowledge_tenant_fail_closed.sql", encoding="utf-8").read()
+    fixture_id = uuid.uuid4()
+    with psycopg.connect(DSN, autocommit=True) as admin:
+        try:
+            # Recreate a legacy-invalid row only in the disposable test database.
+            admin.execute(
+                """ALTER TABLE public.rusa_knowledge_documents
+                   DROP CONSTRAINT rusa_knowledge_documents_tenant_nonempty"""
+            )
+            admin.execute(
+                """INSERT INTO public.rusa_knowledge_documents
+                   (tenant_id, document_id, collection, source_uri, title, content_hash)
+                   VALUES ('', %s, 'security', %s, 'Legacy fixture', %s)""",
+                (fixture_id, f"kb://legacy-invalid/{fixture_id}", "a" * 64),
+            )
+            assert store.check_ready() is False
+            with pytest.raises(psycopg.errors.CheckViolation):
+                admin.execute(migration)
+            admin.execute("ROLLBACK")
+            assert admin.execute(
+                "SELECT tenant_id FROM public.rusa_knowledge_documents WHERE document_id=%s",
+                (fixture_id,),
+            ).fetchone() == ("",)
+            assert store.check_ready() is False
+        finally:
+            # Remove only the synthetic fixture, never real or unrelated data.
+            admin.execute("ROLLBACK")
+            admin.execute(
+                "DELETE FROM public.rusa_knowledge_documents WHERE document_id=%s AND tenant_id=''",
+                (fixture_id,),
+            )
+            admin.execute(migration)
+    assert store.check_ready() is True

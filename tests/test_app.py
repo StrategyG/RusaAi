@@ -912,3 +912,104 @@ def test_streaming_response_rebinds_durable_admission_owner_task(monkeypatch):
     assert admission.bound is True
     assert admission.released is True
 
+
+
+@pytest.fixture
+def inference_worker_credentials(monkeypatch):
+    keys = {
+        "tenant-a": "synthetic-inference-worker-a-000000000000",
+        "tenant-b": "synthetic-inference-worker-b-000000000000",
+    }
+    registry = {
+        hashlib.sha256(key.encode()).hexdigest(): {
+            "subject": f"worker-{tenant}",
+            "tenant_id": tenant,
+            "roles": ["inference_worker"],
+        }
+        for tenant, key in keys.items()
+    }
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("RUSA_AICODE_ENABLED", "true")
+    monkeypatch.setenv("RUSA_API_KEYS_JSON", json.dumps(registry))
+    monkeypatch.delenv("RUSA_API_KEYS", raising=False)
+    monkeypatch.delenv("RUSA_API_KEY", raising=False)
+    monkeypatch.setenv("RUSA_MODEL_NAME", "rusa-test")
+    monkeypatch.setattr(
+        app.state, "config",
+        SimpleNamespace(environment="production", model_name="rusa-test"),
+        raising=False,
+    )
+    # Plain object intentionally has no queue API: a denied request must never touch it.
+    monkeypatch.setattr(app.state, "queue", object(), raising=False)
+
+    events = []
+
+    class AuditSink:
+        def record(self, tenant_id, task_id, actor, action, decision):
+            events.append((tenant_id, task_id, actor, action, decision))
+
+    monkeypatch.setattr(app.state, "task_policy_audit", AuditSink(), raising=False)
+    return keys, events
+
+
+@pytest.mark.parametrize("tenant", ["tenant-a", "tenant-b"])
+def test_inference_worker_can_discover_model_and_generate(inference_worker_credentials, tenant):
+    keys, events = inference_worker_credentials
+
+    class StubProvider:
+        async def check_ready(self):
+            return True
+
+        async def complete(self, messages, **parameters):
+            assert parameters["model"] == "rusa-test"
+            return "synthetic inference response"
+
+    set_inference_provider(StubProvider())
+    try:
+        headers = {"X-API-Key": keys[tenant]}
+        models = client.get("/v1/models", headers=headers)
+        assert models.status_code == 200
+        assert models.json()["data"][0]["id"] == "rusa-test"
+        response = client.post(
+            "/v1/chat/completions",
+            headers=headers,
+            json={"model": "rusa-test", "messages": [{"role": "user", "content": "Hello"}]},
+        )
+        assert response.status_code == 200
+        assert response.json()["choices"][0]["message"]["content"] == "synthetic inference response"
+        assert events == []
+    finally:
+        set_inference_provider(None)
+
+
+@pytest.mark.parametrize("tenant", ["tenant-a", "tenant-b"])
+@pytest.mark.parametrize("method,path,action,payload", [
+    ("GET", "/v1/aicode/tasks", "task.read", None),
+    ("GET", "/v1/aicode/tasks/{task_id}", "task.read", None),
+    ("DELETE", "/v1/aicode/tasks/{task_id}", "task.cancel", None),
+    ("POST", "/v1/aicode/tasks/{task_id}/retry", "task.retry", None),
+    ("POST", "/v1/aicode/tasks", "task.create", {
+        "objective": "Must not enqueue",
+        "repository": {"full_name": "StrategyG/RusaAi"},
+        "acceptance_criteria": ["denied"],
+    }),
+    ("GET", "/v1/auth/session", None, None),
+    ("POST", "/v1/validate-task", None, {"envelope": {}}),
+])
+def test_inference_worker_denied_non_inference_routes(
+    inference_worker_credentials, tenant, method, path, action, payload
+):
+    keys, events = inference_worker_credentials
+    # Test both task IDs representing two distinct tenants; no queue lookup is permitted.
+    for task_id in (str(uuid.uuid4()), str(uuid.uuid4())):
+        url = path.format(task_id=task_id)
+        kwargs = {"json": payload} if payload is not None else {}
+        response = client.request(method, url, headers={"X-API-Key": keys[tenant]}, **kwargs)
+        assert response.status_code == 403
+        assert response.json()["detail"] == "Inference worker is not permitted on this route"
+        if action:
+            assert events[-1] == (
+                tenant, task_id if "{task_id}" in path else None,
+                f"api:worker-{tenant}", action, "deny",
+            )
+    assert len(events) == (2 if action else 0)

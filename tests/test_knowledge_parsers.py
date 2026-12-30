@@ -88,3 +88,51 @@ def test_docx_extraction_stops_at_character_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(parsers, "MAX_EXTRACTED_CHARS", 5)
     with pytest.raises(ValueError, match="2 million character limit"):
         parse_file(path)
+
+
+def test_pdf_parse_actual_pdf_with_patched_pypdf(tmp_path):
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    path = tmp_path / "synthetic.pdf"
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=300, height=200)
+    page[NameObject("/Resources")] = DictionaryObject({
+        NameObject("/Font"): DictionaryObject({
+            NameObject("/F1"): DictionaryObject({
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            })
+        })
+    })
+    stream = DecodedStreamObject()
+    stream.set_data(b"BT /F1 12 Tf 20 100 Td (RusaAi QC fixture) Tj ET")
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    with path.open("wb") as file:
+        writer.write(file)
+    assert "RusaAi QC fixture" in parse_file(path).content
+
+
+def test_pdf_limit_stops_before_reading_remaining_pages(tmp_path, monkeypatch):
+    import pypdf
+
+    path = tmp_path / "overlimit.pdf"
+    path.write_bytes(b"%PDF-test")
+    called = []
+
+    class Page:
+        def extract_text(self):
+            called.append(True)
+            return "0123456789"
+
+    class Reader:
+        def __init__(self, *args, **kwargs):
+            self.is_encrypted = False
+            self.pages = [Page(), Page(), Page()]
+
+    monkeypatch.setattr(pypdf, "PdfReader", Reader)
+    monkeypatch.setattr(parsers, "MAX_EXTRACTED_CHARS", 15)
+    with pytest.raises(ValueError, match="character limit"):
+        parse_file(path)
+    assert len(called) == 2

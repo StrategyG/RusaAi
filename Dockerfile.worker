@@ -41,7 +41,8 @@ ARG RUSA_INSTALL_RAG=0
 
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 LD_LIBRARY_PATH=/usr/local/lib RUSA_INSTALL_RAG=${RUSA_INSTALL_RAG}
-ARG DOCKER_CE_CLI_VERSION=5:29.9.3-1~debian.13~trixie
+# Docker CLI 29.10.2 contains Go 1.27.5. Do not ship the affected 29.9.3 binary.
+ARG DOCKER_CE_CLI_VERSION=5:29.10.2-1~debian.13~trixie
 
 # Install only Docker CLI (not dockerd, containerd, or runc). The worker talks
 # to the separately managed rootless daemon through the mounted Unix socket.
@@ -63,6 +64,7 @@ COPY --chown=appuser:appuser . /app
 
 RUN ldconfig && ldd /usr/local/bin/python3.12 | tee /tmp/python-ldd \
     && ! grep -q "not found" /tmp/python-ldd \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' docker-ce-cli)" ge '5:29.10.2-1~debian.13~trixie' \
     && docker --version \
     && if dpkg-query -W -f='${binary:Package}\n' | grep -Eq '^(docker.io|docker-ce|containerd|containerd.io|runc)$'; then \
          echo "Worker image must ship Docker CLI only, not a Docker daemon/runtime"; exit 1; \
@@ -85,8 +87,8 @@ def linked_library(module, expected):
     if expected not in result.stdout:
         raise SystemExit(f"{module.__name__} is not using patched library {expected}: {result.stdout}")
 
-if expat_version != "expat_2.10.0":
-    raise SystemExit(f"Unpatched Expat runtime: {expat_version}")
+if expat_version != "expat_2.11.0" or pyexpat.EXPAT_VERSION != expat_version:
+    raise SystemExit(f"Unpatched Expat runtime: {pyexpat.EXPAT_VERSION} / {expat_version}")
 if sqlite3.sqlite_version_info < (3, 54, 1):
     raise SystemExit(f"Unpatched SQLite runtime: {sqlite3.sqlite_version}")
 linked_library(pyexpat, "/usr/local/lib/libexpat.so.1")

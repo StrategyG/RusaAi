@@ -115,6 +115,42 @@ class PostgresKnowledgeStore:
         self._set_db_role(connection)
         connection.execute("SELECT set_config('rusa.tenant_id', %s, true)", (tenant_id,))
 
+    @staticmethod
+    def _tenant_policy_ready(connection: Any) -> bool:
+        """Require the exact hardened policy and validated invariant on every RAG table."""
+        policy = "(tenant_id = nullif(current_setting('rusa.tenant_id'::text, true), ''::text))"
+        constraint = "(tenant_id <> ''::text)"
+        row = connection.execute(
+            """
+            WITH expected(tablename) AS (
+                VALUES ('rusa_knowledge_documents'), ('rusa_knowledge_chunks'),
+                       ('rusa_knowledge_document_versions'), ('rusa_knowledge_version_chunks')
+            )
+            SELECT bool_and(
+                (SELECT count(*) FROM pg_policies p
+                 WHERE p.schemaname = 'public' AND p.tablename = e.tablename) = 1
+                AND EXISTS (
+                    SELECT 1 FROM pg_policies p
+                    WHERE p.schemaname = 'public' AND p.tablename = e.tablename
+                      AND p.policyname = e.tablename || '_tenant_isolation'
+                      AND p.permissive = 'PERMISSIVE' AND p.cmd = 'ALL'
+                      AND p.roles = ARRAY['public'::name]
+                      AND lower(p.qual) = %s AND lower(p.with_check) = %s
+                )
+                AND EXISTS (
+                    SELECT 1 FROM pg_constraint c
+                    WHERE c.conrelid = to_regclass('public.' || e.tablename)
+                      AND c.conname = e.tablename || '_tenant_nonempty'
+                      AND c.contype = 'c' AND c.convalidated
+                      AND pg_get_expr(c.conbin, c.conrelid) = %s
+                )
+            )
+            FROM expected e
+            """,
+            (policy, policy, constraint),
+        ).fetchone()
+        return bool(row and row[0])
+
     def check_ready(self) -> bool:
         with self._pool.connection() as connection:
             self._set_db_role(connection)
@@ -214,7 +250,7 @@ class PostgresKnowledgeStore:
                 """,
                 (f"vector({self.dimensions})", self.embedding_column),
             ).fetchone()
-        return bool(row and all(row))
+            return bool(row and all(row) and self._tenant_policy_ready(connection))
 
     def ingest_document(
         self,

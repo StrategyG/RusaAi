@@ -47,3 +47,17 @@ def test_document_version_history_migration_is_append_only_and_dimension_aware()
     assert "GRANT DELETE" not in migration
     assert "REVOKE DELETE ON public.rusa_knowledge_documents" in migration
     assert "current_version_id" in migration
+
+
+def test_tenant_fail_closed_migration_covers_all_four_existing_rag_tables():
+    migration = Path("migrations/014_rag_knowledge_tenant_fail_closed.sql").read_text(encoding="utf-8")
+    for suffix in ("documents", "chunks", "document_versions", "version_chunks"):
+        table = f"rusa_knowledge_{suffix}"
+        assert f"ALTER TABLE public.{table} FORCE ROW LEVEL SECURITY" in migration
+        assert f"CREATE POLICY {table}_tenant_isolation" in migration
+        assert f"ADD CONSTRAINT {table}_tenant_nonempty CHECK (tenant_id <> '')" in migration
+    assert migration.count("USING (tenant_id = NULLIF(current_setting('rusa.tenant_id', true), ''))") == 4
+    assert migration.count("WITH CHECK (tenant_id = NULLIF(current_setting('rusa.tenant_id', true), ''))") == 4
+    assert "BEGIN;" in migration and "COMMIT;" in migration
+    assert "HAVING count(*) <> 1" in migration
+    assert "DELETE FROM " not in migration
