@@ -34,3 +34,13 @@ def test_all_images_verify_expat_binding_and_sqlite_at_runtime(dockerfile):
     assert 'linked_library(_sqlite3, "/usr/local/lib/libsqlite3.so")' in content
     assert "sqlite3.sqlite_version_info < (3, 54, 1)" in content
     assert "expat_2.10.0" not in content
+
+
+def test_worker_uses_fixed_cli_from_signed_repo_and_enforces_minimum():
+    content = (ROOT / "Dockerfile.worker").read_text(encoding="utf-8")
+    assert "signed-by=/etc/apt/keyrings/docker.asc" in content
+    assert "ARG DOCKER_CE_CLI_VERSION=5:29.10.2-1~debian.13~trixie" in content
+    assert 'docker-ce-cli=${DOCKER_CE_CLI_VERSION}' in content
+    assert "dpkg --compare-versions" in content
+    assert "ge '5:29.10.2-1~debian.13~trixie'" in content
+    assert "Worker image must ship Docker CLI only" in content
