@@ -60,7 +60,7 @@ def run(serial, apk, out):
         if n is None:return None
         try:
             a,b,c,d=smoke.bounds(n)
-            return n if 0<=(a+c)//2<412 and 65<=(b+d)//2<777 else None
+            return n if 0<=(a+c)//2<412 and 25<=(b+d)//2<777 else None
         except smoke.Failed:return None
     def scroll_down():
         call("shell","input","swipe","205","680","205","220","350")
@@ -220,7 +220,7 @@ def run(serial, apk, out):
             print("APK → VPS A2A NATIVE 8/8 PASS",flush=True)
         except Exception:
             # Synthetic test only; never capture credential entry hierarchy.
-            try:shot("failure")
+            try:shot("failure",inspect() if gw and gw.coordinator.store.list() else None)
             except Exception:pass
             (out/"failure-state.json").write_text(json.dumps({"tasks":gw.coordinator.store.list() if gw else [],"roles":calls},indent=2))
             raise
