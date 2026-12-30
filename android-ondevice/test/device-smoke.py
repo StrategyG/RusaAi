@@ -102,11 +102,21 @@ def run(serial, out, ui_emulator=False, feature_smoke=False, exact_core=False):
                 call("shell","uiautomator","dump",path,timeout=25)
                 return xml_root(call("exec-out","cat",path))
             finally:call("shell","rm","-f",path)
+    launcher_recovered=False
     def wait_for(predicate,message,seconds=20):
+        nonlocal launcher_recovered
         end=time.monotonic()+seconds
         while time.monotonic()<end:
             try:
                 r=inspect()
+                if exact_core and has(r,"Pixel Launcher isn't responding") and not launcher_recovered:
+                    # Synthetic emulator only; observed system ANR, not RusaAi.
+                    close=node(r,"Close app",by="text")
+                    if close is not None:
+                        tap(close);launcher_recovered=True
+                        print("Recovered disposable Pixel Launcher ANR; relaunch exact app")
+                        print(call("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity",timeout=120))
+                        continue
                 if predicate(r):return r
             except (Failed,ET.ParseError,subprocess.SubprocessError):pass
             time.sleep(1)
@@ -119,12 +129,15 @@ def run(serial, out, ui_emulator=False, feature_smoke=False, exact_core=False):
         (out/name).write_bytes(data)
         return data
     out.mkdir(parents=True,exist_ok=True)
-    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    if exact_core:
+        print(call("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity",timeout=120))
+    else:
+        call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
     if ui_emulator:
         # The fresh install wizard must not obstruct normal chat.
         time.sleep(2.5)
         root=wait_for(lambda r:node(r,"Lewati",by="text") is not None or node(r,"Kotak tulis pesan") is not None,
-            "Neither first-run wizard nor chat appeared",seconds=60)
+            "Neither first-run wizard nor chat appeared",seconds=180 if exact_core else 60)
         skip=node(root,"Lewati",by="text")
         if skip is not None:tap(skip)
     root=wait_for(lambda r:has(r,"Percakapan baru") and node(r,"Kotak tulis pesan") is not None,
