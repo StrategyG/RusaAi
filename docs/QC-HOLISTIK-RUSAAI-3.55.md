@@ -86,3 +86,11 @@ CI runtime kandidat baru wajib menguji scaffold asli melalui composer,
 lalu inferensi **chat biasa** pada model terbundel dan hitungan nyata secara
 terpisah. Bukan bukti bahwa @holistik bisa diinferensi lokal atau bahwa
 kualitas semantik naik. Deadline 120 detik tetap berlaku.
+
+## QC final 3.55, 30 Desember 2026 17:22 WIB
+Source commit `123db866900bf201ce8393677dc6c1f49840f420`.
+- [Android 52728071036](https://github.com/StrategyG/RusaAi/actions/runs/52728071036) **5/5 PASS** setelah satu rerun Flow terarah. Attempt pertama Flow initial UI gagal akibat overlay sistem Pixel Launcher ANR sebelum request (pair/chat/status nol), artifact 18230043964. Attempt kedua Flow **11/11**, VPS **10/10**, Colab manual **6/6**, deterministic native **11/11**; fixture/emulator, bukan VPS/Drive/Colab nyata.
+- [Preflight 52728071017](https://github.com/StrategyG/RusaAi/actions/runs/52728071017): PASS. JVM pola/holistik 255/255 dan kontrak UI source 80/80.
+- [APK runtime 52728070992](https://github.com/StrategyG/RusaAi/actions/runs/52728070992): PASS. Android 15 native bridge ARM64 (bukan HP fisik), install versionCode 69, scaffold lokal deterministik, inferensi **chat biasa** pada model asli, dua hitungan 14 dan 5. Tidak mengklaim inferensi holistik lokal berhasil; jalur kompleks lokal kini scaffold setelah dua timeout yang tercatat.
+- Model-bundled debug pilot artifact 18231596647; GitHub ZIP SHA-256 `1bdf1e57d32c49eda5596288080358abcd60fc9b9fb88afab556ea74408c190b`, APK SHA-256 log `4aa9b2d96bd433da9708a12ad50b5c8312924525a1e90aeff7c4dcda5956757d`.
+- GO untuk pilot terisolasi sesuai lingkup. NO-GO rilis publik; HP fisik, signing, RAG resmi, pemulihan Drive dan integrasi eksternal nyata, mutu semantik masih belum verifikasi.
