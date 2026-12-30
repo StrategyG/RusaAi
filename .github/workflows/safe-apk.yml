@@ -1,0 +1,165 @@
+name: Core isolated upgrade and APK regression
+on:
+  push:
+    branches: ["dot/ondevice-safe-update-3601"]
+    paths: ["android-ondevice/**", "vps-a2a/test_apk_native.py", ".github/workflows/safe-apk.yml", ".github/scripts/apk353-runtime-smoke.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  RUSA_TRIAL: "1"
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      apk_sha: ${{ steps.apps.outputs.apk_sha }}
+      seed_sha: ${{ steps.apps.outputs.seed_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+          cache-read-only: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52799685971
+          name: rusaai-3.60-core-debug-pilot-model
+          path: original
+      - name: Build isolated debug pair, same runner and same throwaway certificate
+        id: apps
+        run: |
+          set -euo pipefail
+          echo '2fe99914ddd8930a4fce4543e5ab9953df283452c6a1849f0c8d190107f09320  original/RusaAi-3.60-Core-pilot.apk' | sha256sum -c -
+          mkdir -p android-ondevice/app/src/main/assets pilot
+          unzip -p original/RusaAi-3.60-Core-pilot.apk assets/qwen25-05b-q8.task > android-ondevice/app/src/main/assets/qwen25-05b-q8.task
+          echo 'e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2  android-ondevice/app/src/main/assets/qwen25-05b-q8.task' | sha256sum -c -
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          python3 android-ondevice/test/test_upgrade_guard.py
+          (cd android-ondevice && bash test/run-jvm.sh --verify-assets && gradle -PrusaaiTrial=seed :app:assembleDebug)
+          cp android-ondevice/app/build/outputs/apk/debug/app-debug.apk pilot/seed.apk
+          (cd android-ondevice && gradle -PrusaaiTrial=candidate :app:assembleDebug)
+          cp android-ondevice/app/build/outputs/apk/debug/app-debug.apk pilot/RusaAi-3.60.1-Uji.apk
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          for f in pilot/*.apk; do
+            "$bt/apksigner" verify --verbose --print-certs "$f"
+            "$bt/zipalign" -P 16 -c 4 "$f"
+            "$bt/aapt" dump badging "$f" | grep "^package: name='id.rusaai.ondevice.trial3601'"
+            python3 android-ondevice/test/verify-core-apk.py "$f"
+          done
+          sha256sum pilot/*.apk
+          echo "apk_sha=$(sha256sum pilot/RusaAi-3.60.1-Uji.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "seed_sha=$(sha256sum pilot/seed.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RusaAi-3.60.1-Uji
+          path: pilot/RusaAi-3.60.1-Uji.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-baseline-do-not-distribute
+          path: pilot/seed.apk
+          if-no-files-found: error
+          retention-days: 1
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [upgrade, runtime, a2a]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: RusaAi-3.60.1-Uji
+          path: pilot
+      - uses: actions/download-artifact@v4
+        if: matrix.suite == 'upgrade'
+        with:
+          name: synthetic-baseline-do-not-distribute
+          path: pilot
+      - uses: actions/download-artifact@v4
+        if: matrix.suite == 'upgrade'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52795163101
+          name: rusaai-3.59-core-debug-pilot-model
+          path: pilot
+      - uses: actions/download-artifact@v4
+        if: matrix.suite == 'upgrade'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52799685971
+          name: rusaai-3.60-core-debug-pilot-model
+          path: pilot
+      - name: Prepare Android 15 emulator and validate APK hash
+        env:
+          APK_SHA: ${{ needs.build.outputs.apk_sha }}
+        run: |
+          set -euo pipefail
+          echo "$APK_SHA  pilot/RusaAi-3.60.1-Uji.apk" | sha256sum -c -
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          test -c /dev/kvm
+          if ! { test -r /dev/kvm && test -w /dev/kvm; }; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          test -r /dev/kvm && test -w /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/a2a-core" ANDROID_AVD_HOME="$RUNNER_TEMP/a2a-core/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --name rusa_core --package "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/rusa_core.avd" --force
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+      - name: Run actual APK on disposable emulator
+        env:
+          SUITE: ${{ matrix.suite }}
+          APK_SHA: ${{ needs.build.outputs.apk_sha }}
+          SEED_SHA: ${{ needs.build.outputs.seed_sha }}
+        run: |
+          set -euo pipefail
+          cd pilot
+          mkdir -p live-evidence
+          adb start-server
+          emulator -avd rusa_core -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -memory 4096 -cores 2 >live-evidence/emulator.log 2>&1 &
+          EMU_PID=$!
+          trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
+          case "$SUITE" in
+            upgrade)
+              mv RusaAi-3.59-Core-pilot.apk 359.apk
+              mv RusaAi-3.60-Core-pilot.apk 360.apk
+              echo '1a6a8a3b610b4ade5e208dfd57721d01f2692ba8b00adf997b416d18d6d33020  359.apk' | sha256sum -c -
+              echo '2fe99914ddd8930a4fce4543e5ab9953df283452c6a1849f0c8d190107f09320  360.apk' | sha256sum -c -
+              echo "$SEED_SHA  seed.apk" | sha256sum -c -
+              python3 -u ../android-ondevice/test/upgrade_emulator.py | tee live-evidence/upgrade.log ;;
+            runtime)
+              python3 -u ../.github/scripts/apk353-runtime-smoke.py | tee live-evidence/runtime-test.log
+              python3 -u ../android-ondevice/test/marketplace359-native.py --serial emulator-5554 --exact --out live-evidence/marketplace359 | tee live-evidence/marketplace359.log ;;
+            a2a)
+              python3 -u ../vps-a2a/test_apk_native.py --serial emulator-5554 --apk RusaAi-3.60.1-Uji.apk --out live-evidence --core --expected-sha "$APK_SHA" | tee live-evidence/test.log ;;
+            *) exit 2 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-3601-${{ matrix.suite }}
+          path: pilot/live-evidence/
+          if-no-files-found: warn
+          retention-days: 14

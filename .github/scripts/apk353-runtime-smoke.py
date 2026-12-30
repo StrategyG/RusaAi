@@ -1,6 +1,11 @@
 from pathlib import Path
 import subprocess as sp, sys, time, re, xml.etree.ElementTree as ET, os, hashlib, shutil
 
+trial=os.environ.get("RUSA_TRIAL")=="1"
+pkgname="id.rusaai.ondevice.trial3601" if trial else "id.rusaai.ondevice"
+component=pkgname+"/id.rusaai.ondevice.MainActivity"
+expected_version=75 if trial else 74
+expected_name="3.60.1-core-trial" if trial else "3.60-ondevice-core"
 ROOT=Path.cwd(); OUT=ROOT/"live-evidence"; OUT.mkdir(exist_ok=True)
 ADB=[shutil.which("adb") or "adb","-s","emulator-5554"]
 def adb(*a,timeout=30,binary=False,check=True):
@@ -56,12 +61,12 @@ def main():
     adb("shell","wm","density","160",check=False);adb("shell","wm","size","412x800",check=False)
     adb("shell","svc","wifi","disable",check=False);adb("shell","svc","data","disable",check=False)
     step("Installing compiled candidate APK with exact model and debug signature")
-    print(adb("install","-t",str(ROOT/"RusaAi-3.60-Core-pilot.apk"),timeout=300))
-    pkg=adb("shell","dumpsys","package","id.rusaai.ondevice",timeout=60)
-    assert "versionCode=74" in pkg and "3.60-ondevice-core" in pkg
+    print(adb("install","-t",str(ROOT/("RusaAi-3.60.1-Uji.apk" if trial else "RusaAi-3.60-Core-pilot.apk")),timeout=300))
+    pkg=adb("shell","dumpsys","package",pkgname,timeout=60)
+    assert f"versionCode={expected_version} " in pkg and expected_name in pkg
     assert "primaryCpuAbi=arm64-v8a" in pkg or "arm64-v8a" in pkg
-    step("APK INSTALL PASS versionCode 74, ARM64")
-    print(adb("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity",timeout=180))
+    step(f"APK INSTALL PASS versionCode {expected_version}, ARM64")
+    print(adb("shell","am","start","-W","-n",component,timeout=180))
     r=wait(lambda:(lambda r:r if node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None else None)(root()),300,"onboarding/chat screen")
     shot("01-initial",r); skip=node(r,"Lewati","text")
     if skip is not None:tap(skip)
@@ -99,12 +104,12 @@ def main():
     tap(node(r,"Kirim"))
     step("Sent synthetic ordinary free-language prompt to local app, no Flow")
     def ready():
-        output=adb("shell","run-as","id.rusaai.ondevice","ls","-l","files/qwen25-05b-q8.task",timeout=20,check=False)
+        output=adb("shell","run-as",pkgname,"ls","-l","files/qwen25-05b-q8.task",timeout=20,check=False)
         return "546660344" in output
     wait(ready,240,"model copied into private app files")
     step("On-device bundled model extracted, correct size 546660344")
     def answer():
-        if not adb('shell','pidof','id.rusaai.ondevice',timeout=15,check=False).strip():
+        if not adb('shell','pidof',pkgname,timeout=15,check=False).strip():
             raise AssertionError('APK process died during native inference; crash log captured')
         r=root()
         txt=text(r)
@@ -125,7 +130,7 @@ def main():
     r=wait(lambda:(lambda r:r if "Preferensi disimpan lokal" in text(r) else None)(root()),45,"feedback persisted")
     shot("03a-adaptive-feedback",r)
     # Disposable test account uses plain private preferences; verify exact bounded encoded state.
-    xml=adb("shell","run-as","id.rusaai.ondevice","cat","shared_prefs/rusaai_dash.xml",timeout=30)
+    xml=adb("shell","run-as",pkgname,"cat","shared_prefs/rusaai_dash.xml",timeout=30)
     prefs=ET.fromstring(xml)
     state=next((v.text for v in prefs if v.attrib.get("name")=="adaptif356"),None)
     assert state=="1|1|0|0|0|0|-1|0",repr(state)
@@ -137,7 +142,7 @@ def main():
     tap(node(r,"Kirim"))
     step("Second turn submitted")
     def answer2():
-        if not adb('shell','pidof','id.rusaai.ondevice',timeout=15,check=False).strip():
+        if not adb('shell','pidof',pkgname,timeout=15,check=False).strip():
             raise AssertionError("APK process died")
         rr=root(); tt=text(rr)
         if "Hasil kode deterministik: 5" in tt and "ditambah" in tt:

@@ -6840,7 +6840,7 @@ public class MainActivity extends Activity {
                     new java.io.FileOutputStream(f)){
                 out.write(zip);
             }
-            Uri uri=Uri.parse("content://id.rusaai.ondevice.paket/"+nama);
+            Uri uri=Uri.parse("content://"+getPackageName()+".paket/"+nama);
             Intent i=new Intent(Intent.ACTION_SEND);
             i.setType("application/zip");
             i.putExtra(Intent.EXTRA_STREAM,uri);
@@ -8559,6 +8559,10 @@ public class MainActivity extends Activity {
         TextView gOut=resultView(); g.addView(gOut);
         g.addView(smallBtn(adaToken?"Hubungkan ulang Google"
                 :"Hubungkan akun Google",()->{
+            if(!"id.rusaai.ondevice".equals(getPackageName())){
+                gOut.setText("Login Google tidak tersedia pada aplikasi uji terpisah.");
+                return;
+            }
             java.util.List<String> dipilih=new java.util.ArrayList<>();
             String[][] scopes=Logic.googleScope334();
             for(int i=0;i<kotakScope.size();i++)
@@ -9879,8 +9883,10 @@ public class MainActivity extends Activity {
             if(!r[5].isEmpty()) ubah.put("endpoint",r[5]);
             if(ok){
                 ubah.put("terakhir_ok",Logic.nowStr());
-                ubah.put("status","tersambung — tugas terakhir selesai");
-                putPustaka("Agent luar",nama,pesan,"Dilaksanakan","Agent luar menyelesaikan tugas; respons nyata diterima.");
+                boolean rencana=teks!=null && teks.trim().startsWith("@proyek ");
+                ubah.put("status",rencana?"tersambung — rencana diterima":"tersambung — tugas terakhir selesai");
+                putPustaka("Agent luar",nama,pesan,rencana?"Disiapkan":"Dilaksanakan",
+                    rencana?"Rencana diterima. Proyek belum dijalankan.":"Agent luar menyelesaikan tugas; respons nyata diterima.");
             }
             auditHasil(auditId,ok
                 ?"Terkirim ke agent "+nama+" dan tugas selesai"
@@ -12607,6 +12613,7 @@ public class MainActivity extends Activity {
                     .setTitle("Ambil data RusaAi")
                     .setMessage("File valid: "+totalF+" item dari "+data.size()+" bagian.\n\n"
                         +(totalF==0?"Peringatan: file berisi 0 item — Timpa dinonaktifkan agar data Anda tidak terhapus kosong.\n\n":"")
+                        +"Ini bukan cadangan lengkap. Jangan hapus aplikasi asal.\n\n"
                         +"Gabung: tambah item yang belum ada, data sekarang dipertahankan.\n"
                         +"Timpa: ganti semua bagian itu dengan isi file.")
                     .setPositiveButton("Gabung",(d,w)->applyImport(data,false))
@@ -12630,7 +12637,10 @@ public class MainActivity extends Activity {
             java.util.Map<String,String> merged=Logic.mergeSections(rawSections(),data,timpa);
             SharedPreferences.Editor ed=dashPrefs().edit();
             for(java.util.Map.Entry<String,String> e:merged.entrySet()) ed.putString(e.getKey(),e.getValue());
-            ed.commit();
+            if(!ed.commit()){
+                Toast.makeText(this,"Data belum pasti tersimpan. Jangan hapus aplikasi asal atau file sumber.",Toast.LENGTH_LONG).show();
+                return;
+            }
             // Alarm hantu: batalkan id lama yang hilang/jeda sesudah impor.
             java.util.Set<Long> jadwalBaruAktif=new java.util.HashSet<>();
             JSONArray jl1=loadArr("jadwal");

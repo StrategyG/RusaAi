@@ -2,6 +2,9 @@ plugins { id("com.android.application") }
 val signingNames = listOf("RUSAAI_KEYSTORE", "RUSAAI_STORE_PASSWORD", "RUSAAI_KEY_ALIAS", "RUSAAI_KEY_PASSWORD", "RUSAAI_RELEASE_CERT_SHA256")
 val uiEmulator = providers.gradleProperty("rusaaiUiEmulator").orNull == "true"
 val releaseSigningReady = signingNames.all { !System.getenv(it).isNullOrBlank() }
+// An isolated, disposable Core trial, never a substitute for an owner-signed update.
+val trial = providers.gradleProperty("rusaaiTrial").orNull
+require(trial == null || (trial in setOf("seed", "candidate") && !uiEmulator))
 android {
     namespace = "id.rusaai.ondevice"
     compileSdk = 35
@@ -12,8 +15,16 @@ android {
         targetSdk = 35
         versionCode = 74
         versionName = "3.60-ondevice-core"
+        manifestPlaceholders["appLabel"] = "RusaAi On-Device"
+        if (trial != null) {
+            applicationId = "id.rusaai.ondevice.trial3601"
+            versionCode = if (trial == "seed") 74 else 75
+            versionName = if (trial == "seed") "3.60-trial-seed" else "3.60.1-core-trial"
+            manifestPlaceholders["appLabel"] = "RusaAi Uji 3.60.1"
+        }
         ndk { abiFilters += if (uiEmulator) "x86_64" else "arm64-v8a" }
     }
+    if (trial != null) sourceSets.getByName("debug").res.srcDir("src/trial/res")
     signingConfigs {
         if (releaseSigningReady) create("ownerRelease") {
             storeFile = file(System.getenv("RUSAAI_KEYSTORE"))
@@ -34,7 +45,7 @@ android {
     androidResources { noCompress += "task" }
 }
 androidComponents {
-    beforeVariants(selector().withBuildType("release")) { if (uiEmulator) it.enable = false }
+    beforeVariants(selector().withBuildType("release")) { if (uiEmulator || trial != null) it.enable = false }
 }
 dependencies {
     implementation("com.google.mediapipe:tasks-genai:0.10.29")

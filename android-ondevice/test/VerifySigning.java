@@ -26,7 +26,13 @@ public final class VerifySigning {
             throw new IllegalStateException("BLOCKED: alias bukan key entry");
         if(!(ks.getKey(alias,keyPassword) instanceof PrivateKey))
             throw new IllegalStateException("BLOCKED: private key rilis tidak dapat digunakan");
-        if(!digest(ks.getCertificate(alias).getEncoded()).equalsIgnoreCase(expected))
+        if(!(ks.getCertificate(alias) instanceof java.security.cert.X509Certificate))
+            throw new IllegalStateException("BLOCKED: X.509 wajib");
+        java.security.cert.X509Certificate cert=(java.security.cert.X509Certificate)ks.getCertificate(alias);
+        cert.checkValidity();
+        if(cert.getSubjectX500Principal().getName().toLowerCase(Locale.ROOT).contains("cn=android debug"))
+            throw new IllegalStateException("BLOCKED: sertifikat debug bukan sertifikat rilis");
+        if(!digest(cert.getEncoded()).equalsIgnoreCase(expected))
             throw new IllegalStateException("BLOCKED: sertifikat tidak cocok dengan APK rilis lama");
     }
     private static String env(String name){

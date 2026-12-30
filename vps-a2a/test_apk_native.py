@@ -3,6 +3,7 @@
 Only disposable Android emulator and synthetic tasks; no user device, no external endpoint.
 """
 import argparse
+import os
 import hashlib
 import importlib.util
 import json
@@ -21,12 +22,13 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location("smoke", ROOT/"android-ondevice/test/device-smoke.py")
 smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(smoke)
 node,has,center,require=smoke.node,smoke.has,smoke.center,smoke.require
-PKG="id.rusaai.ondevice"
+TRIAL=os.environ.get("RUSA_TRIAL")=="1"
+PKG="id.rusaai.ondevice.trial3601" if TRIAL else "id.rusaai.ondevice"
 APK_SHA="5171ed9587ff338217f7ecce562bb96c435f84d54aaac651265b681866578e70"
 
 def run(serial, apk, out, core=False, expected_sha=None):
-    version=74 if core else 70
-    version_name="3.60-ondevice-core" if core else "3.56-ondevice"
+    version=75 if TRIAL else 74 if core else 70
+    version_name="3.60.1-core-trial" if TRIAL else "3.60-ondevice-core" if core else "3.56-ondevice"
     expected_sha=expected_sha or APK_SHA
     require((not core and expected_sha==APK_SHA) or (core and re.fullmatch(r"[a-f0-9]{64}",expected_sha)),"A pinned Core SHA is required")
     adb=["adb","-s",serial]
@@ -101,7 +103,7 @@ def run(serial, apk, out, core=False, expected_sha=None):
         press("Buka Aktivitas","content-desc")
         press("Lainnya")
         press("Pusat hasil  ›",scroll=True)
-        press("[Dilaksanakan] VPS QC  ›",scroll=True)
+        press("[Disiapkan] VPS QC  ›" if core else "[Dilaksanakan] VPS QC  ›",scroll=True)
         r=wait(lambda r:has(r,"Rp70000") and has(r,"Rp30000") and has(r,"QC: 2/2") and has(r,"belum dikerjakan"),
                "A2A artifact not displayed in APK")
         shot(shot_name,r)
@@ -160,7 +162,7 @@ def run(serial, apk, out, core=False, expected_sha=None):
         try:
             base=gw.public_base
             call("reverse","tcp:"+str(port),"tcp:"+str(port))
-            call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=180)
+            call("shell","am","start","-W","-n",PKG+"/id.rusaai.ondevice.MainActivity",timeout=180)
             main_chat();shot("01-chat")
             print("NATIVE 2 PASS: launched published APK with real UI",flush=True)
             open_agents()
@@ -239,7 +241,12 @@ def run(serial, apk, out, core=False, expected_sha=None):
             require(restored["state"]=="completed" and restored["digest"]==expected and len(gw.coordinator.store.list())==1,"VPS result lost after restart")
             # Force-stop only isolated test app, then reconnect with saved key.
             call("shell","am","force-stop",PKG)
-            call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=180)
+            if TRIAL:
+                # Reinstall the exact same signed binary without clearing data.
+                require("Success" in call("install","-r","-t",str(apk),timeout=300),"Trial reinstall failed")
+                require(app_result(),"Trial reinstall lost the prior task result")
+                print("REINSTALL PASS: task persisted before restart",flush=True)
+            call("shell","am","start","-W","-n",PKG+"/id.rusaai.ondevice.MainActivity",timeout=180)
             main_chat();open_agents()
             press("Cek agent",scroll=True)
             wait(lambda r:has(r,"tersambung") and has(r,"RusaAi VPS A2A Mandiri"),"Reconnect after restart failed",75)

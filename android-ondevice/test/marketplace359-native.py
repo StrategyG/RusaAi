@@ -5,7 +5,9 @@ spec=importlib.util.spec_from_file_location("device_smoke",pathlib.Path(__file__
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 pixelspec=importlib.util.spec_from_file_location("pixel_qc",pathlib.Path(__file__).with_name("png-icon-qc.py"))
 pix=importlib.util.module_from_spec(pixelspec);pixelspec.loader.exec_module(pix)
-PKG="id.rusaai.ondevice"
+import os
+trial=os.environ.get("RUSA_TRIAL")=="1"
+PKG="id.rusaai.ondevice.trial3601" if trial else "id.rusaai.ondevice"
 def run(serial,out,exact):
     adb=["adb","-s",serial];out.mkdir(parents=True,exist_ok=True)
     def call(*args,check=True,binary=False,timeout=45):
@@ -68,7 +70,7 @@ def run(serial,out,exact):
                           for f in ("rusaai_dash.xml","rusaai_ui339.xml"))
     m.require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Only disposable emulator")
     pkg=call("shell","dumpsys","package",PKG)
-    m.require("versionCode=74" in pkg and "3.60-ondevice-core" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    m.require(("versionCode=75 " if trial else "versionCode=74 ") in pkg and ("3.60.1-core-trial" if trial else "3.60-ondevice-core") in pkg and "DEBUGGABLE" in pkg,"Wrong app")
     m.require(("primaryCpuAbi=arm64-v8a" in pkg and "-ui-test" not in pkg) if exact else ("3.60-ondevice-core-ui-test" in pkg),"Wrong test APK kind")
     try:
         # Prior runtime suite left an empty ordinary chat. No user device or data.
@@ -120,7 +122,7 @@ def run(serial,out,exact):
         press("Isi contoh sintetis",scroll=True);press("Hitung & susun prioritas",scroll=True);status("kontribusi Rp30700")
         preview()
         call("shell","input","keyevent","3")
-        call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=120)
+        call("shell","am","start","-W","-n",PKG+"/id.rusaai.ondevice.MainActivity",timeout=120)
         r=wait(lambda r:m.has(r,"Data dibersihkan saat konteks berakhir") or m.has(r,"CSV aset anonim") or visible(r,"Salin brief anonim") is not None or m.node(r,"Kotak tulis pesan") is not None,"Resume protected panel")
         m.require(not m.has(r,"Yang dikirim persis:"),"Old approval dialog survived background")
         if m.node(r,"Kotak tulis pesan") is not None:
@@ -143,7 +145,7 @@ def run(serial,out,exact):
         call("shell","input","text",shlex.quote("@aset%s"+marker360))
         wait(lambda r:m.has(r,marker360),"protected draft entered")
         m.require(marker360 not in current_prefs(),"Recognized @aset payload persisted in generic draft")
-        call("shell","input","keyevent","3");call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=120)
+        call("shell","input","keyevent","3");call("shell","am","start","-W","-n",PKG+"/id.rusaai.ondevice.MainActivity",timeout=120)
         r=wait(lambda r:m.node(r,"Kotak tulis pesan") is not None,"return ordinary chat")
         m.require(not m.has(r,marker360) and marker360 not in current_prefs(),"protected generic draft survived pause")
         print("PRIVASI360 NATIVE 3 PASS: protected composer not persisted and cleared on background",flush=True)
