@@ -1,4 +1,4 @@
-name: APK 3.55 ARM64 runtime QA
+name: APK 3.56 ARM64 runtime QA
 on:
   push:
     branches: ["dot/ondevice-production-3.42"]
@@ -33,11 +33,11 @@ jobs:
           echo "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2  $MODEL" | sha256sum -c -
           test "$(stat -c %s "$MODEL")" = 546660344
           (cd android-ondevice && gradle --no-daemon :app:assembleDebug)
-          cp android-ondevice/app/build/outputs/apk/debug/app-debug.apk pilot-qc/RusaAi-3.55-pilot.apk
-          "$SDK/build-tools/35.0.0/apksigner" verify --verbose pilot-qc/RusaAi-3.55-pilot.apk
-          "$SDK/build-tools/35.0.0/zipalign" -P 16 -c 4 pilot-qc/RusaAi-3.55-pilot.apk
-          "$SDK/build-tools/35.0.0/aapt" dump badging pilot-qc/RusaAi-3.55-pilot.apk | grep -E '^package:|^sdkVersion|^targetSdkVersion|^native-code'
-          sha256sum pilot-qc/RusaAi-3.55-pilot.apk
+          cp android-ondevice/app/build/outputs/apk/debug/app-debug.apk pilot-qc/RusaAi-3.56-pilot.apk
+          "$SDK/build-tools/35.0.0/apksigner" verify --verbose pilot-qc/RusaAi-3.56-pilot.apk
+          "$SDK/build-tools/35.0.0/zipalign" -P 16 -c 4 pilot-qc/RusaAi-3.56-pilot.apk
+          "$SDK/build-tools/35.0.0/aapt" dump badging pilot-qc/RusaAi-3.56-pilot.apk | grep -E '^package:|^sdkVersion|^targetSdkVersion|^native-code'
+          sha256sum pilot-qc/RusaAi-3.56-pilot.apk
       - name: Prepare accelerated official Android 15 emulator
         shell: bash
         run: |
@@ -72,14 +72,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: apk355-arm64-runtime-evidence
+          name: apk356-arm64-runtime-evidence
           path: pilot-qc/live-evidence/
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.55-debug-pilot-model
-          path: pilot-qc/RusaAi-3.55-pilot.apk
+          name: rusaai-3.56-debug-pilot-model
+          path: pilot-qc/RusaAi-3.56-pilot.apk
           if-no-files-found: warn
           retention-days: 14

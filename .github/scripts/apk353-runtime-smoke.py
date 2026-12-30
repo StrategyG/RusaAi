@@ -56,11 +56,11 @@ def main():
     adb("shell","wm","density","160",check=False);adb("shell","wm","size","412x800",check=False)
     adb("shell","svc","wifi","disable",check=False);adb("shell","svc","data","disable",check=False)
     step("Installing compiled candidate APK with exact model and debug signature")
-    print(adb("install","-t",str(ROOT/"RusaAi-3.55-pilot.apk"),timeout=300))
+    print(adb("install","-t",str(ROOT/"RusaAi-3.56-pilot.apk"),timeout=300))
     pkg=adb("shell","dumpsys","package","id.rusaai.ondevice",timeout=60)
-    assert "versionCode=69" in pkg and "3.55-ondevice" in pkg
+    assert "versionCode=70" in pkg and "3.56-ondevice" in pkg
     assert "primaryCpuAbi=arm64-v8a" in pkg or "arm64-v8a" in pkg
-    step("APK INSTALL PASS versionCode 69, ARM64")
+    step("APK INSTALL PASS versionCode 70, ARM64")
     print(adb("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity",timeout=180))
     r=wait(lambda:(lambda r:r if node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None else None)(root()),300,"onboarding/chat screen")
     shot("01-initial",r); skip=node(r,"Lewati","text")
@@ -84,9 +84,17 @@ def main():
     r=wait(lambda:(lambda r:r if "Kerangka analisis lokal (tanpa model; belum diverifikasi)" in text(r) and "0/9" in text(r) else None)(root()),45,"actual local scaffold")
     shot("02b-holistic-scaffold",r)
     step("HOLISTIC LOCAL SCAFFOLD PASS: deterministic, no model; full mode via Flow/Colab")
+    # Explicit opt-in. Neither the preview nor the engine performs networking.
+    r=root();tap(node(r,"Kotak tulis pesan"))
+    adb("shell","input","text","@adaptif",timeout=45)
+    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "@adaptif" in text(r) else None)(root()),45,"adaptive composer")
+    tap(node(r,"Kirim"))
+    r=wait(lambda:(lambda r:r if node(r,"Aktifkan","text") is not None else None)(root()),45,"adaptive opt-in dialog")
+    tap(node(r,"Aktifkan","text"))
+    step("ADAPTIF OPT-IN PASS")
     # Separate genuine ordinary local inference: never count scaffold as model output.
     r=root();input_node=node(r,"Kotak tulis pesan");assert input_node is not None
-    tap(input_node);adb("shell","input","text","Tulis%satu%skalimat%stentang%srusa%sdi%shutan.",timeout=45)
+    tap(input_node);adb("shell","input","text","Buat%scerita%ssatu%skalimat%stentang%srusa%sdi%shutan.",timeout=45)
     r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "rusa" in text(r).casefold() else None)(root()),100,"ordinary model text input")
     tap(node(r,"Kirim"))
     step("Sent synthetic ordinary free-language prompt to local app, no Flow")
@@ -100,7 +108,7 @@ def main():
             raise AssertionError('APK process died during native inference; crash log captured')
         r=root()
         txt=text(r)
-        if "Dijawab di HP ini" in txt and "Draf AI (belum diverifikasi)" in txt:
+        if "Dijawab di HP ini" in txt and "Draf AI (belum diverifikasi)" in txt and "Adaptif: Kreatif" in txt:
             return r
         if "Belum terjawab" in txt:
             (OUT/"model-failed-ui.txt").write_text(txt)
@@ -109,6 +117,19 @@ def main():
     shot("03-inference",r)
     print("APP OUTPUT:\n"+text(r),flush=True)
     step("ACTUAL ORDINARY LOCAL INFERENCE PASS: non-empty model draft; separate from holistic scaffold")
+    # The real completed local response exposes a one-shot preference feedback.
+    r=wait(lambda:(lambda r:r if node(r,"Sesuaikan jawaban berikutnya","text") is not None else None)(root()),45,"adaptive feedback button")
+    tap(node(r,"Sesuaikan jawaban berikutnya","text"))
+    r=wait(lambda:(lambda r:r if node(r,"Lebih ringkas","text") is not None else None)(root()),45,"adaptive feedback dialog")
+    tap(node(r,"Lebih ringkas","text"))
+    r=wait(lambda:(lambda r:r if "Preferensi disimpan lokal" in text(r) else None)(root()),45,"feedback persisted")
+    shot("03a-adaptive-feedback",r)
+    # Disposable test account uses plain private preferences; verify exact bounded encoded state.
+    xml=adb("shell","run-as","id.rusaai.ondevice","cat","shared_prefs/rusaai_dash.xml",timeout=30)
+    prefs=ET.fromstring(xml)
+    state=next((v.text for v in prefs if v.attrib.get("name")=="adaptif356"),None)
+    assert state=="1|1|0|0|0|0|-1|0",repr(state)
+    step("ADAPTIF FEEDBACK PASS: exact one bounded category vote in private preferences")
     # A second explicit prompt must get a fresh completion, not stale UI.
     r=root(); tap(node(r,"Kotak tulis pesan"))
     adb("shell","input","text","Jawab%sangka%ssaja:%sdua%sditambah%stiga.",timeout=45)
@@ -127,7 +148,7 @@ def main():
     second=text(r)
     print("SECOND APP OUTPUT:\n"+second,flush=True)
     step("SECOND DETERMINISTIC TURN PASS (exact 5)")
-    (OUT/"result.txt").write_text("Candidate APK compiled, installed and launched; one actual ordinary local model draft, holistic deterministic scaffold and two arithmetic turns; translated ARM64 on x86 with KVM, not physical device. Review content quality separately.")
+    (OUT/"result.txt").write_text("Candidate APK compiled, installed and launched; one actual adaptive local model draft plus one verified preference vote, holistic deterministic scaffold and two arithmetic turns; translated ARM64 on x86 with KVM, not physical device. Review content quality separately.")
     step("COMPLETE: ARM64 APK runtime smoke on translated emulator")
 if __name__=="__main__":
     try:main()

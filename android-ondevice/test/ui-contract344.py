@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 69' in gradle and '3.55-ondevice' in gradle,'version gate')
+check('versionCode = 70' in gradle and '3.56-ondevice' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
@@ -120,4 +120,18 @@ check('ringkasAnalisis355?new String[]{"","Hanya pesan ini · analisis lokal rin
 check(src.index('if(Penalaran354.analisis(q))return tampilPresisi353(q,Penalaran354.scaffold(q));') >
       src.index('if(flowMode&&!chatSementara339){',src.index('private boolean kirimBahasaBebas342')),
       'Local explicit analysis is deterministic scaffold after Flow routing')
+check('if(perintahAdaptif356(q))return true;' in src and 'Pratinjau adaptif' in src,
+      'Adaptive preview is a local UI command')
+check('final String kekuatan341=adapt356.power;' in src and 'final String panjang=adapt356.length;' in src
+      and 'konteksUntuk(q,kekuatan341)' in src and 'Logic.potongJawaban340(raw,panjang)' in src,
+      'Adaptive decision applies to actual session, context and answer cap')
+check('bolehAdaptif356()&&!flowMode&&display.equals(q)&&attachmentName.isEmpty()' in src
+      and 'Adaptif356.boleh(chatSementara339,terkunci330(),' in src,
+      'Adaptive excludes attachments, Flow, temporary and locked state')
+check('before.encode().equals(bacaAdaptif356().encode())' in src and 'gen!=chatGenId' in src
+      and 'feedback.setEnabled(false)' in src,
+      'Adaptive feedback bound to same state and completed generation')
+check('"audit_sambung334","tindak_lanjut346","adaptif356"' in src
+      and 'dashPrefs().edit().remove(Adaptif356.KEY).commit()' in src,
+      'Adaptive state vault scope and deletion')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')
