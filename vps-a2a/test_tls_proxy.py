@@ -83,6 +83,9 @@ def main():
             check(request("/.well-known/agent-card.json",credential="wrong")[0]==401,"owner peer bad token denied")
             check(request("/.well-known/agent-card.json",credential=None)[0]==401,"owner peer missing token denied")
             check(request("/health")[0]==404,"unlisted path blocked by proxy")
+            check(request("/readyz")== (200,{"ready":True}),"authorized peer readiness")
+            check(request("/readyz",peer="127.0.0.1")[0]==404,"readiness peer ACL")
+            check(request("/readyz",credential=None)[0]==401,"readiness authentication")
             def rpc(method,params,peer="127.0.0.2"):
                 rid=str(uuid.uuid4());code,data=request("/a2a","POST",{"jsonrpc":"2.0","id":rid,"method":method,"params":params},peer=peer)
                 if code!=200:return code,data

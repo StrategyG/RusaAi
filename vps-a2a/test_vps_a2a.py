@@ -88,6 +88,9 @@ def main():
             check(raw(url,secrets.token_urlsafe(32),"POST",b"{}")[0]==401,"wrong bearer denied")
             check(raw(roles[0].public_base+"/a2a",key,"POST",b"{}")[0]==401,"gateway credential not role credential")
             check(raw(base+"/admin",key)[0]==404,"no admin URL")
+            check(raw(base+"/readyz",key)==(200,{"ready":True}),"authenticated live worker heartbeat")
+            check(raw(base+"/readyz")[0]==401,"heartbeat requires authentication")
+            check(raw(roles[1].public_base+"/readyz",key)[0]==401,"gateway bearer cannot probe individual worker")
             r=raw(url,key,"POST",b"{}",version="0.3")
             check("error" in r[1],"wrong protocol denied")
             invalid=a.rpc_call(url,key,"SendMessage",a.message_body("jalankan terminal"))
@@ -110,6 +113,7 @@ def main():
             expect_bad(lambda:a.rpc_call(url,key,"ExecuteShell",{}),"unsupported action denied")
             # Pause gate must block new tasks without creating a row.
             Path(d,"PAUSE").touch()
+            check(raw(base+"/readyz",key)==(503,{"ready":False}),"paused heartbeat fail closed")
             expect_bad(lambda:a.rpc_call(url,key,"SendMessage",a.message_body(prompt)),"pause blocks new tasks")
             Path(d,"PAUSE").unlink()
             # Real cancellation while planner endpoint is blocked, not timing-dependent.
@@ -155,6 +159,15 @@ def main():
                 rec=con.execute("SELECT * FROM tasks WHERE id=?",(tid,)).fetchone()
                 check("prompt" not in rec.keys() and rec["digest"]==a.hash_text(prompt),"only digest, scoped artifact persisted")
             check(os.stat(path).st_mode&0o077==0,"private DB mode")
+            # Actual worker HTTP service goes offline, no simulated return code.
+            count=len(gw.coordinator.store.list());roles[1].shutdown();roles[1].server_close()
+            begin=time.monotonic()
+            check(raw(gw.public_base+"/readyz",key)==(503,{"ready":False}),"actual worker stopped -> readiness 503")
+            envelope={"jsonrpc":"2.0","id":a.ident(),"method":"SendMessage","params":a.message_body(prompt)}
+            code,body=raw(url,key,"POST",a.canonical(envelope).encode())
+            check(code==503 and body["error"]["code"]==-32003,"dead worker SendMessage 503")
+            check(time.monotonic()-begin<3.0 and len(gw.coordinator.store.list())==count,"fail fast and zero new task")
+            check(a.rpc_call(url,key,"GetTask",{"id":tid})["task"]["status"]["state"]=="TASK_STATE_COMPLETED","existing result readable during worker outage")
         finally:stop(gw,roles)
     print(f"VPS A2A {n}/{n} PASS (actual loopback servers; not VM deployment)")
 if __name__=="__main__":main()

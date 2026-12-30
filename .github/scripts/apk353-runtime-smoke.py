@@ -56,11 +56,11 @@ def main():
     adb("shell","wm","density","160",check=False);adb("shell","wm","size","412x800",check=False)
     adb("shell","svc","wifi","disable",check=False);adb("shell","svc","data","disable",check=False)
     step("Installing compiled candidate APK with exact model and debug signature")
-    print(adb("install","-t",str(ROOT/"RusaAi-3.58-Core-pilot.apk"),timeout=300))
+    print(adb("install","-t",str(ROOT/"RusaAi-3.59-Core-pilot.apk"),timeout=300))
     pkg=adb("shell","dumpsys","package","id.rusaai.ondevice",timeout=60)
-    assert "versionCode=72" in pkg and "3.58-ondevice-core" in pkg
+    assert "versionCode=73" in pkg and "3.59-ondevice-core" in pkg
     assert "primaryCpuAbi=arm64-v8a" in pkg or "arm64-v8a" in pkg
-    step("APK INSTALL PASS versionCode 72, ARM64")
+    step("APK INSTALL PASS versionCode 73, ARM64")
     print(adb("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity",timeout=180))
     r=wait(lambda:(lambda r:r if node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None else None)(root()),300,"onboarding/chat screen")
     shot("01-initial",r); skip=node(r,"Lewati","text")

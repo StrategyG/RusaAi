@@ -2326,6 +2326,7 @@ public class MainActivity extends Activity {
             case "Riset": backToMenu(); buildRiset(); break;
             case "Percakapan": backToMenu(); buildPercakapan(); break;
             case "Tindak lanjut": buildTindakLanjut346(); break;
+            case "Aset marketplace": backToMenu(); buildMarketplace359(); break;
             case "Kemampuan": pageTitle("Kemampuan RusaAi","Status implementasi, bukan sertifikasi. Fitur luar tetap opsional."); pageBox.addView(kartuFiturDots()); break;
             case "Komputer": backToMenu(); buildKomputer(); break;
             case "Sesuaikan": buildSesuaikan339(); break;
@@ -3340,7 +3341,8 @@ public class MainActivity extends Activity {
         return resumed343&&!destroyed343&&!chatSementara339&&!terkunci330()&&!jedaAgen332();
     }
     private boolean amanPayload353(String payload){
-        return "0".equals(Logic.saringTerlarang331(payload)[1])
+        return !OutboundGuard359.commonPii(payload)
+            &&"0".equals(Logic.saringTerlarang331(payload)[1])
             &&"boleh".equals(Logic.gerbangKeluar326(payload,loadArr("ingatan").toString(),
                 loadArr("catatan_rusaai").toString(),loadArr("proyek").toString())[0]);
     }
@@ -3354,7 +3356,7 @@ public class MainActivity extends Activity {
             String target,String method,String body,String ringkasan,Runnable aksiTolak,
             java.util.function.BiConsumer<String,Izin353> aksiKirim){
         if(!eksternalAktif353()||!amanPayload353(payload)||!amanPayload353(body)){
-            Toast.makeText(this,"Ditolak: konteks dijeda/terkunci atau payload memuat data privat/rahasia.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Ditolak: konteks dijeda/terkunci atau payload memuat data privat/rahasia/PII umum.",Toast.LENGTH_LONG).show();
             if(aksiTolak!=null)aksiTolak.run();return;
         }
         final Izin353 izin=new Izin353(target,method,body,android.os.SystemClock.elapsedRealtime(),flowEpoch347.get());
@@ -6817,6 +6819,7 @@ public class MainActivity extends Activity {
         menuRow("Buat konten & dokumen","Dokumen, materi pemasaran, presentasi, dan laporan kasir dari data nyata Anda.",()->showPanel("Konten"));
         menuRow("Riset pantauan","Pantau alamat halaman atau teks pilihan Anda sendiri; hanya perubahan yang dilaporkan.",()->showPanel("Riset"));
         bagianJudul("Usaha & jadwal");
+        menuRow("Aset marketplace","Pilot satu alur: simulasi kontribusi, prioritas aset, brief anonim lokal.",()->showPanel("Aset marketplace"));
         menuRow("Kasir","Jualan dari HP ini: produk, keranjang, bayar, laporan.",()->showPanel("Kasir"));
         menuRow("Jadwal","Pengingat dan tugas harian otomatis.",()->showPanel("Terjadwal"));
         menuRow("Ringkasan","Lihat keadaan app: siap atau belum, penjualan hari ini, jumlah data.",()->showPanel("Dashboard"));
@@ -6833,6 +6836,97 @@ public class MainActivity extends Activity {
         menuRow("Komputer saya","Lihat komputer yang sedang bekerja, pekerjaan apa, dan sampai langkah mana.",()->showPanel("Komputer"));
         menuRow("Kemampuan RusaAi","Lihat fitur lokal, sebagian, dan belum tersedia.",()->showPanel("Kemampuan"));
         menuRow("Sambungan (tambahan)","Lewat Colab, hanya bila Anda mau. Di HP ini tetap utama.",()->showPanel("Mode Flow"));
+    }
+    /** Narrow asset workflow; raw CSV never becomes a message, memory, draft or network request. */
+    private void buildMarketplace359(){
+        pageTitle("Aset marketplace","Deterministic-First · pilot lokal. Tidak terhubung ke akun marketplace.");
+        if(terkunci330()){
+            pageBox.addView(card("Ditahan","Buka kunci RusaAi terlebih dahulu."));
+            return;
+        }
+        LinearLayout c=card("CSV aset anonim",Marketplace359.INSTRUCTIONS);
+        TextView head=tv(Marketplace359.HEADER,13,MUTED,false);
+        head.setTextIsSelectable(true);c.addView(head);
+        EditText csv=fieldMulti("Tempel CSV anonim di sini",5);
+        csv.setSaveEnabled(false);
+        csv.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        csv.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        csv.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        c.addView(csv);
+        c.addView(smallBtn("Isi contoh sintetis",()->csv.setText(Marketplace359.SAMPLE)),new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView status=resultView();
+        status.setText("Belum dihitung. Catatan mentah tidak disimpan oleh panel ini; gunakan keyboard tepercaya.");
+        TextView hasil=resultView();
+        final Marketplace359.Plan[] plan={null};
+        final String[] snapshot={""};
+        Button copy=smallBtn("Salin brief anonim",()->{
+            Marketplace359.Plan p=plan[0];
+            String selected=snapshot[0];
+            if(p==null||!p.canExport()||!selected.equals(csv.getText().toString())){
+                status.setText("Ditahan: hitung kembali data terbaru.");return;
+            }
+            if(!eksternalAktif353()||!amanPayload353(p.brief)){
+                status.setText("Ditahan: konteks privat/jeda atau brief tidak aman. Tidak disalin.");return;
+            }
+            final String payload=p.brief;
+            pratinjauKiriman("Clipboard HP (manual)","Salin brief kandidat anonim, tanpa nominal/volume/PII",payload,
+                "clipboard:marketplace359","COPY",payload,"Brief aset anonim; belum publish",
+                ()->status.setText("Dibatalkan — tidak ada yang disalin."),(id,izin)->{
+                    if(!"Aset marketplace".equals(currentPanel)||plan[0]!=p||!selected.equals(csv.getText().toString())
+                        ||!pakaiIzin353(izin,"clipboard:marketplace359","COPY",payload,payload)){
+                        izin.invalidate();auditHasil(id,"Ditahan: konteks berubah");
+                        status.setText("Ditahan: konteks/data berubah. Tidak disalin.");return;
+                    }
+                    try{
+                        ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                        if(cm==null)throw new IllegalStateException("Clipboard tidak tersedia");
+                        ClipData clip=ClipData.newPlainText("Brief aset anonim",payload);
+                        android.os.PersistableBundle sensitive=new android.os.PersistableBundle();
+                        sensitive.putBoolean("android.content.extra.IS_SENSITIVE",true);
+                        clip.getDescription().setExtras(sensitive);
+                        cm.setPrimaryClip(clip);
+                        ClipData actual=cm.getPrimaryClip();
+                        if(actual==null||actual.getItemCount()!=1||!payload.contentEquals(actual.getItemAt(0).getText()))
+                            throw new IllegalStateException("Clipboard belum terverifikasi");
+                        auditHasil(id,"Disalin manual; tidak ada kiriman/publikasi");
+                        status.setText("Brief disalin ke clipboard; belum dikirim atau diterbitkan.");
+                    }catch(RuntimeException e){
+                        auditHasil(id,"Salin tidak terverifikasi; tidak dikirim");
+                        status.setText("Salin belum terverifikasi. Periksa clipboard; jangan tempel sebelum yakin.");
+                    }
+                });
+        });
+        copy.setEnabled(false);
+        Button calc=smallBtn("Hitung & susun prioritas",()->{
+            copy.setEnabled(false);plan[0]=null;snapshot[0]="";hasil.setText("");
+            if(!"Aset marketplace".equals(currentPanel)||terkunci330()){
+                status.setText("Ditahan: konteks berubah.");return;
+            }
+            try{
+                String raw=csv.getText().toString();
+                Marketplace359.Plan p=Marketplace359.plan(raw);
+                plan[0]=p;snapshot[0]=raw;
+                hasil.setText(p.local);
+                status.setText("Lulus validasi schema · hasil lokal, tanpa model atau koneksi.");
+                copy.setEnabled(p.canExport()&&eksternalAktif353());
+            }catch(RuntimeException e){
+                status.setText("Ditahan: "+e.getMessage()+" Tidak ada kiriman atau penyimpanan.");
+            }
+        });
+        csv.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence a,int b,int c,int d){}
+            public void onTextChanged(CharSequence a,int b,int c,int d){}
+            public void afterTextChanged(android.text.Editable e){
+                plan[0]=null;snapshot[0]="";copy.setEnabled(false);hasil.setText("");
+                status.setText("Data berubah; hitung ulang. Belum dikirim.");
+            }
+        });
+        c.addView(calc,new LinearLayout.LayoutParams(-1,dp(56)));
+        c.addView(copy,new LinearLayout.LayoutParams(-1,dp(52)));
+        c.addView(smallBtn("Bersihkan data",()->csv.setText("")),new LinearLayout.LayoutParams(-1,dp(48)));
+        c.addView(status);c.addView(hasil);
+        pageBox.addView(c);
+        pageBox.addView(card("Batas pilot","Hasil berupa rencana/brief, bukan gambar produk, posting, prediksi penjualan, atau bukti kompetensi bisnis. Uji dengan produk asli dan review manusia sebelum tindakan."));
     }
     private void buildDashboard(){
         pageTitle("Ringkasan","Keadaan app ini apa adanya, bukan karangan.");
@@ -9954,10 +10048,10 @@ public class MainActivity extends Activity {
     }
     private void showMentionPicker(){
         final String[] items={"@kerja","@analisis","@holistik","@evaluasi","@pola","@banding","@agent-orchestrator","@customer_discovery_tergerbang","@quality_control_pro",
-            "@copywriting","@template-roadmap-harian","@template-qc-produksi"};
+            "@copywriting","@template-roadmap-harian","@template-qc-produksi","@aset"};
         final String[] labels={"Kerja presisi — hitung, margin, FAQ tanpa model","Analisis mendalam — bukti, opsi, risiko, uji","Holistik — hubungan, hipotesis, skenario","Evaluasi — bukti, gap, kritik, prioritas","Pola data — tren, anomali, hubungan","Bandingkan pilihan — skor, gate, sensitivitas","Tugas besar — RusaAi mengerjakan berurutan",
             "Cari pelanggan yang butuh","Cek mutu produk","Tulis promosi jujur",
-            "Rencana hari ini — langsung jadi","Pemeriksaan mutu — isi kriterianya"};
+            "Rencana hari ini — langsung jadi","Pemeriksaan mutu — isi kriterianya","Aset marketplace — prioritas dan brief lokal"};
         new AlertDialog.Builder(this).setTitle("Pilih bantuan khusus")
             .setItems(labels,(d,which)->{
                 String cur=input.getText().toString();
@@ -11548,6 +11642,12 @@ public class MainActivity extends Activity {
     private boolean dispatchPrompt(String q){
         promptUlang339="";
         if(perintahAdaptif356(q))return true;
+        if(q.equalsIgnoreCase("@aset")||q.toLowerCase(java.util.Locale.ROOT).matches("(?s)^@aset\\s.*")){
+            // Never echo raw CSV into chat; use dedicated ephemeral field.
+            clearAttachment();
+            showPanel("Aset marketplace");
+            return true;
+        }
         Deterministik353.Result presisi=Deterministik353.route(q);
         if(presisi!=null)return tampilPresisi353(q,presisi);
         if(Penalaran354.banding(q))return tampilPresisi353(q,Penalaran354.decide(q));
@@ -11703,6 +11803,7 @@ public class MainActivity extends Activity {
                 +"@chatgpt <pertanyaan> — siapkan prompt tersaring untuk "
                 +"ditempel sendiri ke ChatGPT\n"
                 +"@kerja — bantuan kerja presisi; @hitung, @margin, @faq\n"
+                +"@aset — buka panel CSV anonim dan brief marketplace lokal\n"
                 +"@adaptif — pengaturan, @adaptif <contoh tugas> — pratinjau lokal\n"
                 +"@analisis / @holistik / @evaluasi — draf terstruktur; @pola / @banding — kode deterministik\n"
                 +"@agent-orchestrator <tugas> — draf dikerjakan berurutan\n"
@@ -14388,11 +14489,11 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.58";
+    static final String VERSI="3.59";
     static final String EDISI="Core";
     static final boolean RAG_AKTIF=false;
     static final String STATUS_RAG_CORE357="RAG tidak disertakan dalam RusaAi Core. Tidak ada indeks atau pencarian bukti bersitasi RAG.";
-    static final int VERSION_CODE=72;
+    static final int VERSION_CODE=73;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));

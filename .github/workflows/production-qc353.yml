@@ -2,7 +2,7 @@ name: Production preflight QC (no release credentials)
 on:
   push:
     branches: ["dot/ondevice-*"]
-    paths: ["tests/**","scripts/cek_rahasia.py","scripts/ProductionProperty353.java","scripts/qc-hp-rusaai353.py","rusa_ai/**","verity_mcp/**","webapp/**","android-ondevice/**","colab/**",".github/workflows/production-qc353.yml"]
+    paths: ["tests/**","scripts/cek_rahasia.py","scripts/ProductionProperty353.java","scripts/qc-hp-rusaai353.py","scripts/production_evidence359.py","scripts/test_production_evidence359.py","rusa_ai/**","verity_mcp/**","webapp/**","android-ondevice/**","colab/**",".github/workflows/production-qc353.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,5 +43,7 @@ jobs:
           python3 colab/test_deterministic353.py
           python3 colab/test_reasoning354.py
           python3 colab/test_holistik355.py
+      - name: Evidence inventory gate and tamper fixtures (not field evidence)
+        run: python3 scripts/test_production_evidence359.py
       - name: Native phone test parser (not a phone)
         run: python3 scripts/qc-hp-rusaai353.py --self-test

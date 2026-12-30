@@ -25,8 +25,8 @@ PKG="id.rusaai.ondevice"
 APK_SHA="5171ed9587ff338217f7ecce562bb96c435f84d54aaac651265b681866578e70"
 
 def run(serial, apk, out, core=False, expected_sha=None):
-    version=72 if core else 70
-    version_name="3.58-ondevice-core" if core else "3.56-ondevice"
+    version=73 if core else 70
+    version_name="3.59-ondevice-core" if core else "3.56-ondevice"
     expected_sha=expected_sha or APK_SHA
     require((not core and expected_sha==APK_SHA) or (core and re.fullmatch(r"[a-f0-9]{64}",expected_sha)),"A pinned Core SHA is required")
     adb=["adb","-s",serial]

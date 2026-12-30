@@ -67,7 +67,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 72' in gradle and '3.58-ondevice-core' in gradle,'version gate')
+check('versionCode = 73' in gradle and '3.59-ondevice-core' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'headerRow.addView(mode,new LinearLayout.LayoutParams(dp(84),dp(48)))' in src,
@@ -148,4 +148,10 @@ check(all(x not in activity_src for x in ['pastikanRag337(', 'cekDriveRag337(', 
       'Core Activity has no RAG loader, retrieval or network action')
 check('static final boolean RAG_AKTIF=false;' in src and 'static final String EDISI="Core";' in src,
       'Core scope compile-time declared')
+check('Marketplace359.plan(raw)' in activity_src and 'csv.setSaveEnabled(false)' in activity_src and 'showPanel("Aset marketplace")' in activity_src,
+      'marketplace route uses dedicated ephemeral local field')
+check('!OutboundGuard359.commonPii(payload)' in activity_src and 'Logic.saringTerlarang331(payload)' in activity_src,
+      'supplementary common PII refusal plus existing secret gate')
+check('pakaiIzin353(izin,"clipboard:marketplace359","COPY",payload,payload)' in activity_src and '!selected.equals(csv.getText().toString())' in activity_src,
+      'marketplace safe brief exact approval and stale snapshot invalidation')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

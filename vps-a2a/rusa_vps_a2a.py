@@ -296,9 +296,27 @@ def report(a, qc):
     if len(result)>3500: raise BadInput("Artefak terlalu panjang")
     return result
 
+class NotReady(Exception):
+    """Transport-level availability block before reservation; no job created."""
+
 class Coordinator:
     def __init__(self,store,roles):
         self.store,self.roles=store,roles
+    def ready(self):
+        if self.store.paused():return False
+        # Live authenticated probes, not cached status; bounded to 3 x 750ms.
+        for role in ROLE_NAMES:
+            endpoint,key=self.roles[role]
+            req=urllib.request.Request(endpoint.rsplit("/",1)[0]+"/readyz",
+                headers={"Authorization":"Bearer "+key})
+            try:
+                with OPENER.open(req,timeout=.75) as reply:
+                    raw=reply.read(257)
+                    if reply.status!=200 or len(raw)>256 or decode(raw.decode("utf-8"))!={"ready":True,"role":role}:
+                        return False
+            except (OSError,ValueError,KeyError,TypeError,UnicodeError,RecursionError):
+                return False
+        return True
     def stage(self,tid,role,value):
         if self.store.paused():
             self.store.update(tid,"canceled","VPS dijeda; tidak dilanjutkan")
@@ -360,9 +378,13 @@ class Handler(BaseHTTPRequestHandler):
         return len(vals)==1 and hmac.compare_digest(vals[0].encode(),"Bearer ".encode()+self.server.credential.encode())
     def do_GET(self):
         if not self.authorized():return self.response(401,{"error":"Autentikasi diperlukan"})
+        role=getattr(self.server,"role",None)
+        if self.path=="/readyz":
+            if role:return self.response(200,{"ready":True,"role":role})
+            ready=self.server.coordinator.ready()
+            return self.response(200 if ready else 503,{"ready":ready})
         if self.path!="/.well-known/agent-card.json":
             return self.response(404,{"error":"Endpoint tidak ada"})
-        role=getattr(self.server,"role",None)
         return self.response(200,{"name":"RusaAi VPS "+(role or "A2A Mandiri"),"version":"1.0.0",
             "description":"Rencana proyek dan perhitungan dibatasi kode; bukan agen shell/browser.",
             "supportedInterfaces":[{"url":self.server.public_base+"/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"}],
@@ -394,6 +416,8 @@ class Handler(BaseHTTPRequestHandler):
             params=data["params"]
             result=self.dispatch(method,params)
             self.response(200,{"jsonrpc":"2.0","id":rid,"result":result})
+        except NotReady:
+            self.response(503,{"jsonrpc":"2.0","id":rid,"error":{"code":-32003,"message":"Worker tidak siap; tugas tidak dibuat, tidak diulang otomatis."}})
         except (BadInput,ValueError,KeyError,TypeError,UnicodeError,RecursionError):
             self.response(200,{"jsonrpc":"2.0","id":rid,"error":{"code":-32602,"message":"Permintaan ditolak: format, izin atau state tidak sesuai."}})
         except Exception:
@@ -414,6 +438,9 @@ class Handler(BaseHTTPRequestHandler):
             except BadInput:
                 return {"task":{"id":ident(),"contextId":ident(),"status":{"state":"TASK_STATE_INPUT_REQUIRED",
                     "message":status_message(GUIDE)}}}
+            # Readiness precedes reservation. A role dying after the probe
+            # is still caught by the existing fail-closed stage executor.
+            if not coordinator.ready():raise NotReady()
             row,fresh=store.reserve(mid,hash_text(txt))
             if fresh:
                 t=threading.Thread(target=coordinator.run,args=(row["id"],project),daemon=True)

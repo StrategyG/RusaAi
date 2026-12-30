@@ -1,7 +1,7 @@
-name: APK 3.58 Core ARM64 runtime QA
+name: APK 3.59 Core ARM64 runtime QA
 on:
   push:
-    branches: ["dot/ondevice-premium-3.58"]
+    branches: ["dot/ondevice-deterministic-first-3.59"]
     paths: ["android-ondevice/app/**", "android-ondevice/build.gradle.kts", "android-ondevice/settings.gradle.kts", "android-ondevice/gradle.properties", ".github/scripts/apk353-runtime-smoke.py"]
   workflow_dispatch:
 permissions:
@@ -36,13 +36,13 @@ jobs:
           echo "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2  $MODEL" | sha256sum -c -
           test "$(stat -c %s "$MODEL")" = 546660344
           (cd android-ondevice && bash test/run-jvm.sh --verify-assets && gradle --no-daemon :app:assembleDebug)
-          cp android-ondevice/app/build/outputs/apk/debug/app-debug.apk pilot-qc/RusaAi-3.58-Core-pilot.apk
-          "$SDK/build-tools/35.0.0/apksigner" verify --verbose pilot-qc/RusaAi-3.58-Core-pilot.apk
-          "$SDK/build-tools/35.0.0/zipalign" -P 16 -c 4 pilot-qc/RusaAi-3.58-Core-pilot.apk
-          "$SDK/build-tools/35.0.0/aapt" dump badging pilot-qc/RusaAi-3.58-Core-pilot.apk | grep -E '^package:|^sdkVersion|^targetSdkVersion|^native-code'
-          python3 android-ondevice/test/verify-core-apk.py pilot-qc/RusaAi-3.58-Core-pilot.apk
-          sha256sum pilot-qc/RusaAi-3.58-Core-pilot.apk
-          echo "apk_sha=$(sha256sum pilot-qc/RusaAi-3.58-Core-pilot.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cp android-ondevice/app/build/outputs/apk/debug/app-debug.apk pilot-qc/RusaAi-3.59-Core-pilot.apk
+          "$SDK/build-tools/35.0.0/apksigner" verify --verbose pilot-qc/RusaAi-3.59-Core-pilot.apk
+          "$SDK/build-tools/35.0.0/zipalign" -P 16 -c 4 pilot-qc/RusaAi-3.59-Core-pilot.apk
+          "$SDK/build-tools/35.0.0/aapt" dump badging pilot-qc/RusaAi-3.59-Core-pilot.apk | grep -E '^package:|^sdkVersion|^targetSdkVersion|^native-code'
+          python3 android-ondevice/test/verify-core-apk.py pilot-qc/RusaAi-3.59-Core-pilot.apk
+          sha256sum pilot-qc/RusaAi-3.59-Core-pilot.apk
+          echo "apk_sha=$(sha256sum pilot-qc/RusaAi-3.59-Core-pilot.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Prepare accelerated official Android 15 emulator
         shell: bash
         run: |
@@ -74,18 +74,19 @@ jobs:
           EMU_PID=$!
           trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
           python3 -u ../.github/scripts/apk353-runtime-smoke.py | tee live-evidence/runtime-test.log
+          python3 -u ../android-ondevice/test/marketplace359-native.py --serial emulator-5554 --exact --out live-evidence/marketplace359 | tee live-evidence/marketplace359.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: apk357-core-arm64-runtime-evidence
+          name: apk359-core-arm64-runtime-evidence
           path: pilot-qc/live-evidence/
           if-no-files-found: warn
           retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.58-core-debug-pilot-model
-          path: pilot-qc/RusaAi-3.58-Core-pilot.apk
+          name: rusaai-3.59-core-debug-pilot-model
+          path: pilot-qc/RusaAi-3.59-Core-pilot.apk
           if-no-files-found: warn
           retention-days: 14
   core-native-a2a:
@@ -101,7 +102,7 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
-          name: rusaai-3.58-core-debug-pilot-model
+          name: rusaai-3.59-core-debug-pilot-model
           path: pilot-apk
       - name: Confirm exact build and boot disposable emulator
         shell: bash
@@ -110,8 +111,8 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPECTED_SHA"
-          echo "$EXPECTED_SHA  pilot-apk/RusaAi-3.58-Core-pilot.apk" | sha256sum -c -
-          python3 android-ondevice/test/verify-core-apk.py pilot-apk/RusaAi-3.58-Core-pilot.apk
+          echo "$EXPECTED_SHA  pilot-apk/RusaAi-3.59-Core-pilot.apk" | sha256sum -c -
+          python3 android-ondevice/test/verify-core-apk.py pilot-apk/RusaAi-3.59-Core-pilot.apk
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           test -c /dev/kvm
@@ -137,7 +138,7 @@ jobs:
           emulator -avd rusa_core -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -memory 4096 -cores 2 >native-a2a-evidence/emulator.log 2>&1 &
           EMU_PID=$!
           trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
-          python3 -u vps-a2a/test_apk_native.py --serial emulator-5554 --apk pilot-apk/RusaAi-3.58-Core-pilot.apk --out native-a2a-evidence --core --expected-sha "$EXPECTED_SHA" | tee native-a2a-evidence/test.log
+          python3 -u vps-a2a/test_apk_native.py --serial emulator-5554 --apk pilot-apk/RusaAi-3.59-Core-pilot.apk --out native-a2a-evidence --core --expected-sha "$EXPECTED_SHA" | tee native-a2a-evidence/test.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
