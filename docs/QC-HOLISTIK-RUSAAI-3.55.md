@@ -1,0 +1,57 @@
+# RusaAi 3.55 — analisis, evaluasi dan pola holistik
+Pilot versionCode 69. Lanjutan 3.54, bukan peningkatan ukuran/kemampuan intrinsik
+model Qwen 0.5B. Model hanya memberi draf; kode deterministik menghitung data.
+
+## Pemakaian langsung di menu @
+- **@holistik**: TUJUAN, DATA, FAKTOR, HUBUNGAN, HIPOTESIS, SKENARIO,
+  RISIKO, UJI, KESIMPULAN. Identifikasi pemangku kepentingan,
+  faktor internal-eksternal, ketergantungan, umpan balik, perspektif dan
+  horizon waktu. Nyatakan dugaan, alternatif, kontra-bukti, serta uji
+  yang dapat membantah hipotesis. Jangan mengklaim hubungan sebagai sebab.
+- **@evaluasi**: TUJUAN, BUKTI, KESENJANGAN, ALTERNATIF, KRITIK,
+  PRIORITAS, UJI, KESIMPULAN. Evaluasi target vs bukti, gap, risiko,
+  trade-off, langkah kecil terukur dan kondisi pivot/stop.
+- **@pola**: kode lokal; rata-rata, median, min/maks, perubahan total,
+  slope regresi linear per interval, jumlah naik/turun/tetap, rata-rata
+  tiga awal/akhir (dapat beririsan pada n<6), outlier potensial IQR
+  untuk n>=8, korelasi Pearson pasangan seri dan autokorelasi lag
+  pilihan pengguna bila minimal tiga siklus. Tidak mengisi data hilang,
+  tidak meramal, tidak melakukan uji signifikansi atau sebab-akibat.
+  1–5 seri, 4–128 observasi sejajar/berjarak sama per seri; periode
+  opsional 2–12; angka ±1 miliar dengan maksimal enam desimal.
+  Contoh:
+
+  ```
+  @pola
+  interval=hari
+  periode=2
+  seri=Kunjungan|10,12,15,14,18,20,19,23
+  seri=Pesanan|1,2,3,2,4,4,3,5
+  ```
+
+  Data pengguna bukan data yang diverifikasi. IQR nol dan seri konstan
+  ditandai; korelasi tidak terdefinisi jika varians nol.
+- @analisis dan @banding 3.54 tetap tersedia.
+
+## Jalur eksekusi
+Mode lokal: model kecil memakai batas yang sama; format belum lengkap diberi
+label. Flow eksternal: satu permintaan, payload instruksi + data terlihat
+persis pada dialog persetujuan; tidak ada kiriman ulang atau eksekusi model.
+Colab gratis [Holistik 3.55](https://colab.research.google.com/github/StrategyG/RusaAi/blob/0421d12535c6d5ce42cdbf1ef899ec36df67ed00/colab/RusaAi_Gratis_Holistik_355.ipynb):
+login/Run manual, satu inferensi/run, 512 token @analisis, 768 token
+@holistik/@evaluasi. Batas konteks 2048 dengan cadangan 128 token.
+Notebook checkpoint 3.53 tetap kompatibel; simpan hasil yang diperiksa
+sebagai artefak, bukan otomatis tahap selesai.
+
+## QC lokal dan batas
+- Pola/holistik 246/246 PASS termasuk 200 slope oracle, validasi, varians nol,
+  offset besar, seri sejajar, IQR, lag, format dan label.
+- Penalaran 354 38/38, deterministic 353 55/55, UI source 78/78 PASS.
+- Colab holistik 24/24 PASS dengan fungsi notebook asli dan fixture model;
+  bukan inferensi live. Scanner 0 temuan (bukan pentest).
+- Target CI: Android 5 job, Flow 11/11, VPS 10/10, native deterministic 10/10,
+  Colab manual dan APK runtime model (holistic draft), preflight.
+  Hasil CI belum terverifikasi pada commit awal 3.55.
+- Kualitas penalaran semantik model belum dibuktikan benchmark. Rilis publik
+  NO-GO: HP ARM64 fisik, signing pemilik, RAG resmi, Drive nyata dan integrasi
+  eksternal sah serta kualitas masih terbuka.

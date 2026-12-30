@@ -102,10 +102,12 @@ class Handler(BaseHTTPRequestHandler):
             if v!="online":self.reply(503,{"state":"sleeping"});return
             message=data.get("message")
             analysis=isinstance(message,str) and message.startswith("[Analisis terstruktur 3.54]\n") and "@analisis QC_FLOW_347_SYNTHETIC" in message
-            if not isinstance(message,str) or not (message.startswith("QC_FLOW_347_SYNTHETIC") or analysis):
+            holistic=isinstance(message,str) and message.startswith("[Analisis holistik 3.55]\n") and "@holistik QC_FLOW_347_SYNTHETIC" in message
+            if not isinstance(message,str) or not (message.startswith("QC_FLOW_347_SYNTHETIC") or analysis or holistic):
                 self.reply(400,{"error":"unexpected payload"});return
             with lock:state["last_sha"]=hashlib.sha256(message.encode()).hexdigest()
             answer="TUJUAN: tujuan uji\nDATA: data sintetis\nASUMSI: belum diketahui\nOPSI: dua pilihan\nRISIKO: simulasi\nUJI: periksa bukti\nKESIMPULAN: belum diverifikasi" if analysis else "FLOW_FIXTURE_OK"
+            if holistic:answer="TUJUAN: tujuan\nDATA: data sintetis\nFAKTOR: faktor\nHUBUNGAN: hubungan\nHIPOTESIS: dugaan\nSKENARIO: skenario\nRISIKO: risiko\nUJI: tes\nKESIMPULAN: sementara"
             self.reply(200,{"reply":answer});return
         if self.path=="/api/flow/wake":
             if not self.authorized():return

@@ -20,6 +20,7 @@ JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
   app/src/main/java/id/rusaai/ondevice/KeamananLokal350.java test/KeamananLokal350Test.java \
   app/src/main/java/id/rusaai/ondevice/Deterministik353.java app/src/main/java/id/rusaai/ondevice/Izin353.java test/Deterministik353Test.java \
   app/src/main/java/id/rusaai/ondevice/Penalaran354.java test/Penalaran354Test.java \
+  app/src/main/java/id/rusaai/ondevice/Pola355.java test/Pola355Test.java \
   test/LogicTest.java test/StatistikPemakaianTest.java test/TindakLanjut346Test.java test/FlowTransport347Test.java test/ReleaseAssetsTest.java
 if [[ "${1:-}" == "--verify-assets" ]]; then
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.ReleaseAssetsTest app/src/main/assets
@@ -32,4 +33,5 @@ else
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.KeamananLokal350Test
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.Deterministik353Test
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.Penalaran354Test
+  "$JAVA" -cp "$OUT" id.rusaai.ondevice.Pola355Test
 fi

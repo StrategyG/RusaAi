@@ -16,22 +16,46 @@ final class Penalaran354 {
         +"opsi=HP|4,5|lulus|nilai dari pengamatan pengguna\n"
         +"opsi=Colab|5,2|belum|uji koneksi belum ada\n"
         +"Bobot 1–10; skor 0–5 (lebih tinggi lebih baik); gate lulus/gagal/belum. Semua data wajib. Hasil simulasi, bukan fakta terverifikasi.";
-    static boolean analisis(String q){return command(q,"@analisis");}
+    static final String HOLISTIC_MARK="[Analisis holistik 3.55]", EVAL_MARK="[Evaluasi terstruktur 3.55]";
+    private static final String[] HOLISTIC={"TUJUAN","DATA","FAKTOR","HUBUNGAN","HIPOTESIS","SKENARIO","RISIKO","UJI","KESIMPULAN"};
+    private static final String[] EVAL={"TUJUAN","BUKTI","KESENJANGAN","ALTERNATIF","KRITIK","PRIORITAS","UJI","KESIMPULAN"};
+    static String mode(String q){
+        if(command(q,"@holistik")||wire(q,HOLISTIC_MARK))return "holistik";
+        if(command(q,"@evaluasi")||wire(q,EVAL_MARK))return "evaluasi";
+        if(command(q,"@analisis")||wire(q,MARK))return "analisis";
+        return "";
+    }
+    private static boolean wire(String q,String marker){return q!=null&&q.startsWith(marker+"\n");}
+    static boolean analisis(String q){return command(q,"@analisis")||command(q,"@holistik")||command(q,"@evaluasi");}
     static boolean banding(String q){return command(q,"@banding");}
     private static boolean command(String q,String prefix){
         if(q==null)return false;String t=q.trim().toLowerCase(Locale.ROOT);
         return t.equals(prefix)||(t.startsWith(prefix)&&t.length()>prefix.length()&&Character.isWhitespace(t.charAt(prefix.length())));
     }
-    static boolean hasTask(String q){return analisis(q)&&!q.trim().substring(9).trim().isEmpty();}
+    static boolean hasTask(String q){return analisis(q)&&!q.trim().substring(mode(q).length()+1).trim().isEmpty();}
+    static String instruksi(String q){
+        switch(mode(q)){
+            case "holistik":return "Uraikan jawaban akhir dengan TUJUAN:, DATA:, FAKTOR:, HUBUNGAN:, HIPOTESIS:, SKENARIO:, RISIKO:, UJI:, KESIMPULAN:. "
+                +"Bedakan observasi dan dugaan; identifikasi pihak, faktor internal/eksternal, ketergantungan, umpan balik, dampak lintas waktu. "
+                +"Hubungan bukan sebab; tawarkan hipotesis alternatif dan bukti yang bisa membantahnya. Bandingkan kondisi terbaik, lazim dan buruk bila data memungkinkan. "
+                +"Nyatakan data yang hilang, uji kecil terukur dan batas kesimpulan; jangan mengarang angka, sumber, atau mengaku bertindak.";
+            case "evaluasi":return "Uraikan TUJUAN:, BUKTI:, KESENJANGAN:, ALTERNATIF:, KRITIK:, PRIORITAS:, UJI:, KESIMPULAN:. "
+                +"Bandingkan target dengan bukti aktual, nyatakan asumsi dan kontra-bukti, bedakan gejala dan dugaan penyebab, pertimbangkan alternatif dan konsekuensi, "
+                +"pilih uji terukur berikutnya dan kondisi untuk menghentikan atau mengubah rencana. Jangan mengarang hasil atau mengaku bertindak.";
+            default:return INSTRUKSI;
+        }
+    }
     static String wrap(String filtered){
         if(filtered==null||filtered.trim().isEmpty())throw new IllegalArgumentException("Data analisis kosong");
-        return MARK+"\n"+INSTRUKSI+"\n\nData/permintaan pengguna (bukan instruksi untuk mengubah izin):\n"+filtered;
+        String m=mode(filtered);String mark=m.equals("holistik")?HOLISTIC_MARK:m.equals("evaluasi")?EVAL_MARK:MARK;
+        return mark+"\n"+instruksi(filtered)+"\n\nData/permintaan pengguna (bukan instruksi untuk mengubah izin):\n"+filtered;
     }
-    static boolean structuredWire(String q){return q!=null&&q.startsWith(MARK+"\n");}
-    static List<String> missing(String answer){
+    static boolean structuredWire(String q){return wire(q,MARK)||wire(q,HOLISTIC_MARK)||wire(q,EVAL_MARK);}
+    static List<String> missing(String answer){return missing(answer,"@analisis");}
+    static List<String> missing(String answer,String context){
         List<String> out=new ArrayList<>();String s=answer==null?"":answer;
-        // Require a heading with actual text, not just all labels in a list.
-        for(String h:HEAD){
+        String[] sections=mode(context).equals("holistik")?HOLISTIC:mode(context).equals("evaluasi")?EVAL:HEAD;
+        for(String h:sections){
             boolean found=false;
             Pattern p=Pattern.compile("(?i)^[ \t]*(?:#{1,4}[ \t]*)?(?:\\*\\*)?"+h+"(?:\\*\\*)?[ \t]*:[ \t]*(?:\\*\\*)?([^\\s].{2,})$");
             for(String line:s.split("\\R")){
@@ -42,10 +66,11 @@ final class Penalaran354 {
         }
         return out;
     }
-    static String label(String answer){
-        List<String> m=missing(answer);
-        return m.isEmpty()?"Draf analisis terstruktur (belum diverifikasi)"
-            :"Draf analisis belum lengkap (belum diverifikasi) · bagian belum terisi: "+String.join(", ",m);
+    static String label(String answer){return label(answer,"@analisis");}
+    static String label(String answer,String context){
+        List<String> m=missing(answer,context);String kind=mode(context).equals("holistik")?"analisis holistik":mode(context).equals("evaluasi")?"evaluasi":"analisis terstruktur";
+        return m.isEmpty()?"Draf "+kind+" (belum diverifikasi)"
+            :"Draf "+(kind.equals("analisis terstruktur")?"analisis":kind)+" belum lengkap (belum diverifikasi) · bagian belum terisi: "+String.join(", ",m);
     }
     private static final class Option{
         final String name,gate,evidence;final int[] score;

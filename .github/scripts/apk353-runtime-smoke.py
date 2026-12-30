@@ -56,11 +56,11 @@ def main():
     adb("shell","wm","density","160",check=False);adb("shell","wm","size","412x800",check=False)
     adb("shell","svc","wifi","disable",check=False);adb("shell","svc","data","disable",check=False)
     step("Installing compiled candidate APK with exact model and debug signature")
-    print(adb("install","-t",str(ROOT/"RusaAi-3.54-pilot.apk"),timeout=300))
+    print(adb("install","-t",str(ROOT/"RusaAi-3.55-pilot.apk"),timeout=300))
     pkg=adb("shell","dumpsys","package","id.rusaai.ondevice",timeout=60)
-    assert "versionCode=68" in pkg and "3.54-ondevice" in pkg
+    assert "versionCode=69" in pkg and "3.55-ondevice" in pkg
     assert "primaryCpuAbi=arm64-v8a" in pkg or "arm64-v8a" in pkg
-    step("APK INSTALL PASS versionCode 68, ARM64")
+    step("APK INSTALL PASS versionCode 69, ARM64")
     print(adb("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity",timeout=180))
     r=wait(lambda:(lambda r:r if node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None else None)(root()),300,"onboarding/chat screen")
     shot("01-initial",r); skip=node(r,"Lewati","text")
@@ -77,8 +77,8 @@ def main():
     step("DETERMINISTIC ARITHMETIC PASS: 14")
     # Trigger the actual model on a fresh, offline app; the asset may be lazy.
     r=root(); input_node=node(r,"Kotak tulis pesan"); assert input_node is not None
-    tap(input_node); adb("shell","input","text","Tulis%satu%skalimat%stentang%srusa%sdi%shutan.",timeout=45)
-    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "rusa" in text(r).casefold() else None)(root()),100,"synthetic text input")
+    tap(input_node); adb("shell","input","text","@holistik%spilih%scara%smembuat%sproyek%ssederhana.",timeout=45)
+    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "@holistik" in text(r).casefold() else None)(root()),100,"synthetic text input")
     tap(node(r,"Kirim"))
     step("Sent synthetic free-language prompt to local app, no Flow")
     def ready():
@@ -91,7 +91,7 @@ def main():
             raise AssertionError('APK process died during native inference; crash log captured')
         r=root()
         txt=text(r)
-        if "Dijawab di HP ini" in txt:
+        if "Dijawab di HP ini" in txt and "Draf analisis holistik" in txt:
             return r
         if "Belum terjawab" in txt:
             (OUT/"model-failed-ui.txt").write_text(txt)
@@ -99,7 +99,7 @@ def main():
     r=wait(answer,180,"actual native model response (Dijawab di HP ini)")
     shot("03-inference",r)
     print("APP OUTPUT:\n"+text(r),flush=True)
-    step("ACTUAL LOCAL INFERENCE PASS: non-empty response via model path")
+    step("ACTUAL LOCAL HOLISTIC INFERENCE PASS: non-empty draft labeled; no accuracy claim")
     # A second explicit prompt must get a fresh completion, not stale UI.
     r=root(); tap(node(r,"Kotak tulis pesan"))
     adb("shell","input","text","Jawab%sangka%ssaja:%sdua%sditambah%stiga.",timeout=45)

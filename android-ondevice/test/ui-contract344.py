@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 68' in gradle and '3.54-ondevice' in gradle,'version gate')
+check('versionCode = 69' in gradle and '3.55-ondevice' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
@@ -80,7 +80,7 @@ check('KeamananLokal350.manifestSama(resmi,manBytes)' in src and 'KeamananLokal3
 check('getBoolean("proaktif",true)' not in src and 'proaktifReceiver350(ui)' in src and 'intervalReceiver350(ui)' in src,'proactive receiver fails closed')
 check('izin.putBoolean("setuju_heartbeat340",false)' in src and 'KeamananLokal350.pertahankanIzinHeartbeat' in src,'revoke and interval change require consent')
 check('colabQuick351.setOnClickListener(v->bukaColabLangsung351())' in src and 'new LinearLayout.LayoutParams(dp(56),dp(48))' in src,'one tap direct Colab control and 48dp height')
-check('RusaAi_Gratis_Analisis_354.ipynb' in src and 'Notebook dibuka · login dan Run manual. Belum tersambung otomatis.' in src,'immutable notebook and honest status')
+check('RusaAi_Gratis_Holistik_355.ipynb' in src and 'Notebook dibuka · login dan Run manual. Belum tersambung otomatis.' in src,'immutable notebook and honest status')
 check('RusaAi_Flow_Checkpoint_353.ipynb' in src and 'void bukaProyekDrive352()' in src and 'Status Drive belum terverifikasi.' in src,'project recovery notebook and honest status')
 check('Deterministik353.route(q)' in src and 'tampilPresisi353(q,presisi)' in src,'deterministic route before model')
 check('pakaiIzin353(izin,ctx.base+"/api/flow/chat","POST",body353,q)' in src,'Flow exact wire approval at send')
@@ -107,6 +107,10 @@ check('if(Penalaran354.analisis(qTetap))payload[0]=Penalaran354.wrap(payload[0])
       'Analysis wrapper before exact Flow approval')
 check('pakaiIzin353(izin,"clipboard:colab","COPY",salin354,salin354)' in src and 'salinTeks339(salin354)' in src,
       'Manual structured clipboard exact approval')
-check('Penalaran354.label(isi)' in src and 'Penalaran354.label(clipped)' in src,
+check('Penalaran354.label(isi,q)' in src and 'Penalaran354.label(clipped,q)' in src,
       'Incomplete output disclosed, never verified')
+check('if(Pola355.command(q))return tampilPresisi353(q,Pola355.analyze(q));' in src,
+      'Pattern analysis stays pure local deterministic')
+check('Penalaran354.instruksi(q)' in src and 'Penalaran354.label(clipped,q)' in src,
+      'Holistic/evaluation mode chooses corresponding instructions and section check')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')
