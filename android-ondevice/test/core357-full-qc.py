@@ -143,11 +143,14 @@ def run(serial,apk,out):
         press("Buka Chat","content-desc")
         press("Buka Sesuaikan RusaAi","content-desc")
         profile("Chat Rahasia");press("Terapkan")
-        r=wait(lambda r:smoke.has(r,"Sementara · tidak disimpan"),"Privacy profile did not open temporary chat")
+        wait(lambda r:smoke.has(r,"Sementara · tidak disimpan"),"Privacy profile did not activate temporary state")
         req(cfg()["profileId"]=="rahasia" and cfg()["ingatanMode"]=="mati","Privacy mode not persisted")
+        # Applying preset returns to Sesuaikan; verify actual Chat, not only header.
+        press("Buka Chat","content-desc")
+        r=wait(lambda r:smoke.has(r,"Sementara · tidak disimpan") and smoke.node(r,"Buka Colab gratis (login dan Run manual)") is not None and smoke.node(r,"Kotak tulis pesan") is not None,"Privacy chat controls not rendered")
         colab=smoke.node(r,"Buka Colab gratis (login dan Run manual)")
         req(colab is not None and colab.get("enabled")=="false","Privacy profile leaves Colab accessible")
-        shot("privacy-profile",r);print("FULL 7 PASS: secret profile starts temporary chat, memory off, Colab disabled",flush=True)
+        shot("privacy-profile",r);print("FULL 7 PASS: secret profile activates temporary chat, memory off, Colab disabled",flush=True)
         print("EXACT CORE ADDITIONAL QC 7/7 PASS (synthetic isolated translated emulator; not production release)",flush=True)
     except Exception:
         try:shot("failure",root())
