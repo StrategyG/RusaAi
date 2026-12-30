@@ -4941,7 +4941,8 @@ public class MainActivity extends Activity {
         stat341.addView(hapusStat341);
         pageBox.addView(stat341);
         LinearLayout lisensi343=card("Tentang RusaAi",
-            "Versi "+Logic.VERSI+" · Pemrosesan lokal · Lisensi model dan komponen.");
+            ("id.rusaai.ondevice".equals(getPackageName())?"Versi "+Logic.VERSI
+                :"Uji 3.60.1 · Data terpisah. Jangan hapus aplikasi asal.")+" · Pemrosesan lokal · Lisensi model dan komponen.");
         Button bacaLisensi=smallBtn("Lisensi dan atribusi",()->{
             try{
                 StringBuilder isi=new StringBuilder();
@@ -9384,7 +9385,7 @@ public class MainActivity extends Activity {
     }
     /** Tangani balasan redirect OAuth dari browser. */
     private void tanganiRedirectGoogle334(Uri uri){
-        if(uri==null||!uri.toString().startsWith(
+        if(!"id.rusaai.ondevice".equals(getPackageName())||uri==null||!uri.toString().startsWith(
                 Logic.GOOGLE334_REDIRECT)) return;
         String state=getSecret("rusaai_dash","google334_state");
         String verifier=getSecret("rusaai_dash","google334_verifier");
@@ -9883,7 +9884,7 @@ public class MainActivity extends Activity {
             if(!r[5].isEmpty()) ubah.put("endpoint",r[5]);
             if(ok){
                 ubah.put("terakhir_ok",Logic.nowStr());
-                boolean rencana=teks!=null && teks.trim().startsWith("@proyek ");
+                boolean rencana=teks!=null && teks.trim().toLowerCase(java.util.Locale.ROOT).startsWith("@proyek ");
                 ubah.put("status",rencana?"tersambung — rencana diterima":"tersambung — tugas terakhir selesai");
                 putPustaka("Agent luar",nama,pesan,rencana?"Disiapkan":"Dilaksanakan",
                     rencana?"Rencana diterima. Proyek belum dijalankan.":"Agent luar menyelesaikan tugas; respons nyata diterima.");
@@ -12615,12 +12616,13 @@ public class MainActivity extends Activity {
                         +(totalF==0?"Peringatan: file berisi 0 item — Timpa dinonaktifkan agar data Anda tidak terhapus kosong.\n\n":"")
                         +"Ini bukan cadangan lengkap. Jangan hapus aplikasi asal.\n\n"
                         +"Gabung: tambah item yang belum ada, data sekarang dipertahankan.\n"
-                        +"Timpa: ganti semua bagian itu dengan isi file.")
+                        +("id.rusaai.ondevice".equals(getPackageName())?"Timpa: ganti semua bagian itu dengan isi file.":"Timpa nonaktif pada aplikasi uji."))
                     .setPositiveButton("Gabung",(d,w)->applyImport(data,false))
                     .setNeutralButton("Timpa",(d,w)->applyImport(data,true))
                     .setNegativeButton("Batal",null).create();
                     dlg.show();
-                    if(totalF==0) dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
+                    if(totalF==0 || !"id.rusaai.ondevice".equals(getPackageName()))
+                        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(false);
                 });
             }catch(Exception e){
                 runOnUiThread(()->{ sembunyiProses();

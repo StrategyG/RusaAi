@@ -77,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [upgrade, runtime, a2a]
+        suite: [upgrade, alongside360, runtime, a2a]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -90,7 +90,7 @@ jobs:
           name: RusaAi-3.60.1-Uji
           path: pilot
       - uses: actions/download-artifact@v4
-        if: matrix.suite == 'upgrade'
+        if: matrix.suite == 'upgrade' || matrix.suite == 'alongside360'
         with:
           name: synthetic-baseline-do-not-distribute
           path: pilot
@@ -102,7 +102,7 @@ jobs:
           name: rusaai-3.59-core-debug-pilot-model
           path: pilot
       - uses: actions/download-artifact@v4
-        if: matrix.suite == 'upgrade'
+        if: matrix.suite == 'upgrade' || matrix.suite == 'alongside360'
         with:
           github-token: ${{ github.token }}
           run-id: 52799685971
@@ -142,10 +142,12 @@ jobs:
           EMU_PID=$!
           trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
           case "$SUITE" in
-            upgrade)
-              mv RusaAi-3.59-Core-pilot.apk 359.apk
+            upgrade|alongside360)
+              if [[ "$SUITE" == upgrade ]]; then
+                mv RusaAi-3.59-Core-pilot.apk 359.apk
+                echo '1a6a8a3b610b4ade5e208dfd57721d01f2692ba8b00adf997b416d18d6d33020  359.apk' | sha256sum -c -
+              fi
               mv RusaAi-3.60-Core-pilot.apk 360.apk
-              echo '1a6a8a3b610b4ade5e208dfd57721d01f2692ba8b00adf997b416d18d6d33020  359.apk' | sha256sum -c -
               echo '2fe99914ddd8930a4fce4543e5ab9953df283452c6a1849f0c8d190107f09320  360.apk' | sha256sum -c -
               echo "$SEED_SHA  seed.apk" | sha256sum -c -
               python3 -u ../android-ondevice/test/upgrade_emulator.py | tee live-evidence/upgrade.log ;;

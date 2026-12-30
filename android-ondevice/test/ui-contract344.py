@@ -70,6 +70,13 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
+check('if (trial != null) it.enable = false' in gradle,'isolated trial must not build a release variant')
+trial_pkg="id.rusaai.ondevice.trial3601"
+trial_xml=ET.parse(P/"app/src/trial/res/xml/shortcuts.xml").getroot()
+intents=trial_xml.findall(".//intent")
+check(len(intents)==2 and all(i.get(ns+"targetPackage")==trial_pkg and i.get(ns+"targetClass")=="id.rusaai.ondevice.MainActivity" for i in intents),"trial shortcuts stay isolated")
+app_xml=ET.parse(P/"app/src/main/AndroidManifest.xml").getroot()
+check(app_xml.find(".//provider").get(ns+"authorities")=="${applicationId}.paket" and app_xml.find(".//data").get(ns+"scheme")=="${applicationId}","package-bound provider and callback")
 check('versionCode = 74' in gradle and '3.60-ondevice-core' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and

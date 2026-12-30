@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins { id("com.android.application") }
 val signingNames = listOf("RUSAAI_KEYSTORE", "RUSAAI_STORE_PASSWORD", "RUSAAI_KEY_ALIAS", "RUSAAI_KEY_PASSWORD", "RUSAAI_RELEASE_CERT_SHA256")
 val uiEmulator = providers.gradleProperty("rusaaiUiEmulator").orNull == "true"
@@ -45,7 +47,16 @@ android {
     androidResources { noCompress += "task" }
 }
 androidComponents {
-    beforeVariants(selector().withBuildType("release")) { if (uiEmulator || trial != null) it.enable = false }
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            output.versionCode.set(75)
+            output.versionName.set("3.60.1-ondevice-core")
+        }
+    }
+    beforeVariants(selector().withBuildType("release")) {
+        if (uiEmulator) it.enable = false
+        if (trial != null) it.enable = false
+    }
 }
 dependencies {
     implementation("com.google.mediapipe:tasks-genai:0.10.29")
@@ -63,4 +74,21 @@ val verifyReleaseSigning by tasks.registering(Exec::class) {
 }
 tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     dependsOn(verifyProductionAssets, verifyReleaseSigning)
+}
+
+// Explicit owner-side upgrade gate. No upload, no installation and no fallback to debug.
+if (!uiEmulator && trial == null) {
+    tasks.register<Exec>("verifyReleaseUpgrade") {
+        dependsOn("assembleRelease")
+        workingDir(rootProject.projectDir)
+        val apk = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+        doFirst {
+            val previous = requireNotNull(System.getenv("RUSAAI_PREVIOUS_APK"))
+            require(File(previous).isAbsolute && File(previous).isFile)
+            val cert = requireNotNull(System.getenv("RUSAAI_RELEASE_CERT_SHA256"))
+            val sdk = requireNotNull(System.getenv("ANDROID_HOME"))
+            commandLine("python3", "test/upgrade_guard.py", previous, apk.get().asFile.absolutePath,
+                "--build-tools", "$sdk/build-tools/35.0.0", "--pinned-cert", cert)
+        }
+    }
 }
