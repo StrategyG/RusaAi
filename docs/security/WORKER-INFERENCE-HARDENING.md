@@ -53,3 +53,27 @@ No current container scan, physical CPU benchmark, live Model Plane, APK field
 test, production deployment or certification is implied. Historical CI Trivy
 results do not certify current images; use existing production certification
 contract (docs/PRODUCTION_CERTIFICATION.md) for fresh exact-digest evidence.
+
+## Follow-up: native image build
+
+CI run [52812338538](https://github.com/StrategyG/RusaAi/actions/runs/52812338538)
+on the first candidate completed 375 tests with 6 skipped; the PostgreSQL
+integration test verified persisted inference-worker denials, two distinct
+tenant rows, and no unauthorized changes. The RAG/MCP suite passed 66 tests.
+The image-build job failed at the first native download (HTTP 404 from the
+old SourceForge Expat URL), so no fresh Trivy result was produced.
+
+The build now obtains Expat 2.11.0 directly from the
+[official release](https://github.com/libexpat/libexpat/releases/tag/R_2_11_0),
+which includes security fixes. SHA-256 pin is the upstream published asset
+digest, independently verified by downloading the archive:
+`61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa`.
+The pinned SQLite 3.54.1 SHA3-256 and both CPython source SHA-256 digests
+also verified against freshly downloaded archives. HTTPS and redirect
+protocols are explicitly constrained to HTTPS; failures and mismatches
+remain fatal. All four images now verify that the loaded shared Expat and
+CPython pyexpat versions match 2.11.0, in addition to the existing linkage
+and SQLite checks. New regression tests enforce those contracts.
+
+Local follow-up: shell syntax passed; 346 tests passed, 40 skipped; Ruff passed.
+No local Docker runtime is available; rerun container build and scan in CI.
