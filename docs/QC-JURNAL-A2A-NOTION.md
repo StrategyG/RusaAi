@@ -1,0 +1,6 @@
+# QC jurnal A2A dan Notion — exact RusaAi Core 3.57
+30 Des 2026. Jurnal adalah draf konseptual dari catatan sumber, bukan riset empiris/peer review. Tidak melakukan retrieval atau inferensi LLM untuk menyusun hasil.
+- Uji HTTP server: 10/10 PASS termasuk planner, worker, verifier, validasi 7 bagian/3 sitasi, idempotensi dan penolakan output berubah.
+- [Native retry](https://github.com/StrategyG/RusaAi/actions/runs/52785759975): 8/8 PASS melalui APK asli (SHA-256 02c23ce8167bebd92f247df51f5dc6a02b9bec2b1ba45e41e5f9a8f10fc79048), persetujuan/tolak, exact payload, hasil jurnal dibuka di Pusat hasil, restart app dan server tanpa duplikasi. Emulator Android15 ARM64 terjemahan, bukan HP fisik. Artifact 18256008353 ZIP sha256 8fae926ceca70af1f60032bd18ed971e65c4e87a26141d9e39356a5aefa877ba memuat jurnal-from-apk.md dan screenshot.
+- Workflow gagal pada selector judul MCP yang terpotong ketika keyboard terbuka; hierarchy dan screenshot menampilkan server Notion, alamat resmi, penjelasan belum dipasang/dihubungi, tombol Pasang/Batal. Uji ulang selector tetap mensyaratkan informasi consent dan kedua tombol aktif.
+- Inisialisasi langsung endpoint resmi https://mcp.notion.com/mcp memberikan HTTP 401; OAuth interaktif belum diimplementasikan pada APK. Belum pernah login, discovery tools atau membuat halaman pada akun Notion. Tidak ada klaim produksi penuh.

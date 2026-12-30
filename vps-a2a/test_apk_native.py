@@ -282,7 +282,7 @@ def run(serial, apk, out, core=False, expected_sha=None, journal_notion=False):
                     press("Kotak tulis pesan","content-desc")
                     call("shell","input","text",shlex.quote(command.replace(" ","%s")),timeout=90)
                     press("Kirim","content-desc")
-                    return wait(lambda r:has(r,"Pasang server MCP?") and has(r,"https://mcp.notion.com/mcp"),"MCP installation consent missing")
+                    return wait(lambda r:has(r,"Server: Notion") and has(r,"https://mcp.notion.com/mcp") and has(r,"Belum terpasang dan belum dihubungi") and any(n.get("text")=="Pasang" and n.get("enabled")=="true" for n in r.iter("node")) and any(n.get("text")=="Batal" and n.get("enabled")=="true" for n in r.iter("node")),"MCP installation consent missing")
                 def chosen(label):
                     def candidate(root):
                         nodes=[n for n in root.iter("node") if n.get("text","").casefold()==label.casefold() and n.get("enabled","true")=="true"]
