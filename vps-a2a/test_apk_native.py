@@ -133,6 +133,12 @@ def run(serial, apk, out):
             gw.coordinator.store.close()
         gw,roles=start()
         calls=[]
+        gateway_calls=[]
+        original_dispatch=server.Handler.dispatch
+        def traced_dispatch(handler,method,params):
+            if not getattr(handler.server,"role",None):gateway_calls.append(method)
+            return original_dispatch(handler,method,params)
+        server.Handler.dispatch=traced_dispatch
         for role in server.ROLE_NAMES:
             original=server.PROCEDURES[role]
             def spy(x,original=original,role=role):
@@ -192,12 +198,25 @@ def run(serial, apk, out):
             require("Rp70000" in rows[0]["artifact"] and "Rp30000" in rows[0]["artifact"] and "QC: 2/2" in rows[0]["artifact"],"Bad artifact")
             tid=rows[0]["id"]
             # App polls at 3s. Wait for persisted local result, read only test prefs.
-            def app_result():
+            def selected_app_state():
+                # Decode XML and JSON first: Android JSONObject may escape
+                # '/' in 2/2, so searching the raw XML can falsely fail.
                 raw=call("shell","run-as",PKG,"cat","shared_prefs/rusaai_dash.xml",check=False)
-                return "Rp70000" in raw and "QC: 2/2" in raw
+                try:
+                    prefs=ET.fromstring(raw)
+                    return {v.get("name"):json.loads(v.text or "[]")
+                            for v in prefs if v.get("name") in ("pustaka","antrean_kerja","audit_kiriman")}
+                except (ET.ParseError,ValueError):return {}
+            def app_result():
+                data=selected_app_state().get("pustaka",[])
+                return any("Rp70000" in item.get("isi","") and "QC: 2/2" in item.get("isi","")
+                           for item in data if isinstance(item,dict))
             end=time.monotonic()+75
             while time.monotonic()<end and not app_result():time.sleep(1)
-            require(app_result(),"No result returned to app storage")
+            state=selected_app_state()
+            (out/"app-result-state.json").write_text(json.dumps(state,indent=2,ensure_ascii=False))
+            require(app_result(),"No decoded result returned to app storage")
+            require(gateway_calls.count("SendMessage")==1 and "GetTask" in gateway_calls,"Polling or send count incorrect")
             print("NATIVE 6 PASS: exact preview approved once; three actual roles; artifact returned to APK",flush=True)
             read_result("07-result-detail")
             print("NATIVE 7 PASS: actual artifact opened in APK Pusat hasil",flush=True)
@@ -215,14 +234,14 @@ def run(serial, apk, out):
             read_result("08-recovered-result")
             print("NATIVE 8 PASS: server and app restart, saved credential and prior result; no task duplicate",flush=True)
             (out/"result.json").write_text(json.dumps({"apk_sha256":h,"version_code":70,"task_count":1,
-               "role_order":calls,"artifact":restored["artifact"],"state":restored["state"],"approved_payload_sha256":expected,
+               "role_order":calls,"gateway_calls":gateway_calls,"artifact":restored["artifact"],"state":restored["state"],"approved_payload_sha256":expected,
                "scope":"translated ARM64 emulator to real loopback HTTP A2A; no public TLS/VPN or physical phone"},indent=2))
             print("APK → VPS A2A NATIVE 8/8 PASS",flush=True)
         except Exception:
             # Synthetic test only; never capture credential entry hierarchy.
             try:shot("failure",inspect() if gw and gw.coordinator.store.list() else None)
             except Exception:pass
-            (out/"failure-state.json").write_text(json.dumps({"tasks":gw.coordinator.store.list() if gw else [],"roles":calls},indent=2))
+            (out/"failure-state.json").write_text(json.dumps({"tasks":gw.coordinator.store.list() if gw else [],"roles":calls,"gateway_calls":gateway_calls},indent=2))
             raise
         finally:
             call("reverse","--remove","tcp:"+str(port),check=False)
