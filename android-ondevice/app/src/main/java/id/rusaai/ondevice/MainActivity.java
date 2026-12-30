@@ -6911,6 +6911,10 @@ public class MainActivity extends Activity {
         if(bisnisFields361!=null)for(EditText e:bisnisFields361)if(e!=null)e.setText("");
         if(bisnisOutput361!=null)bisnisOutput361.setText("Data dibersihkan. Isi angka atau gunakan contoh.");
         bisnisDemo361=false;
+        if(!detach&&pageScroll!=null&&bisnisAktif361()){
+            if(getCurrentFocus() instanceof EditText)getCurrentFocus().clearFocus();
+            pageScroll.scrollTo(0,0);
+        }
         if(detach){bisnisFields361=null;bisnisOutput361=null;}
     }
     private void bisnisBuka361(int mode){
@@ -7059,6 +7063,7 @@ public class MainActivity extends Activity {
         dataDaftar361=edits;
         for(int i=0;i<3;i++){
             EditText e=field(i==2?"https://contoh.id":labels[i]);edits[i]=e;
+            e.setContentDescription("Isian "+labels[i]);
             e.setSaveEnabled(false);e.setFreezesText(false);e.setLongClickable(false);
             e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
             e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
@@ -7067,6 +7072,7 @@ public class MainActivity extends Activity {
             box.addView(bagianJudulTeks(labels[i]));box.addView(e);
         }
         TextView note=tv("Perubahan yang belum disimpan dibersihkan saat layar ditinggalkan.",15,MUTED,false);
+        note.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         box.addView(note);
         Button read=smallBtn("Muat profil tersimpan",()->{
             if(!brankas361()||edits!=dataDaftar361)return;
@@ -7080,6 +7086,8 @@ public class MainActivity extends Activity {
         box.addView(read,new LinearLayout.LayoutParams(-1,-2));
         box.addView(smallBtn("Simpan terenkripsi",()->{
             if(!brankas361()||edits!=dataDaftar361)return;
+            android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+            if(im!=null)im.hideSoftInputFromWindow(note.getWindowToken(),0);
             try{
                 String a=edits[0].getText().toString().trim(),b=edits[1].getText().toString().trim(),w=edits[2].getText().toString().trim();
                 if(raw.contains(Profil361.KEY))Profil361.open(dek330,raw.getString(Profil361.KEY,""));
@@ -7090,6 +7098,7 @@ public class MainActivity extends Activity {
                 bersihProfil361(false);note.setText("Profil terenkripsi tersimpan di HP. Tidak dikirim.");
             }catch(IllegalArgumentException ex){note.setText("Periksa nama, email dan alamat https:// tanpa jalur. Jangan isi rahasia.");}
             catch(Exception ex){note.setText("Penyimpanan belum terverifikasi. Tidak ada salinan teks biasa.");}
+            note.post(()->note.requestRectangleOnScreen(new android.graphics.Rect(0,0,note.getWidth(),note.getHeight()),true));
         }),new LinearLayout.LayoutParams(-1,-2));
         box.addView(textBtn("Hapus profil lokal",()->new AlertDialog.Builder(this)
             .setTitle("Hapus profil pendaftaran?").setMessage("Akun platform tetap ada. Tindakan ini hanya menghapus profil usaha dari RusaAi.")
@@ -12189,17 +12198,21 @@ public class MainActivity extends Activity {
     }
     private boolean tampilPresisi353(String q,Deterministik353.Result result){
         showPage("Chat");addUser(q);addAssistant(result.text);
-        // The viewport may be resized by the IME after the bubble is added.
+        // Local sheets may be taller than the keyboard-constrained viewport.
+        // Give up IME focus and align after resize, never in a different chat.
         final long generation=chatGenId;
         final ScrollView area=scroll;
-        area.postOnAnimation(()->{
-            if(!destroyed343&&area==scroll&&generation==chatGenId&&"Chat".equals(currentPage)&&!flowMode){
-                area.postOnAnimation(()->{
-                    if(!destroyed343&&area==scroll&&generation==chatGenId&&"Chat".equals(currentPage)
-                       &&!flowMode&&area.getChildCount()>0)area.scrollTo(0,area.getChildAt(0).getBottom());
-                });
-            }
-        });
+        if(q.trim().toLowerCase(java.util.Locale.ROOT).startsWith("@holistik")){
+            input.clearFocus();
+            android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+            if(im!=null)im.hideSoftInputFromWindow(input.getWindowToken(),0);
+            area.setFocusableInTouchMode(true);area.requestFocus();
+        }
+        area.postDelayed(()->{
+            if(!destroyed343&&area==scroll&&generation==chatGenId&&"Chat".equals(currentPage)
+                    &&!flowMode&&area.getChildCount()>0&&input.getText().length()==0)
+                area.scrollTo(0,area.getChildAt(0).getBottom());
+        },420);
         setMeta(result.label()+" · tanpa model atau koneksi");
         if(!chatSementara339){saveHistory(q);catatPesanTerkirim(q);}
         clearAttachment();return true;

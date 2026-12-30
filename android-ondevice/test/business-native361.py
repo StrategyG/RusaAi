@@ -61,6 +61,8 @@ def fill(label,value):
     shell("input","text",shlex.quote(value.replace(" ","%s")))
     time.sleep(.5)
     if "mInputShown=true" in shell("dumpsys","input_method"):shell("input","keyevent","4")
+    if label.startswith("Isian "):
+        wait(lambda r:any(n.get("class")=="android.widget.EditText" and n.get("text")==value for n in r.iter("node")),"synthetic profile field was not entered: "+label,25)
 def success(label):print("PASS:",label,flush=True)
 def chat(cmd):
     r=wait(lambda r:event(r,"Lewati") is not None or event(r,"Kotak tulis pesan") is not None,"onboarding",160)
@@ -102,8 +104,16 @@ def main():
         press("Analisis");see("Periksa data");success("empty input blocked")
         press("Coba contoh toko");see("Prioritas")
         shell("input","keyevent","3");time.sleep(2);launch()
-        r=see("Data dibersihkan")
-        ui.require(not ui.has(r,"Rp2.200.000") and "7800000" not in rawprefs(),"data retained")
+        r=wait(lambda x:ui.has(x,"Data dibersihkan") or event(x,"Kotak tulis pesan") is not None or
+                         ui.has(x,"Analisis bisnis") or ui.has(x,"Coba contoh toko"),"return to protected form")
+        if event(r,"Kotak tulis pesan") is not None:
+            chat("@bisnis");r=see("Analisis bisnis")
+        ui.require(not ui.has(r,"Rp2.200.000") and not ui.has(r,"Contoh simulasi") and "7800000" not in rawprefs(),"data retained")
+        # Check the actual sensitive fields in addition to the summary label.
+        for label in ("Kini Omzet bersih","Kini Biaya variabel tanpa iklan","Lalu Omzet bersih"):
+            field=seek(label)
+            ui.require(field.get("text","") in ("","Kini","Lalu"),"cleared business field still contains a value")
+        success("verified actual input values empty after resume")
         success("background clears inputs and report, no business sample in prefs")
         print("BUSINESS NATIVE PASS")
     elif sys.argv[1]=="registration":
@@ -124,8 +134,11 @@ def main():
         # Ephemeral test identity only; do not capture, print or export its code.
         press("Sudah saya simpan di tempat aman");press("Selesai")
         press("Kembali ke pendaftaran");see("Informasi usaha")
-        fill("Nama usaha","BungaQC");fill("Email usaha","bunga@example.org")
-        press("Simpan terenkripsi");see("Profil terenkripsi tersimpan")
+        fill("Isian Nama usaha","BungaQC");fill("Isian Email usaha","bunga@example.org")
+        success("both synthetic fields verified in actual EditText controls")
+        press("Simpan terenkripsi")
+        r=wait(lambda r:any(ui.has(r,v) for v in ("Profil terenkripsi tersimpan","Periksa nama, email","Penyimpanan belum terverifikasi")),"profile status",25)
+        ui.require(ui.has(r,"Profil terenkripsi tersimpan"),"validation error" if ui.has(r,"Periksa nama, email") else "save not verified")
         data=rawprefs()
         ui.require(all(x not in data for x in (pw,"BungaQC","bunga@example.org")),"plaintext in prefs")
         ui.require(any(n.get("name")=="profil_pendaftaran361" and (n.text or "").startswith("v330:") for n in ET.fromstring(data)),"missing encrypted record")
@@ -136,11 +149,12 @@ def main():
         ui.require(event(r,"Situs resmi") is None and event(r,"Draf lokal") is None,"admin gate not closed")
         success("blocked admin path has no signup or launch")
         press("Status");press("Belum punya akun");press("Google Ads  ›");press("Draf lokal")
-        r=see("Draf dimuat di HP")
-        ui.require(ui.has(r,"BungaQC") and ui.has(r,"bunga@example.org"),"missing draft")
+        r=see("Draf lokal · Google Ads")
+        ui.require(seek("Isian Nama usaha").get("text")=="BungaQC" and seek("Isian Email usaha").get("text")=="bunga@example.org","missing draft")
         secure();success("explicit local draft loads; screenshot protected")
         press("Hapus profil lokal");press("Hapus")
-        see("Profil lokal dihapus")
+        time.sleep(.8)
+        ui.require(seek("Isian Nama usaha").get("text","") in ("Nama usaha",""),"field not cleared")
         ui.require("profil_pendaftaran361" not in rawprefs(),"deletion failed")
         success("profile deleted locally")
         print("REGISTRATION NATIVE PASS; offline only, no platform submission")

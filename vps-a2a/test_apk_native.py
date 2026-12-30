@@ -72,10 +72,17 @@ def run(serial, apk, out, core=False, expected_sha=None):
         call("shell","input","swipe","205","680","205","220","350")
     def seek(label,by="text",scroll=False):
         if not scroll:return wait(lambda r:visible(r,label,by) is not None,"Missing "+label)
-        for _ in range(35):
-            r=inspect()
-            if visible(r,label,by) is not None:return r
-            scroll_down()
+        # Added business cards can leave the next title clipped at the fold.
+        # Short controlled swipes in both directions prevent flinging past it.
+        for a,b in (("630","360"),("350","620")):
+            previous=None
+            for _ in range(36):
+                r=inspect()
+                if visible(r,label,by) is not None:return r
+                layout=tuple((n.get("bounds"),n.get("resource-id")) for n in r.iter("node"))
+                if layout==previous: break
+                previous=layout
+                call("shell","input","swipe","205",a,"205",b,"580")
         raise smoke.Failed("Not visible while scrolling: "+label)
     def press(label,by="text",scroll=False):
         r=seek(label,by,scroll);tap(visible(r,label,by))

@@ -86,7 +86,17 @@ def main():
     adb("shell","input","text","@holistik%spilih%scara%smembuat%sproyek%ssederhana.",timeout=45)
     r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "@holistik" in text(r).casefold() else None)(root()),45,"holistic composer")
     tap(node(r,"Kirim"))
-    r=wait(lambda:(lambda r:r if "Kerangka analisis lokal (tanpa model; belum diverifikasi)" in text(r) and "0/9" in text(r) else None)(root()),45,"actual local scaffold")
+    # Require both original assertions on the visible screen. A long bubble
+    # can extend under the keyboard; scroll like a real user if needed.
+    def scaffold():
+        r=root()
+        if "Kerangka analisis lokal (tanpa model; belum diverifikasi)" in text(r) and "0/9" in text(r):
+            return r
+        if "@holistik" in text(r):
+            adb("shell","input","swipe","210","380","210","166","400")
+            step("Scrolled chat to inspect long reply")
+        return None
+    r=wait(scaffold,45,"actual local scaffold")
     shot("02b-holistic-scaffold",r)
     step("HOLISTIC LOCAL SCAFFOLD PASS: deterministic, no model; full mode via Flow/Colab")
     # Explicit opt-in. Neither the preview nor the engine performs networking.
