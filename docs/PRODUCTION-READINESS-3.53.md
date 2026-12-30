@@ -131,3 +131,12 @@ Tes native kini wajib melihat tombol nonaktif tanpa scroll manual
 saat membuka panel, melakukan satu tap nonaktif tanpa permintaan,
 lalu satu pairing setelah status pulih. Kontrak sumber 72/72 lulus;
 build, runtime dan tes native kandidat baru belum terverifikasi.
+
+
+## QC final kandidat Flow, 30 Desember 2026 11:39 WIB
+Commit sumber APK: `fb2ce9592ebe04bf156e9c7e904566562e7ef088`.
+- [CI Android 52679579656](https://github.com/StrategyG/RusaAi/actions/runs/52679579656): **5/5 job PASS**; Flow native **9/9** (termasuk tombol disabled pada status tertahan tanpa scroll, tap tidak mengirim, re-pair tepat sekali); VPS native **8/8**, Colab manual native **6/6**, deterministic native **6/6**. UI-only emulator untuk skenario konektor; server lokal sintetis, bukan VPS/Colab nyata.
+- [Preflight 52679579723](https://github.com/StrategyG/RusaAi/actions/runs/52679579723): PASS.
+- [APK runtime 52679579643](https://github.com/StrategyG/RusaAi/actions/runs/52679579643): PASS, instalasi APK ARM64 di Android 15 native bridge (bukan HP fisik), aritmetika 14 dan 5 tepat, inferensi lokal nyata berhasil.
+- Model dibundel sesuai pin. APK SHA-256 `6b7e4b2051d3d7b64fae96840089edb757a224091b34b9670ac197bbb6ca0d22`; artifact ZIP SHA-256 terlapor oleh CI `15ce66ba78f1408bbee184d3b15a3a5764901368d80a570bba7e7625b29fe030`. Ini debug pilot, bukan APK dengan signing pemilik.
+- Keputusan: **100% PASS dalam lingkup tes Mode Flow emulator (9/9, VPS 8/8, Colab 6/6)**. GO pilot terisolasi. Rilis publik tetap **NO-GO** sampai gate HP fisik, RAG resmi, signing pemilik, Drive nyata dengan izin, integrasi eksternal sah dan kualitas terpenuhi.
