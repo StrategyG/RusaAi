@@ -55,3 +55,18 @@ sebagai artefak, bukan otomatis tahap selesai.
 - Kualitas penalaran semantik model belum dibuktikan benchmark. Rilis publik
   NO-GO: HP ARM64 fisik, signing pemilik, RAG resmi, Drive nyata dan integrasi
   eksternal sah serta kualitas masih terbuka.
+
+## Temuan runtime 3.55, 30 Desember 2026
+Source 51c37552: Android CI 52724567128 **5/5 PASS**, termasuk
+Flow/VPS/Colab/deterministic native. Preflight 52724567153 PASS.
+APK runtime 52724567073 **FAIL**: instalasi versionCode 69, peluncuran,
+hitungan 14, ekstraksi model 546660344 byte berhasil; @holistik dengan
+instruksi penuh melewati deadline aplikasi 120 detik pada native bridge.
+Screenshot dan log menunjukkan status timeout, bukan respons AI final.
+Kandidat koreksi mempertahankan deadline 120 detik dan seluruh guard;
+untuk mode analisis eksplisit di HP, gunakan instruksi ringkas tiga
+kalimat, hanya pesan saat ini (tanpa riwayat/ingatan), label hasil
+ringkas dan sarankan Flow/Colab untuk analisis penuh. Tidak mengganti
+model, tidak memperpanjang timeout, tidak memalsukan tes. Flow/Colab
+tetap memakai format penuh dan gerbang persetujuan. Menunggu CI runtime
+baru dan bukti draf aktual; belum siap rilis.

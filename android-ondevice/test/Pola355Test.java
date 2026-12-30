@@ -39,6 +39,9 @@ public final class Pola355Test{
   String full="TUJUAN: tujuan\nDATA: data\nFAKTOR: faktor\nHUBUNGAN: hubungan\nHIPOTESIS: dugaan\nSKENARIO: skenario\nRISIKO: risiko\nUJI: tes\nKESIMPULAN: sementara";
   ok(Penalaran354.label(full,hol).equals("Draf analisis holistik (belum diverifikasi)"),"hol label not verification");
   ok(Deterministik353.critical("@holistik hitung margin toko"),"critical gate invariant");
+  ok(Penalaran354.instruksiLokal("@holistik proyek").length()<230,"bounded local instruction");
+  ok(Penalaran354.instruksiLokal("@holistik proyek").contains("maksimal tiga kalimat"),"short local budget");
+  ok(hol.contains("SKENARIO:")&&hol.contains("HIPOTESIS:"),"full remote contract retained");
   // Independent oracle for random integer linear progressions.
   Random rnd=new Random(355);for(int j=0;j<200;j++){
    int start=rnd.nextInt(100000)-50000,d=rnd.nextInt(100)-50,len=4+rnd.nextInt(125);

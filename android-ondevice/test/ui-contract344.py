@@ -111,6 +111,10 @@ check('Penalaran354.label(isi,q)' in src and 'Penalaran354.label(clipped,q)' in 
       'Incomplete output disclosed, never verified')
 check('if(Pola355.command(q))return tampilPresisi353(q,Pola355.analyze(q));' in src,
       'Pattern analysis stays pure local deterministic')
-check('Penalaran354.instruksi(q)' in src and 'Penalaran354.label(clipped,q)' in src,
+check('Penalaran354.instruksiLokal(q)' in src and 'Penalaran354.label(clipped,q)' in src,
       'Holistic/evaluation mode chooses corresponding instructions and section check')
+check('ringkasAnalisis355?new String[]{"","Hanya pesan ini · analisis lokal ringkas"}' in src
+      and 'ringkasAnalisis355?"":PromptLokal350.riwayat' in src
+      and 'mascotHandler.postDelayed(timeout,120000)' in src,
+      'Local analysis bounded short prompt, no prior history, timeout unchanged')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

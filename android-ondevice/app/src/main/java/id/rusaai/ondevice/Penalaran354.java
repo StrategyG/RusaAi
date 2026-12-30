@@ -45,6 +45,15 @@ final class Penalaran354 {
             default:return INSTRUKSI;
         }
     }
+    /** Smaller on-device model: deliberately bounded summary, not nine long
+     * sections. Flow/Colab retains the full contract. */
+    static String instruksiLokal(String q){
+        switch(mode(q)){
+            case "holistik":return "Jawab Indonesia, maksimal tiga kalimat pendek. FAKTOR: satu faktor. HIPOTESIS: satu dugaan. UJI: satu tes. Tulis tidak tahu jika data kurang; jangan mengaku bertindak.";
+            case "evaluasi":return "Jawab Indonesia, maksimal tiga kalimat pendek. BUKTI: data yang ada. KESENJANGAN: satu gap. UJI: satu tes. Jika kurang data, katakan tidak tahu.";
+            default:return "Jawab Indonesia, maksimal tiga kalimat pendek. DATA: yang diketahui. OPSI: satu pilihan. UJI: satu tes. Tulis tidak tahu jika data kurang.";
+        }
+    }
     static String wrap(String filtered){
         if(filtered==null||filtered.trim().isEmpty())throw new IllegalArgumentException("Data analisis kosong");
         String m=mode(filtered);String mark=m.equals("holistik")?HOLISTIC_MARK:m.equals("evaluasi")?EVAL_MARK:MARK;
