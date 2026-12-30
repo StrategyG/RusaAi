@@ -1,0 +1,67 @@
+name: Exact Core 3.57 full APK UI and privacy QC
+on:
+  push:
+    branches: ["dot/core357-full-qc"]
+    paths: ["android-ondevice/test/**", ".github/workflows/core357-full-qc.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-pilot-apk-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download the exact previously delivered Core pilot APK
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: "18253936233"
+          run-id: "52780085093"
+          github-token: ${{ github.token }}
+          path: pilot-apk
+          merge-multiple: true
+      - name: Verify exact binary SHA and install emulator prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(stat -c %s pilot-apk/RusaAi-3.57-Core-pilot.apk)" = 576679411
+          echo '02c23ce8167bebd92f247df51f5dc6a02b9bec2b1ba45e41e5f9a8f10fc79048  pilot-apk/RusaAi-3.57-Core-pilot.apk' | sha256sum -c -
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$SDK/build-tools/35.0.0/apksigner" verify --verbose pilot-apk/RusaAi-3.57-Core-pilot.apk
+          "$SDK/build-tools/35.0.0/zipalign" -P 16 -c 4 pilot-apk/RusaAi-3.57-Core-pilot.apk
+          test -c /dev/kvm
+          if ! { test -r /dev/kvm && test -w /dev/kvm; }; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          fi
+          test -r /dev/kvm && test -w /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/a2a-apk" ANDROID_AVD_HOME="$RUNNER_TEMP/a2a-apk/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd --name rusa_a2a --package "system-images;android-35;google_apis;x86_64" --path "$ANDROID_AVD_HOME/rusa_a2a.avd" --force
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+      - name: Install exact APK and run complete local UI/retention smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p native-a2a-evidence
+          adb start-server
+          emulator -avd rusa_a2a -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -memory 4096 -cores 2 >native-a2a-evidence/emulator.log 2>&1 &
+          EMU_PID=$!
+          trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$EMU_PID" 2>/dev/null || true' EXIT
+          python3 -u android-ondevice/test/core357-full-qc.py --serial emulator-5554 --apk pilot-apk/RusaAi-3.57-Core-pilot.apk --out native-a2a-evidence | tee native-a2a-evidence/test.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core357-full-exact-ui-evidence
+          path: native-a2a-evidence/
+          if-no-files-found: warn
+          retention-days: 14

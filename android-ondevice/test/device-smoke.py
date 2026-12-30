@@ -65,7 +65,7 @@ def self_test():
         else: raise AssertionError("Small target accepted")
     print("UI PARSER: 7/7 PASS (fixtures, not a device test)")
 
-def run(serial, out, ui_emulator=False, feature_smoke=False):
+def run(serial, out, ui_emulator=False, feature_smoke=False, exact_core=False):
     adb=["adb","-s",serial]
     def call(*args, timeout=20, binary=False):
         p=subprocess.run(adb+list(args),check=True,timeout=timeout,capture_output=True)
@@ -78,7 +78,10 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.57-ondevice-core-ui-test" in pkg,"Refusing non-UI-only build")
+        if exact_core:
+            require("3.57-ondevice-core-ui-test" not in pkg and "3.57-ondevice-core" in pkg and "primaryCpuAbi=arm64-v8a" in pkg and "arm64-v8a" in abi,"Refusing anything but exact ARM64 Core pilot on isolated emulator")
+        else:
+            require("3.57-ondevice-core-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
