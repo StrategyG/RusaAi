@@ -94,4 +94,10 @@ check('boolean enabled=!flowBusy;' in src and 'wizPrimary.setEnabled(enabled)' i
 check('flowBusy=false;flowQuiet=false;flowChecked=true;updateSendEnabled()' in src
       and 'refreshFlowPrimaryEnabled353();' in src,
       'Flow primary is refreshed after status completion')
+check('menu.setOnDismissListener(d->{if(bukaFlow[0]&&!destroyed343)showPanel("Mode Flow");});' in src
+      and 'scroll.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS)' in src,
+      'Flow navigation occurs after modal dismiss and releases scrolled chat focus')
+check(src.index('flowCard.addView(wizPrimary,')<src.index('flowCard.addView(wizGuide);')
+      and 'wizHead.setOrientation(LinearLayout.VERTICAL)' in src,
+      'Connection primary before full guide; status on own line')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

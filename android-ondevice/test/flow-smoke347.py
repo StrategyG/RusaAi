@@ -153,14 +153,15 @@ def run(serial,port,out,vps=False):
                 time.sleep(.1)
             require(stats().get("status_held",False),"Status request did not enter the controlled hold")
             shot("03-pair-busy-initial.png")
-            # Make the primary button visible before inspecting accessibility;
-            # uiautomator may take much longer than a normal network response.
-            call("shell","input","swipe","205","480","205","400","400")
+            # No scrolling here: explicitly opening Flow from a scrolled
+            # conversation must reveal its primary control by itself.
             def busy_control(r):
                 if not stats().get("status_held",False):return False
                 (out/"03-pair-busy-last.xml").write_bytes(ET.tostring(r,encoding="utf-8"))
                 n=node(r,"Tunggu pemeriksaan sambungan selesai","content-desc")
-                return n is not None and n.get("enabled")=="false"
+                if n is None or n.get("enabled")!="false":return False
+                a,b,c,d=smoke.bounds(n)
+                return (d-b)>=48 and (c-a)>=48 and has(r,"Sambungkan HP ini")
             r=wait(busy_control,"Pair button did not visibly disable during an authenticated status request",35)
             n=node(r,"Tunggu pemeriksaan sambungan selesai","content-desc")
             shot("03-pair-busy-disabled.png")
@@ -185,10 +186,9 @@ def run(serial,port,out,vps=False):
                     and has(r,"Belum tersambung · pesan baru tidak dikirim online.")
                     and n is not None and n.get("enabled")=="true" and n.get("clickable")=="true")
         wait(re_pair_ready,"Authenticated sleeping status / enabled pair control missing",45)
-        # Reveal the button completely, then re-check the exact enabled control.
-        # This is one deliberate tap, never an automatic repeat of the pair POST.
-        call("shell","input","swipe","205","480","205","400","400")
-        r=wait(re_pair_ready,"Pair control no longer ready after scroll",45)
+        # Primary is already within reach after navigation. One deliberate
+        # tap, never an automatic repeat of a pair POST.
+        r=wait(re_pair_ready,"Pair control no longer ready",45)
         n=node(r,"Sambungkan","text")
         require(stats()["pair"]==1,"Unexpected pair before explicit re-pair")
         density=int(re.findall(r"(?:Physical|Override) density:\s*(\d+)",call("shell","wm","density"))[-1])

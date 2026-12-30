@@ -39,6 +39,7 @@ import android.speech.tts.TextToSpeech;
 import android.os.Debug;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -1177,12 +1178,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams fcp=new LinearLayout.LayoutParams(-1,-2);
         fcp.setMargins(dp(16),dp(12),dp(16),0); flowCard.setLayoutParams(fcp);
         flowCard.setPadding(dp(16),dp(16),dp(16),dp(16)); flowCard.setVisibility(View.GONE);
-        LinearLayout wizHead=new LinearLayout(this); wizHead.setOrientation(LinearLayout.HORIZONTAL);
-        wizHead.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout wizHead=new LinearLayout(this); wizHead.setOrientation(LinearLayout.VERTICAL);
         wizHead.addView(tv("Sambungan (tambahan)",17,TEXT,true));
-        View wizSpacer=new View(this); wizHead.addView(wizSpacer,new LinearLayout.LayoutParams(0,1,1f));
         featureStatus=tv("● Belum tersambung",16,MUTED,true);
-        wizHead.addView(featureStatus);
+        featureStatus.setPadding(0,dp(4),0,0);
+        wizHead.addView(featureStatus,new LinearLayout.LayoutParams(-1,-2));
         flowCard.addView(wizHead);
         wizStep=tv("Langkah 1 dari 3   ● ○ ○",16,ACCENT,true);
         wizStep.setPadding(0,dp(12),0,0); flowCard.addView(wizStep);
@@ -1196,7 +1196,6 @@ public class MainActivity extends Activity {
             +"Colab gratis hanya untuk notebook interaktif manual, bukan backend APK. RusaAi tidak meminta sandi Google. "
             +"Sambungan dapat terputus; pilihan Di HP ini selalu tersedia.",16,MUTED,false);
         wizGuide.setLineSpacing(0,1.3f); wizGuide.setPadding(0,0,0,dp(12));
-        flowCard.addView(wizGuide);
         SharedPreferences prefs=getSharedPreferences("rusaai_flow",MODE_PRIVATE);
         prefs.edit().remove("token").apply(); // hapus sesi login lama; token perangkat di "device_token"
         // Kotak kode besar
@@ -1227,6 +1226,10 @@ public class MainActivity extends Activity {
             else flowPair();
         });
         flowCard.addView(wizPrimary,new LinearLayout.LayoutParams(-1,dp(60)));
+        // Keep the safe primary action within the first viewport; the full
+        // explanation remains visible below it instead of hiding the action.
+        wizGuide.setPadding(0,dp(12),0,dp(12));
+        flowCard.addView(wizGuide);
         Button proyekDrive352=smallBtn("Lanjutkan proyek · Drive",()->bukaProyekDrive352());
         proyekDrive352.setContentDescription("Lanjutkan proyek Colab dari Google Drive");
         flowCard.addView(proyekDrive352,new LinearLayout.LayoutParams(-1,dp(56)));
@@ -2085,7 +2088,7 @@ public class MainActivity extends Activity {
         boolean bound=deviceToken()!=null&&!deviceToken().isEmpty();
         runOnUiThread(()->wizPrimary.setText("Sambungkan"));
         showWizard(1,"Sambungkan HP ini",
-            "Tambahan saja — Di HP ini tetap utama. Ketuk Sambungkan untuk membuat ikatan aman. Tujuan: "
+            "Sambungkan hanya server milik Anda. Colab gratis tetap manual. Tujuan: "
             +(committedFlowBase347.isEmpty()?"belum diatur":committedFlowBase347));
     }
     private void wizardMenunggu(){
@@ -10132,7 +10135,8 @@ public class MainActivity extends Activity {
             "Sesuaikan RusaAi","Sambungan Flow (opsional)",
             "Colab gratis (interaktif)",
             flowMode?"Putuskan Flow":"Lihat kemampuan RusaAi"};
-        new AlertDialog.Builder(this)
+        final boolean[] bukaFlow={false};
+        AlertDialog menu=new AlertDialog.Builder(this)
             .setTitle("Tambah / tindakan")
             .setItems(label,(d,w)->{
                 if(w==0) pickAttachment();
@@ -10142,11 +10146,16 @@ public class MainActivity extends Activity {
                     else masukChatSementara339(); }
                 else if(w==3) dialogKekuatan339();
                 else if(w==4) showPanel("Sesuaikan");
-                else if(w==5) showPanel("Mode Flow");
+                else if(w==5) bukaFlow[0]=true;
                 else if(w==6) menuColabGratis349();
                 else if(flowMode)konfirmasiCabutFlow347();
                 else showPanel("Kemampuan");
-            }).setNegativeButton("Batal",null).show();
+            }).setNegativeButton("Batal",null).create();
+        // Return focus from the modal before navigating to the Flow card.
+        // Navigating inside setItems causes the dismissal to restore the
+        // old scrolled chat position over the newly revealed card.
+        menu.setOnDismissListener(d->{if(bukaFlow[0]&&!destroyed343)showPanel("Mode Flow");});
+        menu.show();
     }
     private void perbaruiTombolKirim339(){
         if(sendBtn==null||input==null) return;
@@ -10448,7 +10457,7 @@ public class MainActivity extends Activity {
         if(flow){
             // Entering Flow is explicit navigation. Show connection controls,
             // even when the wizard title is unchanged after sleeping/reopening.
-            if(scroll!=null)scroll.post(()->{if(flowMode&&"Chat".equals(currentPage))scroll.scrollTo(0,0);});
+            revealFlowControls353();
             if(flowOnline&&Logic.statusBasi(flowLastOnlineMs,System.currentTimeMillis(),30000))
                 flowOnline=false; // bukti lama tidak cukup: cek ulang sebelum klaim Aktif
             setMeta(flowOnline?"Siap dipakai. Tulis pesan.":"");
@@ -10457,6 +10466,26 @@ public class MainActivity extends Activity {
             else { wizardAwal(); startWizardTick(); }
             if(!flowBusy&&(!deviceToken().isEmpty()||!pendingToken347().isEmpty())) flowCheckStatus(true);
         } else { stopWizardTick(); setMeta(""); }
+    }
+    /** Explicit navigation: release composer focus so Android cannot
+     * restore a scrolled chat descendant over the connection card. */
+    private void revealFlowControls353(){
+        if(scroll==null)return;
+        if(input!=null){
+            input.clearFocus();
+            android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)
+                getSystemService(INPUT_METHOD_SERVICE);
+            if(imm!=null)imm.hideSoftInputFromWindow(input.getWindowToken(),0);
+        }
+        scroll.setFocusableInTouchMode(true);
+        scroll.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        scroll.requestFocus();
+        scroll.scrollTo(0,0);
+        final long epoch=flowEpoch347.get();
+        scroll.postDelayed(()->{
+            if(!destroyed343&&flowMode&&"Chat".equals(currentPage)&&epoch==flowEpoch347.get()
+                    &&!flowOnline&&(input==null||!input.hasFocus()))scroll.scrollTo(0,0);
+        },300);
     }
     /** A busy status request must never leave a tappable pairing button
      * that silently discards the user's click. Only UI state changes here;

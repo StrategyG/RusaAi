@@ -117,3 +117,17 @@ lainnya tidak berubah; status rilis tetap NO-GO.
   dapat selesai tanpa memperpanjang timeout produksi. Bukti UI
   selama hold juga disimpan. Tidak ada perubahan sumber APK pada
   koreksi harness ini. Menunggu CI native ulang, **bukan rilis**.
+
+### Temuan UI nyata, CI 52678473835 (30 Desember 11:29 WIB)
+Preflight 52678473870 PASS. Flow native tetap gagal walau status
+sintetis terbukti masih ditahan; screenshot dan hierarchy menunjukkan
+kartu Flow berada di bawah viewport, bukan bukti bahwa tombol masih
+aktif. Kontrol pairing tidak dapat dilihat. Perbaikan aplikasi:
+navigasi setelah dialog tindakan dismiss, lepaskan fokus composer
+tanpa menghapus draf, buka kartu dari atas, status di baris tersendiri
+dan aksi utama sebelum panduan lengkap. Peringatan server milik
+pengguna dan Colab gratis manual tetap tampil sebelum aksi.
+Tes native kini wajib melihat tombol nonaktif tanpa scroll manual
+saat membuka panel, melakukan satu tap nonaktif tanpa permintaan,
+lalu satu pairing setelah status pulih. Kontrak sumber 72/72 lulus;
+build, runtime dan tes native kandidat baru belum terverifikasi.
