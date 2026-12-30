@@ -75,12 +75,21 @@ def main():
     r=wait(lambda:(lambda r:r if "Hasil kode deterministik: 14" in text(r) else None)(root()),60,"exact arithmetic")
     shot("02a-deterministic",r)
     step("DETERMINISTIC ARITHMETIC PASS: 14")
-    # Trigger the actual model on a fresh, offline app; the asset may be lazy.
-    r=root(); input_node=node(r,"Kotak tulis pesan"); assert input_node is not None
-    tap(input_node); adb("shell","input","text","@holistik%spilih%scara%smembuat%sproyek%ssederhana.",timeout=45)
-    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "@holistik" in text(r).casefold() else None)(root()),100,"synthetic text input")
+    # The complex local path is explicitly a no-model preparation sheet;
+    # previous genuine holistic inference timed out twice at 120s.
+    r=root();tap(node(r,"Kotak tulis pesan"))
+    adb("shell","input","text","@holistik%spilih%scara%smembuat%sproyek%ssederhana.",timeout=45)
+    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "@holistik" in text(r).casefold() else None)(root()),45,"holistic composer")
     tap(node(r,"Kirim"))
-    step("Sent synthetic free-language prompt to local app, no Flow")
+    r=wait(lambda:(lambda r:r if "Kerangka analisis lokal (tanpa model; belum diverifikasi)" in text(r) and "0/9" in text(r) else None)(root()),45,"actual local scaffold")
+    shot("02b-holistic-scaffold",r)
+    step("HOLISTIC LOCAL SCAFFOLD PASS: deterministic, no model; full mode via Flow/Colab")
+    # Separate genuine ordinary local inference: never count scaffold as model output.
+    r=root();input_node=node(r,"Kotak tulis pesan");assert input_node is not None
+    tap(input_node);adb("shell","input","text","Tulis%satu%skalimat%stentang%srusa%sdi%shutan.",timeout=45)
+    r=wait(lambda:(lambda r:r if node(r,"Kirim") is not None and "rusa" in text(r).casefold() else None)(root()),100,"ordinary model text input")
+    tap(node(r,"Kirim"))
+    step("Sent synthetic ordinary free-language prompt to local app, no Flow")
     def ready():
         output=adb("shell","run-as","id.rusaai.ondevice","ls","-l","files/qwen25-05b-q8.task",timeout=20,check=False)
         return "546660344" in output
@@ -91,7 +100,7 @@ def main():
             raise AssertionError('APK process died during native inference; crash log captured')
         r=root()
         txt=text(r)
-        if "Dijawab di HP ini" in txt and "Draf analisis holistik" in txt:
+        if "Dijawab di HP ini" in txt and "Draf AI (belum diverifikasi)" in txt:
             return r
         if "Belum terjawab" in txt:
             (OUT/"model-failed-ui.txt").write_text(txt)
@@ -99,7 +108,7 @@ def main():
     r=wait(answer,180,"actual native model response (Dijawab di HP ini)")
     shot("03-inference",r)
     print("APP OUTPUT:\n"+text(r),flush=True)
-    step("ACTUAL LOCAL HOLISTIC INFERENCE PASS: non-empty draft labeled; no accuracy claim")
+    step("ACTUAL ORDINARY LOCAL INFERENCE PASS: non-empty model draft; separate from holistic scaffold")
     # A second explicit prompt must get a fresh completion, not stale UI.
     r=root(); tap(node(r,"Kotak tulis pesan"))
     adb("shell","input","text","Jawab%sangka%ssaja:%sdua%sditambah%stiga.",timeout=45)
@@ -118,7 +127,7 @@ def main():
     second=text(r)
     print("SECOND APP OUTPUT:\n"+second,flush=True)
     step("SECOND DETERMINISTIC TURN PASS (exact 5)")
-    (OUT/"result.txt").write_text("Candidate APK compiled, installed and launched; one actual local draft and two deterministic arithmetic turns; translated ARM64 on x86 with KVM, not physical device. Review content quality separately.")
+    (OUT/"result.txt").write_text("Candidate APK compiled, installed and launched; one actual ordinary local model draft, holistic deterministic scaffold and two arithmetic turns; translated ARM64 on x86 with KVM, not physical device. Review content quality separately.")
     step("COMPLETE: ARM64 APK runtime smoke on translated emulator")
 if __name__=="__main__":
     try:main()

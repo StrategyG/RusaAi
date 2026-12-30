@@ -12026,6 +12026,10 @@ public class MainActivity extends Activity {
                 });
             return true;
         }
+        // On-device holistic generation exceeded the real 120-second
+        // deadline twice on translated ARM64. Prefer an honest local
+        // deterministic preparation sheet; full analysis stays opt-in Flow/Colab.
+        if(Penalaran354.analisis(q))return tampilPresisi353(q,Penalaran354.scaffold(q));
         String alasan=alasanResource350();
         if(!alasan.isEmpty()){
             setMeta(alasan+" Draf tidak dikirim.");

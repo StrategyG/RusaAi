@@ -117,4 +117,7 @@ check('ringkasAnalisis355?new String[]{"","Hanya pesan ini · analisis lokal rin
       and 'ringkasAnalisis355?"":PromptLokal350.riwayat' in src
       and 'mascotHandler.postDelayed(timeout,120000)' in src,
       'Local analysis bounded short prompt, no prior history, timeout unchanged')
+check(src.index('if(Penalaran354.analisis(q))return tampilPresisi353(q,Penalaran354.scaffold(q));') >
+      src.index('if(flowMode&&!chatSementara339){',src.index('private boolean kirimBahasaBebas342')),
+      'Local explicit analysis is deterministic scaffold after Flow routing')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

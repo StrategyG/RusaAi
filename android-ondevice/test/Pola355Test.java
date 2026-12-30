@@ -42,6 +42,14 @@ public final class Pola355Test{
   ok(Penalaran354.instruksiLokal("@holistik proyek").length()<230,"bounded local instruction");
   ok(Penalaran354.instruksiLokal("@holistik proyek").contains("maksimal tiga kalimat"),"short local budget");
   ok(hol.contains("SKENARIO:")&&hol.contains("HIPOTESIS:"),"full remote contract retained");
+  Deterministik353.Result sheet=Penalaran354.scaffold("@holistik proyek");
+  ok(sheet.ok&&sheet.text.contains("0/9")&&sheet.text.contains("tanpa model"),"free prose not evidence");
+  sheet=Penalaran354.scaffold("@holistik\nTUJUAN: proyek\nDATA: contoh");
+  ok(sheet.ok&&sheet.text.contains("2/9")&&sheet.text.contains("contoh [dari pengguna]"),"explicit data only");
+  ok(!Penalaran354.scaffold("@evaluasi\nBUKTI: a\nBUKTI: b").ok,"duplicate field withheld");
+  ok(Penalaran354.scaffold("@evaluasi tujuan").text.contains("0/8"),"eval schema");
+  ok(Penalaran354.scaffold("@analisis tujuan").text.contains("0/7"),"analysis schema");
+  ok(!Penalaran354.scaffold("@holistik").ok,"missing goal withheld");
   // Independent oracle for random integer linear progressions.
   Random rnd=new Random(355);for(int j=0;j<200;j++){
    int start=rnd.nextInt(100000)-50000,d=rnd.nextInt(100)-50,len=4+rnd.nextInt(125);

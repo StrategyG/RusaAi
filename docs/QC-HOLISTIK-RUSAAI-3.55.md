@@ -34,8 +34,9 @@ model Qwen 0.5B. Model hanya memberi draf; kode deterministik menghitung data.
 - @analisis dan @banding 3.54 tetap tersedia.
 
 ## Jalur eksekusi
-Mode lokal: model kecil memakai batas yang sama; format belum lengkap diberi
-label. Flow eksternal: satu permintaan, payload instruksi + data terlihat
+Mode lokal: perintah analisis eksplisit memakai kerangka deterministik,
+menandai bagian yang diberikan vs belum diisi, bukan inferensi. Chat biasa
+tetap menggunakan model lokal; Flow eksternal: satu permintaan, payload instruksi + data terlihat
 persis pada dialog persetujuan; tidak ada kiriman ulang atau eksekusi model.
 Colab gratis [Holistik 3.55](https://colab.research.google.com/github/StrategyG/RusaAi/blob/0421d12535c6d5ce42cdbf1ef899ec36df67ed00/colab/RusaAi_Gratis_Holistik_355.ipynb):
 login/Run manual, satu inferensi/run, 512 token @analisis, 768 token
@@ -70,3 +71,18 @@ ringkas dan sarankan Flow/Colab untuk analisis penuh. Tidak mengganti
 model, tidak memperpanjang timeout, tidak memalsukan tes. Flow/Colab
 tetap memakai format penuh dan gerbang persetujuan. Menunggu CI runtime
 baru dan bukti draf aktual; belum siap rilis.
+
+## Koreksi kedua: pembagian tanggung jawab yang jujur
+Kandidat b51bd1a6: Android CI 52726195666 dan preflight 52726195668
+PASS. Runtime 52726195660 **FAIL** lagi: @holistik lokal ringkas tetap
+timeout 120 detik, bukti artifact 18229179781.
+Keputusan: jangan menunggu lama atau menyamakan scaffold dengan inferensi.
+Jalur @analisis/@holistik/@evaluasi lokal kini membuat **kerangka
+persiapan deterministik** berdasarkan bagian yang ditulis eksplisit dan
+pertanyaan untuk bagian belum terisi; tidak menebak atau melakukan inferensi.
+@pola/@banding tetap komputasi nyata. Uraian AI lengkap menggunakan
+Flow/Colab secara eksplisit, dengan pratinjau dan persetujuan yang sama.
+CI runtime kandidat baru wajib menguji scaffold asli melalui composer,
+lalu inferensi **chat biasa** pada model terbundel dan hitungan nyata secara
+terpisah. Bukan bukti bahwa @holistik bisa diinferensi lokal atau bahwa
+kualitas semantik naik. Deadline 120 detik tetap berlaku.

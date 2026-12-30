@@ -87,12 +87,14 @@ def run(serial,out):
     r=wait(lambda r:has(r,"A ↔ B: -1.0000") and has(r,"bukan kausalitas"),"pattern correlation")
     (out/"09-pattern.png").write_bytes(call("exec-out","screencap","-p",binary=True))
     print("NATIVE 355 PASS exact negative correlation and caveat")
+    send("@holistik proyek","Kerangka analisis lokal (tanpa model; belum diverifikasi)","10-scaffold.png")
+    print("NATIVE 355 PASS honest local holistic scaffold, no model")
     # Fresh source-only app may have no files/ directory at all. Verify
     # run-as succeeds, then check the file's existence rather than ls folder.
     require(call("shell","run-as","id.rusaai.ondevice","pwd").strip().endswith("/id.rusaai.ondevice"),"run-as failed")
     exists=subprocess.run(adb+["shell","run-as","id.rusaai.ondevice","test","-e","files/qwen25-05b-q8.task"],capture_output=True,timeout=15)
     require(exists.returncode==1 and not exists.stderr.strip(),"Model file present or run-as error")
     print("NATIVE 353 PASS model file absent")
-    print("DETERMINISTIC NATIVE 10/10 PASS")
+    print("DETERMINISTIC NATIVE 11/11 PASS")
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--serial",required=True);p.add_argument("--out",required=True,type=pathlib.Path);a=p.parse_args();run(a.serial,a.out)

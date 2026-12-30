@@ -54,6 +54,59 @@ final class Penalaran354 {
             default:return "Jawab Indonesia, maksimal tiga kalimat pendek. DATA: yang diketahui. OPSI: satu pilihan. UJI: satu tes. Tulis tidak tahu jika data kurang.";
         }
     }
+    /** Deterministic preparation sheet, never a claim of AI inference.
+     * Only explicit fields are treated as user-provided; other prose
+     * remains a request, not evidence. */
+    static Deterministik353.Result scaffold(String q){
+        if(!hasTask(q)||q.length()>4000)
+            return new Deterministik353.Result(false,"Isi permintaan analisis 1–4000 karakter.");
+        String mode=mode(q);
+        String[] sections=mode.equals("holistik")?HOLISTIC:mode.equals("evaluasi")?EVAL:HEAD;
+        Set<String> allowed=new LinkedHashSet<>(Arrays.asList(sections));
+        Map<String,String> supplied=new LinkedHashMap<>();
+        String task=q.trim().substring(mode.length()+1).trim();
+        for(String line:task.split("\\R")){
+            int colon=line.indexOf(':');if(colon<1)continue;
+            String field=line.substring(0,colon).trim().toUpperCase(Locale.ROOT);
+            if(!allowed.contains(field))continue;
+            String value=line.substring(colon+1).trim();
+            if(value.isEmpty())continue;
+            if(value.length()>600||supplied.put(field,value)!=null)
+                return new Deterministik353.Result(false,"Bagian "+field+" duplikat atau melebihi 600 karakter.");
+        }
+        StringBuilder b=new StringBuilder("Kerangka analisis lokal (tanpa model; belum diverifikasi)\n")
+            .append("Permintaan pengguna: ").append(task).append("\n")
+            .append("Bagian yang diisi secara eksplisit: ").append(supplied.size()).append("/").append(sections.length)
+            .append(" (kelengkapan saja, bukan skor mutu).");
+        for(String h:sections){
+            b.append("\n").append(h).append(": ");
+            String v=supplied.get(h);
+            if(v!=null)b.append(v).append(" [dari pengguna]");
+            else b.append("belum diisi — ").append(question(h));
+        }
+        b.append("\nTidak ada inferensi, kiriman, atau tindakan otomatis. Untuk pola angka gunakan @pola; keputusan berbobot @banding. ")
+         .append("Untuk uraian AI penuh, salin permintaan ini kembali ke kolom pesan lalu pilih Mode Flow, atau Colab manual dengan persetujuan. Lampiran tidak dianalisis oleh kerangka ini.");
+        return new Deterministik353.Result(true,b.toString());
+    }
+    private static String question(String h){
+        switch(h){
+            case "TUJUAN":return "target dan batas keberhasilan apa?";
+            case "DATA":case "BUKTI":return "observasi, sumber, dan waktu yang dapat diperiksa?";
+            case "FAKTOR":return "pihak, sumber daya, faktor internal dan eksternal?";
+            case "HUBUNGAN":return "ketergantungan atau umpan balik apa yang diduga?";
+            case "HIPOTESIS":return "dugaan penyebab alternatif dan kontra-bukti?";
+            case "SKENARIO":return "kondisi terbaik, lazim, terburuk?";
+            case "KESENJANGAN":return "apa selisih target dengan bukti aktual?";
+            case "ASUMSI":return "hal mana belum terbukti?";
+            case "OPSI":case "ALTERNATIF":return "dua pilihan dan konsekuensinya?";
+            case "KRITIK":return "asumsi lemah dan bukti yang bertentangan?";
+            case "PRIORITAS":return "langkah mana paling bernilai dan dapat dibatalkan?";
+            case "RISIKO":return "dampak, ketidakpastian, dan mitigasi?";
+            case "UJI":return "tes kecil, ukuran hasil, dan kondisi stop?";
+            case "KESIMPULAN":return "tunda sampai bukti diuji; jangan menebak.";
+            default:return "data belum tersedia.";
+        }
+    }
     static String wrap(String filtered){
         if(filtered==null||filtered.trim().isEmpty())throw new IllegalArgumentException("Data analisis kosong");
         String m=mode(filtered);String mark=m.equals("holistik")?HOLISTIC_MARK:m.equals("evaluasi")?EVAL_MARK:MARK;
