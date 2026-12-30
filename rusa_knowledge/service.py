@@ -91,12 +91,14 @@ class KnowledgeService:
                 required_migrations = (
                     "migrations/007_rag_knowledge_pgvector.sql, "
                     "migrations/009_knowledge_embedding_384.sql, "
-                    "migrations/011_rag_agent_project_scope.sql, and "
-                    "migrations/012_rag_knowledge_version_history.sql"
+                    "migrations/011_rag_agent_project_scope.sql, "
+                    "migrations/012_rag_knowledge_version_history.sql, and "
+                    "migrations/014_rag_knowledge_tenant_fail_closed.sql"
                     if dimensions == 384
                     else "migrations/007_rag_knowledge_pgvector.sql, "
-                    "migrations/011_rag_agent_project_scope.sql, and "
-                    "migrations/012_rag_knowledge_version_history.sql"
+                    "migrations/011_rag_agent_project_scope.sql, "
+                    "migrations/012_rag_knowledge_version_history.sql, and "
+                    "migrations/014_rag_knowledge_tenant_fail_closed.sql"
                 )
                 raise RuntimeError(
                     f"knowledge database is not ready; apply {required_migrations}"

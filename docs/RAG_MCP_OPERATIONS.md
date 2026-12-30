@@ -33,6 +33,7 @@ the decision, alternatives and implementation/release gates.
 - Agent/project lookup indexes from `migrations/011_rag_agent_project_scope.sql`.
 - Append-only document version history from
   `migrations/012_rag_knowledge_version_history.sql`.
+- Tenant fail-closed hardening from `migrations/014_rag_knowledge_tenant_fail_closed.sql`. Migration 013 is reserved by open governance PR #115 and is not a prerequisite of the four-table schema.
   Apply `migrations/009_knowledge_embedding_384.sql` only when the optional
   384-dimensional profile is deliberately enabled.
 - An OpenAI-compatible embeddings endpoint. The default model is
@@ -70,7 +71,14 @@ tenant-scoped document and chunk tables, pgvector indexes, forced row-level
 security, and a non-login knowledge-worker role. Then apply
 `migrations/011_rag_agent_project_scope.sql` to add the scope lookup indexes
 and `migrations/012_rag_knowledge_version_history.sql` to create append-only
-document/version chunk snapshots. Apply
+document/version chunk snapshots. Then apply migration 014 to the four current tables.
+It rejects empty/unset session tenant context and validates nonempty tenant IDs.
+If invalid historical rows exist or unexpected policies are present, the transaction
+fails; keep RAG disabled and have the authorized DBA review/quarantine data without
+loss. Readiness rejects a missing, legacy, unexpected or unvalidated policy/constraint.
+Migration 013 is reserved by unmerged governance PR #115. Do not install PR-only
+governance tables: reconcile its five additional table policies and SQL functions
+before that branch is promoted. Apply
 `migrations/009_knowledge_embedding_384.sql` only when the separate
 384-dimensional embedding profile is deliberately enabled. Migration 012
 stores both 1536d and 384d version-vector columns; the runtime writes only

@@ -80,7 +80,7 @@ renaming the existing packages:
 | Architecture plane | Current repository implementation | Status |
 |---|---|---|
 | Rusaai Control Plane | rusa_agents/, rusa_knowledge/, rusa_mcp/, migrations/, llm-project/serve/app.py | Existing baseline; not yet physically consolidated under Rusaai/ |
-| RusaModels Model Plane | docker-compose.cpu.yml llama.cpp service, rusa_agents/gguf.py, scripts/verify_gguf_model.py, provider adapter | Partial CPU integration; no full registry or residency manager |
+| RusaModels Model Plane | External StrategyG/RusaModels gateway; RusaAi provider adapter and docker-compose.cpu.yml | Control Plane delegates model artifacts/runtime to Model Plane; no claim of full residency management or verified model |
 | Shared contracts | schemas/a2a/, schemas/llm/, shared/contracts/agent_contract/, shared/contracts/inference_contract/, shared/contracts/artifact_contract/, shared/schemas/ | Existing A2A/artifact schemas, new agent/artifact ownership markers, and new versioned inference envelope; inference envelope is not yet wired to the public endpoint |
 
 Rusaai/ and RusaModels/ are ownership-boundary documents. They deliberately
@@ -90,24 +90,24 @@ reviewed change.
 
 ## CPU-first inference baseline
 
-The CPU deployment profile uses llama.cpp and a read-only GGUF artifact,
-zero GPU-offload layers, one model-server parallel slot, and one active API
-generation. The API admission controller now uses a FIFO queue with an exact
-waiting limit, timeout cleanup, and cancellation-safe slot transfer. The
-rusa-cpu-16 (16-GB) profile starts with at most three waiting API requests. The rusa-edge-8 (8-GB) profile uses the smaller bounded queue in .env.cpu-8gb.example
-(one waiting request as a conservative repository default) and must not
-increase context or background work without device-specific measurement.
+The CPU profile delegates to the separate RusaModels Model Plane, which owns
+llama.cpp, read-only GGUF artifacts and model residency. RusaAi owns gateway
+authentication and PostgreSQL-backed FIFO admission (migration 010) with an
+exact waiting limit, timeout cleanup, lease fencing and cancellation. The
+16-GB profile defaults to one active and three waiting requests; the 8-GB
+overlay defaults to one active and one waiting request. These are configuration
+defaults, not demonstrated device capacity.
 
-The API-side admission queue does not yet arbitrate globally across API and
-worker processes. The API now accepts an optional request-level deadline_ms
-budget and enforces it across API queue admission and generation; non-streaming
-requests return HTTP 504 on expiry, while an already-started stream emits an
-SSE timeout event and terminates. This deadline is local to the API request
-path. The worker still calls the private llama.cpp endpoint directly; the
-llama.cpp server's single parallel slot is therefore the final cross-process
-active-generation guard. A single shared cross-process queue and deadline
-propagation to worker/model-server callers remain open Model Plane work. Do
-not claim global FIFO fairness between API and worker callers.
+Production workers must reach the RusaAi gateway over credential-free HTTPS
+with a tenant-bound service credential and no direct Model Plane token.
+The CPU development overlay likewise routes through /v1 on the API.
+The worker provider includes deadline_ms; gateway admission and generation
+share that budget, returning 504 on expiry (or ending an already-started
+stream). Ordinary overload returns 429. All gateway replicas with the same
+PostgreSQL admission configuration share the durable FIFO state. The
+Model Plane runtime's parallel-slot limit remains a separate final cap.
+Global FIFO here does not prove per-tenant fairness or deployed end-to-end
+performance. Verify all replicas and the live Model Plane in staging.
 
 Context starts at 4K for a checkpoint that supports the v2.0 target; an
 audited checkpoint with a lower native limit must use that lower limit.
@@ -117,14 +117,12 @@ selected llama.cpp build and model. CPU threads should be chosen from
 physical-core availability and benchmarked; the checked-in value of four is
 an initial profile, not a performance claim.
 
-The 8-GB Docker profile now has a separate `docker-compose.cpu-8gb.yml`
-overlay. Its maximum configured service memory ceilings total 5 GiB
-(model 3 GiB, worker 768 MiB, API 512 MiB, web 384 MiB, PostgreSQL 384 MiB),
-with one waiting API request and a two-CPU/two-thread model-server starting
-limit. These are conservative hard limits, not a measured fit or a
-host-memory reservation. The host must still demonstrate at
-least 2 GiB of free physical RAM during model loading and representative
-inference. This Compose overlay is not an Android deployment implementation.
+The 8-GB overlay `docker-compose.cpu-8gb.yml` limits only the Control Plane:
+worker 768 MiB, API 512 MiB, web 384 MiB and PostgreSQL 384 MiB (2 GiB total).
+The external Model Plane needs its own separately measured memory and CPU
+budget. The combined host must retain at least 2 GiB of free physical RAM
+during model loading and representative inference. Neither this overlay nor
+CI proves physical device capacity or Android deployment.
 
 ## Agent, memory, verification, and deployment status
 
@@ -146,8 +144,8 @@ inference. This Compose overlay is not an Android deployment implementation.
 - Prometheus metrics cover API requests and AICode workers. API inference
   admission now exports active generations, waiting requests, queue latency,
   and queue rejections; API generation exports completion/stream duration,
-  time-to-first-token for streams, and provider errors. These are process-local
-  API metrics, not a shared API/worker scheduler. Model RAM, minimum host free
+  time-to-first-token for streams, and provider errors. Metrics are exported by API processes; admission state is shared in PostgreSQL.
+  Model RAM, minimum host free
   RAM, CPU utilization, token throughput, and device benchmarks remain open.
 
 ## Change-control rules
@@ -180,5 +178,6 @@ templates in isolated sandbox snapshots without copying real dotenv files,
 add a bounded 8-GB Compose overlay, and use a smoke-test model alias until
 checkpoint approval. They do not select or build a model checkpoint, run
 training, produce an approved GGUF artifact, certify a deployment, implement
-all agents, or complete the cross-process scheduler. Those items remain
-blocked on their stated evidence and implementation work.
+all agents, or demonstrate the live multi-process deployment. Those items remain
+blocked on their stated evidence and implementation work. The scheduler code
+and PostgreSQL integration tests now exist, but deployment evidence is separate.

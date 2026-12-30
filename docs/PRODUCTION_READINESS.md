@@ -111,12 +111,13 @@ release manifest.
 - Build the API image with `--build-arg RUSA_INSTALL_LOCAL_MODEL=1` when local
   Transformers dependencies are required. The default image intentionally omits
   heavyweight model packages.
-- Preserve the current mainline migration inventory 001–012. Migration 013 is proposed in open PR #115 and is not on main. Do not apply PR-only migrations to staging or production. Reconcile every branch and the actual applied database history, then run disposable PostgreSQL/pgvector forward/rollback/restore tests before any approved staging migration. The API runtime must not have schema-owner or superuser privileges.
+- Preserve the current mainline migration inventory 001–012. Migration 013 is reserved for unmerged governance PR #115; candidate migration 014 hardens the four current RAG tables without depending on 013. Do not deploy either unmerged migration. Reconcile every branch and the actual applied database history, then run disposable PostgreSQL/pgvector forward/rollback/restore tests before any approved staging migration. The API runtime must not have schema-owner or superuser privileges.
 - Apply `migrations/007_rag_knowledge_pgvector.sql` only on the designated
   pgvector-enabled knowledge database and configure the restricted
   `rusa_knowledge_worker` role. Apply `migrations/009_knowledge_embedding_384.sql`
   only when the separate 384-dimensional profile is deliberately enabled and
-  its model contract passes.
+  its model contract passes. Apply 011, 012 and hardened 014 before enabling
+  the optional RAG feature; readiness must validate all four policies.
 - Keep MCP private behind TLS/network policy. Never store raw bearer tokens in
   `RUSA_MCP_TENANT_KEYS`; store SHA-256 digests mapped to tenant IDs.
 - Do not commit model weights, credentials, tenant bearer tokens, or private
@@ -128,7 +129,7 @@ release manifest.
   duration on every API replica. Provision one slot row per configured active
   slot. Startup fails closed on a mismatch.
 - Production worker gateway credentials must be tenant-specific, at least 32 bytes,
-  stored in the secret manager, and SHA-256-bound to matching inference-capable
+  stored in the secret manager, and SHA-256-bound to matching exclusive `inference_worker`
   principals in RUSA_API_KEYS_JSON. The worker must fail closed for missing mappings.
 - Production Compose requires `RUSA_WORKER_INFERENCE_BASE_URL` to point to a
   trusted HTTPS API gateway and mounts `RUSA_INTERNAL_CA_BUNDLE` into the worker.

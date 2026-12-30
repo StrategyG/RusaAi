@@ -61,7 +61,15 @@ def parse_file(path: str | Path, *, source_uri: str | None = None) -> ParsedDocu
             raise ValueError("encrypted PDF files are not supported")
         if len(reader.pages) > 5000:
             raise ValueError("PDF exceeds the 5000-page parsing limit")
-        content = "\n\n".join(page.extract_text() or "" for page in reader.pages)
+        blocks = []
+        extracted_chars = 0
+        for page in reader.pages:
+            text = page.extract_text() or ""
+            extracted_chars += len(text) + (2 if blocks else 0)
+            if extracted_chars > MAX_EXTRACTED_CHARS:
+                raise ValueError("extracted document text exceeds the 2 million character limit")
+            blocks.append(text)
+        content = "\n\n".join(blocks)
         parser = "pypdf"
     else:
         from docx import Document

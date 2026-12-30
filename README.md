@@ -52,7 +52,9 @@ The existing Qwen3-4B SFT target is the six-role AICode worker JSON action envel
 The tenant-scoped knowledge service and read-only MCP endpoint are independently
 deployable. Install `requirements-rag-mcp.txt`, apply
 `migrations/007_rag_knowledge_pgvector.sql` to a PostgreSQL database with
-pgvector, and configure restricted database credentials and per-tenant MCP
+pgvector, then migrations 011, 012, and 014 (009 if the 384d profile is used).
+Migration 013 is reserved by unmerged governance PR #115, not a prerequisite.
+Configure restricted database credentials and per-tenant MCP
 bearer-token hashes. The `rusa-knowledge` CLI supports ingestion, readiness,
 and retrieval evaluation. See `docs/RAG_MCP_OPERATIONS.md`. See [RusaModels chat/embedding integration](docs/RUSAMODELS-INTEGRATION.md) for the authenticated model gateway and non-destructive 384d vector migration, and [the Colab smoke-test notebook](notebooks/RusaModels_Codespaces_Colab_Smoke_Test.ipynb) for Codespaces connectivity checks.
 
