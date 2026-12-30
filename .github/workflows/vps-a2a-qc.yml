@@ -28,6 +28,15 @@ jobs:
           python3 vps-a2a/test_vps_a2a.py | tee vps-a2a-evidence/server.log
           python3 vps-a2a/test_client.py | tee vps-a2a-evidence/apk-client.log
           python3 scripts/cek_rahasia.py . | tee vps-a2a-evidence/secrets.log
+      - name: Real Caddy TLS, peer gate and process restart
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/caddy-a2a" vps-a2a-evidence
+          curl -fSL --retry 3 https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.tar.gz -o "$RUNNER_TEMP/caddy-a2a/caddy.tar.gz"
+          echo "747df7ee74de188485157a383633a1a963fd9233b71fbb4a69ddcbcc589ce4e2cc82dacf5dbbe136cb51d17e14c59daeb5d9bc92487610b0f3b93680b2646546  $RUNNER_TEMP/caddy-a2a/caddy.tar.gz" | sha512sum -c -
+          tar -xzf "$RUNNER_TEMP/caddy-a2a/caddy.tar.gz" -C "$RUNNER_TEMP/caddy-a2a" caddy
+          CADDY_BIN="$RUNNER_TEMP/caddy-a2a/caddy" python3 -u vps-a2a/test_tls_proxy.py | tee vps-a2a-evidence/tls-proxy.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
