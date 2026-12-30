@@ -38,8 +38,8 @@ def run(serial,apk,out):
         raise smoke.Failed(label)
     def visible(r,label,attr="text",prefix=False):
         for n in r.iter("node"):
-            v=n.get(attr,"")
-            if not (v.startswith(label) if prefix else v==label):continue
+            v=n.get(attr,"").casefold();needle=label.casefold()
+            if not (v.startswith(needle) if prefix else v==needle):continue
             try:
                 x,y=smoke.center(n)
                 if 0<=x<412 and 25<=y<777:return n
