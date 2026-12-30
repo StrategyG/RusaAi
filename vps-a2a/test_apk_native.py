@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Exact published APK -> native UI -> A2A gateway + three real loopback roles.
+Only disposable Android emulator and synthetic tasks; no user device, no external endpoint.
+"""
+import argparse
+import hashlib
+import importlib.util
+import json
+import pathlib
+import re
+import secrets
+import shlex
+import subprocess
+import tempfile
+import threading
+import time
+import xml.etree.ElementTree as ET
+import rusa_vps_a2a as server
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location("smoke", ROOT/"android-ondevice/test/device-smoke.py")
+smoke=importlib.util.module_from_spec(spec);spec.loader.exec_module(smoke)
+node,has,center,require=smoke.node,smoke.has,smoke.center,smoke.require
+PKG="id.rusaai.ondevice"
+APK_SHA="5171ed9587ff338217f7ecce562bb96c435f84d54aaac651265b681866578e70"
+
+def run(serial, apk, out):
+    adb=["adb","-s",serial]
+    out.mkdir(parents=True,exist_ok=True)
+    def call(*args,timeout=35,binary=False,check=True):
+        p=subprocess.run(adb+list(args),capture_output=True,check=check,timeout=timeout)
+        return p.stdout if binary else p.stdout.decode("utf-8","replace")
+    def shot(name,r=None):
+        (out/(name+".png")).write_bytes(call("exec-out","screencap","-p",binary=True))
+        if r is not None:(out/(name+".xml")).write_bytes(ET.tostring(r,encoding="utf-8"))
+    def inspect():
+        try:return smoke.xml_root(call("exec-out","uiautomator","dump","/dev/tty",timeout=45))
+        except (smoke.Failed,subprocess.SubprocessError):
+            path="/data/local/tmp/rusaai-vps-a2a-native.xml"
+            try:
+                call("shell","uiautomator","dump",path,timeout=45)
+                return smoke.xml_root(call("exec-out","cat",path))
+            finally:call("shell","rm","-f",path,check=False)
+    def tap(n):
+        x,y=center(n);call("shell","input","tap",str(x),str(y))
+    def wait(pred,label,seconds=60):
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            try:
+                r=inspect()
+                if has(r,"Pixel Launcher isn't responding"):
+                    n=node(r,"Close app","text")
+                    if n is not None:tap(n);continue
+                if pred(r):return r
+            except (smoke.Failed,subprocess.SubprocessError,ET.ParseError):pass
+            time.sleep(.5)
+        raise smoke.Failed(label)
+    def visible(r,label,by):
+        n=node(r,label,by)
+        if n is None:return None
+        try:
+            a,b,c,d=smoke.bounds(n)
+            return n if 0<=(a+c)//2<412 and 65<=(b+d)//2<777 else None
+        except smoke.Failed:return None
+    def scroll_down():
+        call("shell","input","swipe","205","680","205","220","350")
+    def seek(label,by="text",scroll=False):
+        if not scroll:return wait(lambda r:visible(r,label,by) is not None,"Missing "+label)
+        for _ in range(35):
+            r=inspect()
+            if visible(r,label,by) is not None:return r
+            scroll_down()
+        raise smoke.Failed("Not visible while scrolling: "+label)
+    def press(label,by="text",scroll=False):
+        r=seek(label,by,scroll);tap(visible(r,label,by))
+    def fill(label,value,hide=True,scroll=True,password=False):
+        r=seek(label,"text",scroll);tap(visible(r,label,"text"))
+        # adb shell input text receives one quoted argument; only synthetic ASCII.
+        call("shell","input","text",shlex.quote(value.replace(" ","%s")),timeout=90)
+        if not password:
+            wait(lambda r:node(r,value,"text") is not None,"Exact synthetic field mismatch")
+        if hide:call("shell","input","keyevent","4")
+    def main_chat():
+        r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Onboarding",180)
+        skip=node(r,"Lewati","text")
+        if skip is not None: tap(skip)
+        wait(lambda r:node(r,"Kotak tulis pesan") is not None,"Chat UI",120)
+    def open_agents():
+        press("Buka Aktivitas","content-desc")
+        press("Lainnya")
+        press("Alat bantu  ›",scroll=True)
+        seek("Nama agent, mis. Agent riset saya",scroll=True)
+    def read_result(shot_name):
+        press("Buka Aktivitas","content-desc")
+        press("Lainnya")
+        press("Pusat hasil  ›",scroll=True)
+        press("[Dilaksanakan] VPS QC  ›",scroll=True)
+        r=wait(lambda r:has(r,"Rp70000") and has(r,"Rp30000") and has(r,"QC: 2/2") and has(r,"belum dikerjakan"),
+               "A2A artifact not displayed in APK")
+        shot(shot_name,r)
+        press("Tutup")
+    def boot():
+        end=time.monotonic()+600
+        while time.monotonic()<end:
+            if call("get-state",check=False,timeout=5).strip()=="device" and call("shell","getprop","sys.boot_completed",check=False,timeout=10).strip()=="1":return
+            time.sleep(3)
+        raise smoke.Failed("Disposable emulator boot timeout")
+    boot()
+    require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not disposable emulator")
+    require("arm64-v8a" in call("shell","getprop","ro.product.cpu.abilist"),"Native bridge unavailable")
+    with apk.open("rb") as f:
+        h=hashlib.file_digest(f,"sha256").hexdigest()
+    require(h==APK_SHA,"Not exact published 3.56 APK")
+    call("shell","input","keyevent","82",check=False)
+    call("shell","wm","density","160");call("shell","wm","size","412x800")
+    call("shell","cmd","uimode","night","no")
+    call("shell","svc","wifi","disable",check=False);call("shell","svc","data","disable",check=False)
+    print(call("install","-t",str(apk),timeout=300).strip(),flush=True)
+    pkg=call("shell","dumpsys","package",PKG)
+    require("versionCode=70" in pkg and "3.56-ondevice" in pkg and "-ui-test" not in pkg and "DEBUGGABLE" in pkg,"Wrong binary")
+    require("primaryCpuAbi=arm64-v8a" in pkg,"Wrong installed ABI")
+    print("NATIVE 1 PASS: exact published APK installed; ARM64 translated emulator",flush=True)
+    port=8791
+    with tempfile.TemporaryDirectory() as tmp:
+        db=str(pathlib.Path(tmp)/"tasks.db");key=secrets.token_urlsafe(32)
+        def start():
+            gw,roles=server.service(db,key,None,port=port,test=True,role_ports=(0,0,0))
+            threading.Thread(target=gw.serve_forever,daemon=True).start()
+            return gw,roles
+        def stop(gw,roles):
+            gw.shutdown();gw.server_close()
+            for role in roles:role.shutdown();role.server_close()
+            gw.coordinator.store.close()
+        gw,roles=start()
+        calls=[]
+        for role in server.ROLE_NAMES:
+            original=server.PROCEDURES[role]
+            def spy(x,original=original,role=role):
+                calls.append(role);return original(x)
+            server.PROCEDURES[role]=spy
+        try:
+            base=gw.public_base
+            call("reverse","tcp:"+str(port),"tcp:"+str(port))
+            call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=180)
+            main_chat();shot("01-chat")
+            print("NATIVE 2 PASS: launched published APK with real UI",flush=True)
+            open_agents()
+            fill("Nama agent, mis. Agent riset saya","VPS QC")
+            fill("Alamat dasar agent, mis. https://agent.example",base)
+            fill("Kunci (boleh kosong bila tidak diminta)",key,password=True)
+            press("Simpan agent",scroll=True)
+            press("Cek agent",scroll=True)
+            # Card is fetched using actual stored bearer. Do not inject preferences.
+            wait(lambda r:has(r,"tersambung") and has(r,"RusaAi VPS A2A Mandiri"),"Authenticated card not shown",75)
+            shot("02-connected")
+            print("NATIVE 3 PASS: real agent card + encrypted key entry from UI",flush=True)
+            require(not gw.coordinator.store.list(),"Unexpected task on discovery")
+            press("Kirim tugas",scroll=True)
+            wait(lambda r:has(r,"Kirim tugas ke VPS QC"),"Task dialog missing")
+            p={"nama":"QC","tujuan":"Uji","batas":100000,"langkah":[{"nama":"Desain","menit":60,"biaya":50000},{"nama":"Uji","menit":30,"biaya":20000}]}
+            prompt="@proyek "+server.canonical(p)
+            fill("Tulis tugas untuk agent ini",prompt,scroll=False)
+            press("Kirim ke antrean")
+            wait(lambda r:has(r,"Belum ada yang dikirim"),"Did not queue default approval")
+            require(not gw.coordinator.store.list(),"Task sent before approval")
+            shot("03-queued")
+            print("NATIVE 4 PASS: default queue sends zero tasks",flush=True)
+            # Access actual user approval UI; no mutation of stored settings.
+            press("Buka profil RusaAi","content-desc")
+            press("Setujui",scroll=True)
+            r=wait(lambda r:has(r,"Pratinjau kiriman") and has(r,base),"Preview missing")
+            require(has(r,"@proyek"),"Missing approved payload")
+            shot("04-preview",r)
+            preview=next((n.get("text","") for n in r.iter("node") if "Yang dikirim persis:" in n.get("text","")),"")
+            require("Yang dikirim persis:\n" in preview and "\n\nData berlabel Privat" in preview,"Preview not readable")
+            payload=preview.split("Yang dikirim persis:\n",1)[1].split("\n\nData berlabel Privat",1)[0]
+            expected=hashlib.sha256(payload.encode()).hexdigest()
+            press("Tolak")
+            require(not gw.coordinator.store.list(),"Rejected request sent")
+            print("NATIVE 5 PASS: rejecting preview sends zero tasks",flush=True)
+            press("Setujui",scroll=True)
+            wait(lambda r:has(r,"Pratinjau kiriman"),"Second preview missing")
+            press("Setujui")
+            deadline=time.monotonic()+100
+            while time.monotonic()<deadline:
+                rows=gw.coordinator.store.list()
+                if rows and rows[0]["state"]=="completed":break
+                time.sleep(.5)
+            require(len(rows)==1 and rows[0]["state"]=="completed","Real agent task did not complete")
+            require(rows[0]["digest"]==expected,"Approved text digest mismatch")
+            require(calls==list(server.ROLE_NAMES),"Wrong role execution order")
+            require("Rp70000" in rows[0]["artifact"] and "Rp30000" in rows[0]["artifact"] and "QC: 2/2" in rows[0]["artifact"],"Bad artifact")
+            tid=rows[0]["id"]
+            # App polls at 3s. Wait for persisted local result, read only test prefs.
+            def app_result():
+                raw=call("shell","run-as",PKG,"cat","shared_prefs/rusaai_dash.xml",check=False)
+                return "Rp70000" in raw and "QC: 2/2" in raw
+            end=time.monotonic()+75
+            while time.monotonic()<end and not app_result():time.sleep(1)
+            require(app_result(),"No result returned to app storage")
+            print("NATIVE 6 PASS: exact preview approved once; three actual roles; artifact returned to APK",flush=True)
+            read_result("07-result-detail")
+            print("NATIVE 7 PASS: actual artifact opened in APK Pusat hasil",flush=True)
+            stop(gw,roles);gw=None
+            gw,roles=start()
+            restored=gw.coordinator.store.get(tid)
+            require(restored["state"]=="completed" and restored["digest"]==expected and len(gw.coordinator.store.list())==1,"VPS result lost after restart")
+            # Force-stop only isolated test app, then reconnect with saved key.
+            call("shell","am","force-stop",PKG)
+            call("shell","am","start","-W","-n",PKG+"/.MainActivity",timeout=180)
+            main_chat();open_agents()
+            press("Cek agent",scroll=True)
+            wait(lambda r:has(r,"tersambung") and has(r,"RusaAi VPS A2A Mandiri"),"Reconnect after restart failed",75)
+            require(len(gw.coordinator.store.list())==1,"App restart duplicated task")
+            read_result("08-recovered-result")
+            print("NATIVE 8 PASS: server and app restart, saved credential and prior result; no task duplicate",flush=True)
+            (out/"result.json").write_text(json.dumps({"apk_sha256":h,"version_code":70,"task_count":1,
+               "role_order":calls,"artifact":restored["artifact"],"state":restored["state"],"approved_payload_sha256":expected,
+               "scope":"translated ARM64 emulator to real loopback HTTP A2A; no public TLS/VPN or physical phone"},indent=2))
+            print("APK → VPS A2A NATIVE 8/8 PASS",flush=True)
+        except Exception:
+            # Synthetic test only; never capture credential entry hierarchy.
+            try:shot("failure")
+            except Exception:pass
+            (out/"failure-state.json").write_text(json.dumps({"tasks":gw.coordinator.store.list() if gw else [],"roles":calls},indent=2))
+            raise
+        finally:
+            call("reverse","--remove","tcp:"+str(port),check=False)
+            if gw is not None:stop(gw,roles)
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--serial",required=True);p.add_argument("--apk",required=True,type=pathlib.Path)
+    p.add_argument("--out",required=True,type=pathlib.Path)
+    x=p.parse_args();run(x.serial,x.apk,x.out)
