@@ -52,3 +52,6 @@ Notebook [3.54 gratis](https://colab.research.google.com/github/StrategyG/RusaAi
 CI memeriksa pratinjau persis dan kiriman tunggal ke fixture lokal, matrix
 lokal dari composer, dan intent notebook pin. Tidak menyamakan fixture
 dengan Colab, VPS, A2A atau Google Drive live.
+
+## QC final 3.54 (30 Desember 2026)
+Semua 5/5 job Android CI 52723362917 PASS, Flow 10/10, VPS 9/9, Colab manual 6/6 dan deterministic native 8/8. Preflight 52723362932 PASS. ARM64 runtime 52723362933 PASS di Android 15 native bridge, instalasi versionCode 68, hitungan 14 & 5, model draf nyata non-kosong. APK SHA-256 `33a274d7bdc43888bc4081e673ca72064d9610ccc8d35e6803700547a85d495f`. Artifact model ZIP 18229493350, digest GitHub sha256:39803268c63715e2ee0caee40f413063dd6b893fb4c58f37eb46bdc9ab1c9f59. Kandidat 3.55 sedang diuji sesuai permintaan terbaru pengguna, sehingga 3.54 dipertahankan sebagai fallback CI; tidak dianggap sebagai besaran mutu semantik model atau rilis produksi.
