@@ -338,7 +338,10 @@ class PostgresAuditLog:
         for row in rows:
             details = row[5] if isinstance(row[5], dict) else json.loads(row[5])
             payload = {
-                "timestamp": row[0].isoformat(), "event": row[1], "task_id": row[2],
+                # PostgreSQL renders TIMESTAMPTZ in the connection's session zone.
+                # record() always signs the UTC representation of that instant.
+                "timestamp": row[0].astimezone(timezone.utc).isoformat(),
+                "event": row[1], "task_id": row[2],
                 "tenant_id": row[3], "actor": row[4], "details": details,
                 "previous_hash": row[6],
             }

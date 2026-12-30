@@ -74,6 +74,20 @@ def test_postgres_memory_and_audit_integrity():
 
 
 
+@pytest.mark.parametrize("session_zone", ["UTC", "Asia/Jakarta", "America/New_York"])
+def test_postgres_audit_verification_is_independent_of_session_timezone(session_zone):
+    # Same immutable record, regardless of TIMESTAMPTZ display offset or DST.
+    key = os.environ["RUSA_AUDIT_HMAC_KEY"]
+    dsn = psycopg.conninfo.make_conninfo(DSN, options=f"-c timezone={session_zone}")
+    audit = PostgresAuditLog(dsn, key)
+    audit.initialize()
+    audit.record("test.timezone", str(uuid4()), "pytest", {"zone": session_zone})
+    with psycopg.connect(dsn) as conn:
+        assert conn.execute("SHOW TIME ZONE").fetchone()[0] == session_zone
+    assert audit.verify()
+    assert not PostgresAuditLog(dsn, "incorrect-test-key-" + "x" * 32).verify()
+
+
 def test_postgres_rate_limiter_is_tenant_scoped():
     limiter = PostgresRateLimiter(DSN)
     limiter.initialize()
