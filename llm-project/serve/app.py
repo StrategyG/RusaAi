@@ -22,7 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.background import BackgroundTask
 
 from rusa_agents.audit import PostgresTaskPolicyAudit, record_task_policy
-from rusa_agents.config import RuntimeConfig
+from rusa_agents.config import INFERENCE_WORKER_ROLE, RuntimeConfig
 from rusa_agents.http_limits import BodyLimitMiddleware
 from rusa_agents.inference_admission import (
     InferenceAdmissionController,
@@ -475,7 +475,13 @@ def read_api_session(
     }
 
 
-def authenticate_api_key(request: Request, api_key: str | None, *, require_key: bool = False) -> str:
+def authenticate_api_key(
+    request: Request,
+    api_key: str | None,
+    *,
+    require_key: bool = False,
+    allow_inference_worker: bool = False,
+) -> str:
     config = RuntimeConfig.from_env()
     if not config.api_key_principals and not config.api_keys:
         if require_key or config.environment == "production":
@@ -534,6 +540,10 @@ def authenticate_api_key(request: Request, api_key: str | None, *, require_key: 
                 detail="Tenant request rate limit exceeded",
                 headers={"Retry-After": str(retry_after)},
             )
+    # Service principals are denied by default on every authenticated route.
+    # Only model discovery and inference explicitly opt in.
+    if INFERENCE_WORKER_ROLE in principal.roles and not allow_inference_worker:
+        raise HTTPException(status_code=403, detail="Inference worker is not permitted on this route")
     return tenant_id
 
 
@@ -542,6 +552,7 @@ TASK_ROLE_PERMISSIONS = {
     "tenant_admin": frozenset({"task:create", "task:read", "task:retry", "task:cancel"}),
     "developer": frozenset({"task:create", "task:read"}),
     "read_only": frozenset({"task:read"}),
+    INFERENCE_WORKER_ROLE: frozenset(),
 }
 
 
@@ -626,14 +637,14 @@ def require_task_permission(permission: str):
     return dependency
 
 
-INFERENCE_ALLOWED_ROLES = frozenset({"platform_admin", "tenant_admin", "developer"})
+INFERENCE_ALLOWED_ROLES = frozenset({"platform_admin", "tenant_admin", "developer", INFERENCE_WORKER_ROLE})
 
 
 def require_inference_permission(
     request: Request,
     api_key: str | None = Depends(api_key_header),
 ) -> str:
-    tenant_id = authenticate_api_key(request, api_key)
+    tenant_id = authenticate_api_key(request, api_key, allow_inference_worker=True)
     principal = getattr(request.state, "principal", None)
     config = getattr(request.app.state, "config", None) or RuntimeConfig.from_env()
     if principal is None:
@@ -735,7 +746,13 @@ async def _iter_stream_with_deadline(events: Any, deadline_at: float | None):
             await close()
 
 
-@app.get("/v1/models", dependencies=[Depends(verify_api_key)])
+def verify_model_discovery_key(
+    request: Request, api_key: str | None = Depends(api_key_header)
+) -> str:
+    return authenticate_api_key(request, api_key, allow_inference_worker=True)
+
+
+@app.get("/v1/models", dependencies=[Depends(verify_model_discovery_key)])
 def list_models():
     config = getattr(app.state, "config", None) or RuntimeConfig.from_env()
     if inference_provider is None:

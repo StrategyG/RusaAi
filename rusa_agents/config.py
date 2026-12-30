@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-KNOWN_API_ROLES = {"platform_admin", "tenant_admin", "developer", "read_only"}
+INFERENCE_WORKER_ROLE = "inference_worker"
+KNOWN_API_ROLES = {"platform_admin", "tenant_admin", "developer", "read_only", INFERENCE_WORKER_ROLE}
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,8 @@ class RuntimeConfig:
                 or any(not isinstance(role, str) or role not in KNOWN_API_ROLES for role in roles)
             ):
                 raise ValueError("RUSA_API_KEYS_JSON roles are missing or invalid")
+            if INFERENCE_WORKER_ROLE in roles and roles != [INFERENCE_WORKER_ROLE]:
+                raise ValueError("RUSA_API_KEYS_JSON inference_worker role must be exclusive")
             api_key_principals[digest] = ApiPrincipal(
                 subject=subject.strip(),
                 tenant_id=tenant_id.strip(),
@@ -241,6 +244,15 @@ class RuntimeConfig:
             missing.append("RUSA_METRICS_API_KEY")
         elif len(self.metrics_api_key.encode("utf-8")) < 32 or self._looks_placeholder(self.metrics_api_key):
             missing.append("RUSA_METRICS_API_KEY must be a real secret of at least 32 UTF-8 bytes")
+        # Different credential audiences must never share a raw secret.
+        for variable, secret in (
+            ("RUSA_METRICS_API_KEY", self.metrics_api_key),
+            ("RUSA_MODEL_API_KEY", self.model_api_key),
+        ):
+            if secret and hashlib.sha256(secret.encode("utf-8")).hexdigest() in self.api_key_principals:
+                missing.append(f"{variable} must not reuse a tenant API credential")
+        if self.metrics_api_key and self.metrics_api_key == self.model_api_key:
+            missing.append("RUSA_METRICS_API_KEY and RUSA_MODEL_API_KEY must be distinct")
         missing.extend(self._validate_tenants_and_model())
         if os.getenv("RUSA_MODEL_HEALTH_URL"):
             missing.append(
@@ -386,12 +398,10 @@ class RuntimeConfig:
                 if (
                     principal is None
                     or principal.tenant_id != tenant
-                    or not {"platform_admin", "tenant_admin", "developer"}.intersection(
-                        principal.roles
-                    )
+                    or principal.roles != (INFERENCE_WORKER_ROLE,)
                 ):
                     missing.append(
-                        f"Worker inference credential for tenant {tenant} must match a tenant-bound inference principal in RUSA_API_KEYS_JSON"
+                        f"Worker inference credential for tenant {tenant} must match a tenant-bound inference principal with only inference_worker role in RUSA_API_KEYS_JSON"
                     )
 
         if missing:

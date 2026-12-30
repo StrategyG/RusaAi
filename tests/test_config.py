@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 
 import pytest
 
@@ -62,7 +63,7 @@ def set_worker_environment(monkeypatch):
             worker_key_digest: {
                 "subject": "rusa-worker-tenant-a",
                 "tenant_id": "tenant-a",
-                "roles": ["developer"],
+                "roles": ["inference_worker"],
             }
         }),
     )
@@ -329,4 +330,53 @@ def test_production_api_rejects_custom_readiness_override(monkeypatch):
     monkeypatch.setenv("RUSA_MODEL_HEALTH_URL", "https://model.internal/health")
 
     with pytest.raises(RuntimeError, match="RUSA_MODEL_HEALTH_URL override is forbidden"):
+        RuntimeConfig.from_env().validate_api()
+
+
+@pytest.mark.parametrize("role", ["developer", "tenant_admin", "platform_admin", "read_only"])
+def test_production_worker_rejects_nonexclusive_worker_credentials(monkeypatch, role):
+    set_worker_environment(monkeypatch)
+    registry = json.loads(os.environ["RUSA_API_KEYS_JSON"])
+    next(iter(registry.values()))["roles"] = [role]
+    monkeypatch.setenv("RUSA_API_KEYS_JSON", json.dumps(registry))
+    with pytest.raises(RuntimeError, match="only inference_worker role"):
+        RuntimeConfig.from_env().validate_worker()
+
+
+@pytest.mark.parametrize("role", ["developer", "tenant_admin", "platform_admin", "read_only", "inference_worker"])
+def test_registry_rejects_combined_worker_roles(monkeypatch, role):
+    set_worker_environment(monkeypatch)
+    registry = json.loads(os.environ["RUSA_API_KEYS_JSON"])
+    next(iter(registry.values()))["roles"] = ["inference_worker", role]
+    monkeypatch.setenv("RUSA_API_KEYS_JSON", json.dumps(registry))
+    with pytest.raises(ValueError, match="role must be exclusive"):
+        RuntimeConfig.from_env()
+
+
+def test_production_worker_rejects_other_tenant_inference_only_principal(monkeypatch):
+    set_worker_environment(monkeypatch)
+    registry = json.loads(os.environ["RUSA_API_KEYS_JSON"])
+    next(iter(registry.values()))["tenant_id"] = "tenant-b"
+    monkeypatch.setenv("RUSA_API_KEYS_JSON", json.dumps(registry))
+    with pytest.raises(RuntimeError, match="tenant-bound inference principal"):
+        RuntimeConfig.from_env().validate_worker()
+
+@pytest.mark.parametrize("variable", ["RUSA_METRICS_API_KEY", "RUSA_MODEL_API_KEY"])
+def test_production_api_rejects_secret_reuse_across_credential_audiences(monkeypatch, variable):
+    set_api_environment(monkeypatch)
+    key = "synthetic-inference-worker-key-000000000000"
+    registry = json.loads(os.environ["RUSA_API_KEYS_JSON"])
+    registry[hashlib.sha256(key.encode()).hexdigest()] = {
+        "subject": "worker", "tenant_id": "tenant-a", "roles": ["inference_worker"],
+    }
+    monkeypatch.setenv("RUSA_API_KEYS_JSON", json.dumps(registry))
+    monkeypatch.setenv(variable, key)
+    with pytest.raises(RuntimeError, match=f"{variable} must not reuse a tenant API credential"):
+        RuntimeConfig.from_env().validate_api()
+
+
+def test_production_api_rejects_shared_metrics_and_model_secret(monkeypatch):
+    set_api_environment(monkeypatch)
+    monkeypatch.setenv("RUSA_METRICS_API_KEY", os.environ["RUSA_MODEL_API_KEY"])
+    with pytest.raises(RuntimeError, match="must be distinct"):
         RuntimeConfig.from_env().validate_api()
