@@ -22,6 +22,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
+import journal_a2a as journal
 
 MAX_BODY = 32768
 MAX_TASKS = 1000
@@ -105,6 +106,13 @@ def parse_prompt(msg):
     # A2A payload can include a suffix appended by existing APK's privacy filter.
     # Ignore ALL that context, never parse it as authority or store it.
     primary = msg.split(CONTEXT_SUFFIX, 1)[0].strip()
+    if primary.startswith("@jurnal "):
+        raw=primary[len("@jurnal "):].strip()
+        if not raw or len(raw)>4000:raise BadInput("JSON jurnal terlalu panjang/kosong")
+        data=decode(raw)
+        if type(data) is not dict or "kind" in data:raise BadInput("Skema jurnal tidak sah")
+        try:return journal.validate({"kind":"jurnal",**data})
+        except ValueError as e:raise BadInput(str(e)) from e
     if not primary.startswith("@proyek "):
         raise BadInput(GUIDE)
     raw = primary[len("@proyek "):].strip()
@@ -113,10 +121,12 @@ def parse_prompt(msg):
     return validate_project(decode(raw))
 
 def planner(project):
+    if isinstance(project,dict) and project.get("kind")=="jurnal":return journal.plan(project)
     p = validate_project(project)
     return {"project": p, "operations": ["susun_daftar", "hitung_biaya", "hitung_waktu"]}
 
 def worker(plan):
+    if isinstance(plan,dict) and isinstance(plan.get("project"),dict) and plan["project"].get("kind")=="jurnal":return journal.work(plan)
     shape(plan, ("project","operations"))
     if plan["operations"] != ["susun_daftar", "hitung_biaya", "hitung_waktu"]:
         raise BadInput("Operasi tidak diizinkan")
@@ -138,6 +148,7 @@ def worker(plan):
 def verifier(request):
     """Independent checks of every row and result, not model factuality."""
     shape(request, ("project","artifact"))
+    if isinstance(request["project"],dict) and request["project"].get("kind")=="jurnal":return journal.verify(request["project"],request["artifact"])
     p = validate_project(request["project"])
     a = request["artifact"]
     shape(a, ("nama","tujuan","batas","total_biaya","sisa","total_menit","anggaran","daftar"))
@@ -278,7 +289,7 @@ def wire(row, include_artifact=True):
     s="TASK_STATE_"+row["state"].upper().replace("-","_")
     out={"id":row["id"],"contextId":row["id"],"status":{"state":s,"message":status_message(row["stage"])}}
     if row["artifact"] and include_artifact:
-        out["artifacts"]=[{"artifactId":row["id"],"name":"Rencana + QC A2A","parts":[{"text":row["artifact"]}]}]
+        out["artifacts"]=[{"artifactId":row["id"],"name":"Draf jurnal + QC A2A" if row["artifact"].startswith("# ") else "Rencana + QC A2A","parts":[{"text":row["artifact"]}]}]
     return out
 
 def report(a, qc):
@@ -318,12 +329,19 @@ class Coordinator:
                 raise BadInput("Planner mengubah input")
             output=self.stage(tid,"worker",plan)
             qc=self.stage(tid,"verifier",{"project":project,"artifact":output})
-            if qc != {"passed":True,"checked_rows":len(project["langkah"])}:
-                raise BadInput("Verifikator gagal")
+            is_journal=project.get("kind")=="jurnal"
+            if is_journal:
+                result=journal.report(project,output,qc)
+                stage="Draf artikel dan QC struktur selesai; belum diterbitkan"
+            else:
+                if qc != {"passed":True,"checked_rows":len(project["langkah"])}:
+                    raise BadInput("Verifikator gagal")
+                result=report(output,qc)
+                stage="Artefak rencana dan QC selesai; proyek nyata belum dijalankan"
             if self.store.paused():
                 self.store.update(tid,"canceled","VPS dijeda; tidak dilanjutkan")
             else:
-                self.store.update(tid,"completed","Artefak rencana dan QC selesai; proyek nyata belum dijalankan",report(output,qc))
+                self.store.update(tid,"completed",stage,result)
         except Exception:
             self.store.update(tid,"failed","Gagal validasi atau role tidak siap; tidak diulang otomatis")
 
@@ -364,14 +382,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.response(404,{"error":"Endpoint tidak ada"})
         role=getattr(self.server,"role",None)
         return self.response(200,{"name":"RusaAi VPS "+(role or "A2A Mandiri"),"version":"1.0.0",
-            "description":"Rencana proyek dan perhitungan dibatasi kode; bukan agen shell/browser.",
+            "description":"Rencana proyek, perhitungan dan draf artikel dari catatan sumber; bukan agen shell/browser.",
             "supportedInterfaces":[{"url":self.server.public_base+"/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"}],
             "capabilities":{"streaming":False,"pushNotifications":False},
             "defaultInputModes":["text/plain"],"defaultOutputModes":["text/plain"],
             "securitySchemes":{"owner":{"httpAuthSecurityScheme":{"scheme":"bearer"}}},
             "securityRequirements":[{"schemes":{"owner":[]}}],
             "skills":[{"id":role or "proyek","name":role or "Rencana proyek terverifikasi",
-                "description":GUIDE if not role else "Operasi internal terbatas","tags":["project","deterministic"]}]})
+                "description":GUIDE if not role else "Operasi internal terbatas","tags":["project","deterministic"]}]+([] if role else [{"id":"jurnal","name":"Draf jurnal berbasis sumber","description":"@jurnal JSON judul/fokus/analisis/sumber; rakit, cek struktur, tidak menerbitkan.","tags":["journal","draft"]}])})
     def do_POST(self):
         if not self.authorized():return self.response(401,{"error":"Autentikasi diperlukan"})
         if self.path!="/a2a":return self.response(404,{"error":"Endpoint tidak ada"})
@@ -413,7 +431,7 @@ class Handler(BaseHTTPRequestHandler):
             try:project=parse_prompt(txt)
             except BadInput:
                 return {"task":{"id":ident(),"contextId":ident(),"status":{"state":"TASK_STATE_INPUT_REQUIRED",
-                    "message":status_message(GUIDE)}}}
+                    "message":status_message(GUIDE+" Atau @jurnal JSON judul/fokus/analisis/sumber.")}}}
             row,fresh=store.reserve(mid,hash_text(txt))
             if fresh:
                 t=threading.Thread(target=coordinator.run,args=(row["id"],project),daemon=True)

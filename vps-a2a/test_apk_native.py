@@ -24,7 +24,9 @@ node,has,center,require=smoke.node,smoke.has,smoke.center,smoke.require
 PKG="id.rusaai.ondevice"
 APK_SHA="5171ed9587ff338217f7ecce562bb96c435f84d54aaac651265b681866578e70"
 
-def run(serial, apk, out, core=False, expected_sha=None):
+def run(serial, apk, out, core=False, expected_sha=None, journal_notion=False):
+    require(not journal_notion or core,"Journal/Notion test requires Core binary")
+    markers=("QC A2A: 7/7 struktur","3/3 sitasi","belum peer review atau terbit") if journal_notion else ("Rp70000","Rp30000","QC: 2/2","belum dikerjakan")
     version=71 if core else 70
     version_name="3.57-ondevice-core" if core else "3.56-ondevice"
     expected_sha=expected_sha or APK_SHA
@@ -102,7 +104,7 @@ def run(serial, apk, out, core=False, expected_sha=None):
         press("Lainnya")
         press("Pusat hasil  ›",scroll=True)
         press("[Dilaksanakan] VPS QC  ›",scroll=True)
-        r=wait(lambda r:has(r,"Rp70000") and has(r,"Rp30000") and has(r,"QC: 2/2") and has(r,"belum dikerjakan"),
+        r=wait(lambda r:all(has(r,x) for x in markers),
                "A2A artifact not displayed in APK")
         shot(shot_name,r)
         press("Tutup")
@@ -177,7 +179,7 @@ def run(serial, apk, out, core=False, expected_sha=None):
             press("Kirim tugas",scroll=True)
             wait(lambda r:has(r,"Kirim tugas ke VPS QC"),"Task dialog missing")
             p={"nama":"QC","tujuan":"Uji","batas":100000,"langkah":[{"nama":"Desain","menit":60,"biaya":50000},{"nama":"Uji","menit":30,"biaya":20000}]}
-            prompt="@proyek "+server.canonical(p)
+            prompt=("@jurnal "+server.canonical(json.loads(pathlib.Path(__file__).with_name("journal_demo.json").read_text()))) if journal_notion else "@proyek "+server.canonical(p)
             fill("Tulis tugas untuk agent ini",prompt,scroll=False)
             press("Kirim ke antrean")
             wait(lambda r:has(r,"Belum ada yang dikirim"),"Did not queue default approval")
@@ -188,7 +190,7 @@ def run(serial, apk, out, core=False, expected_sha=None):
             press("Buka profil RusaAi","content-desc")
             press("Setujui",scroll=True)
             r=wait(lambda r:has(r,"Pratinjau kiriman") and has(r,base),"Preview missing")
-            require(has(r,"@proyek"),"Missing approved payload")
+            require(has(r,"@jurnal" if journal_notion else "@proyek"),"Missing approved payload")
             shot("04-preview",r)
             preview=next((n.get("text","") for n in r.iter("node") if "Yang dikirim persis:" in n.get("text","")),"")
             require("Yang dikirim persis:\n" in preview and "\n\nData berlabel Privat" in preview,"Preview not readable")
@@ -208,7 +210,7 @@ def run(serial, apk, out, core=False, expected_sha=None):
             require(len(rows)==1 and rows[0]["state"]=="completed","Real agent task did not complete")
             require(rows[0]["digest"]==expected,"Approved text digest mismatch")
             require(calls==list(server.ROLE_NAMES),"Wrong role execution order")
-            require("Rp70000" in rows[0]["artifact"] and "Rp30000" in rows[0]["artifact"] and "QC: 2/2" in rows[0]["artifact"],"Bad artifact")
+            require(all(x in rows[0]["artifact"] for x in markers),"Bad artifact")
             tid=rows[0]["id"]
             # App polls at 3s. Wait for persisted local result, read only test prefs.
             def selected_app_state():
@@ -222,7 +224,7 @@ def run(serial, apk, out, core=False, expected_sha=None):
                 except (ET.ParseError,ValueError):return {}
             def app_result():
                 data=selected_app_state().get("pustaka",[])
-                return any("Rp70000" in item.get("isi","") and "QC: 2/2" in item.get("isi","")
+                return any(all(x in item.get("isi","") for x in markers)
                            for item in data if isinstance(item,dict))
             end=time.monotonic()+75
             while time.monotonic()<end and not app_result():time.sleep(1)
@@ -253,6 +255,42 @@ def run(serial, apk, out, core=False, expected_sha=None):
                 require(call("shell","run-as",PKG,"cat","files/rag337/manifest-v6.json").strip()=="CORE_LEGACY_CACHE_SENTINEL","Old cache was modified or deleted")
                 print("CORE NATIVE PASS: RAG visibly inactive, synthetic old cache untouched, agent workflow unchanged",flush=True)
             print("APK → VPS A2A NATIVE 8/8 PASS",flush=True)
+            if journal_notion:
+                # Separate official Notion connection challenge from completed A2A draft.
+                (out/"journal-from-apk.md").write_text(restored["artifact"]+"\n")
+                call("shell","svc","wifi","enable",check=False)
+                call("shell","svc","data","enable",check=False)
+                press("Buka Chat","content-desc")
+                command="@mcp tambah Notion https://mcp.notion.com/mcp"
+                def submit_mcp():
+                    press("Kotak tulis pesan","content-desc")
+                    call("shell","input","text",shlex.quote(command.replace(" ","%s")),timeout=90)
+                    press("Kirim","content-desc")
+                    return wait(lambda r:has(r,"Pasang server MCP?") and has(r,"https://mcp.notion.com/mcp"),"MCP installation consent missing")
+                def chosen(label):
+                    def candidate(root):
+                        nodes=[n for n in root.iter("node") if n.get("text","").casefold()==label.casefold() and n.get("enabled","true")=="true"]
+                        return nodes[-1] if nodes else None
+                    r=wait(lambda r:candidate(r) is not None,"Missing enabled "+label)
+                    tap(candidate(r))
+                def mcp_state():
+                    raw=call("shell","run-as",PKG,"cat","shared_prefs/rusaai_dash.xml",check=False)
+                    prefs=ET.fromstring(raw)
+                    v=next((v for v in prefs if v.get("name")=="mcp334_servers"),None)
+                    return json.loads(v.text) if v is not None else []
+                submit_mcp();shot("09-notion-consent")
+                chosen("Batal")
+                wait(lambda r:has(r,"tidak terpasang dan tidak dihubungi"),"MCP reject feedback missing")
+                require(not mcp_state(),"MCP installed before approval")
+                print("NOTION NATIVE 1 PASS: reject consent leaves registry empty",flush=True)
+                submit_mcp();chosen("Pasang")
+                r=wait(lambda r:has(r,"Belum terhubung") and (has(r,"HTTP 401") or has(r,"HTTP 403")),"Official Notion auth challenge not observed in APK",120)
+                rows=mcp_state()
+                require(len(rows)==1 and rows[0].get("url")=="https://mcp.notion.com/mcp" and not rows[0].get("tools"),"Unexpected enabled tools on unauthenticated Notion")
+                shot("10-notion-auth-required",r)
+                (out/"notion-registry.json").write_text(json.dumps([{"name":x.get("nama"),"url":x.get("url"),"status":x.get("status"),"tools":x.get("tools",[])} for x in rows],indent=2))
+                print("NOTION NATIVE 2 PASS: endpoint registered via UI, live authentication required; no tools, no write",flush=True)
+                print("JOURNAL A2A NATIVE 8/8 + NOTION AUTH GATE 2/2 PASS (Notion workspace not connected)",flush=True)
         except Exception:
             # Synthetic test only; never capture credential entry hierarchy.
             try:shot("failure",inspect() if gw and gw.coordinator.store.list() else None)
@@ -269,4 +307,5 @@ if __name__=="__main__":
     p.add_argument("--out",required=True,type=pathlib.Path)
     p.add_argument("--core",action="store_true")
     p.add_argument("--expected-sha")
-    x=p.parse_args();run(x.serial,x.apk,x.out,x.core,x.expected_sha)
+    p.add_argument("--journal-notion",action="store_true")
+    x=p.parse_args();run(x.serial,x.apk,x.out,x.core,x.expected_sha,x.journal_notion)

@@ -1,0 +1,10 @@
+{
+ "judul":"Tata Kelola Agen Kecerdasan Buatan Berbasis A2A: Pendekatan Deterministik dan Pengawasan Manusia",
+ "fokus":"Tujuan artikel ini adalah mengusulkan pembagian peran perencana, pelaksana, dan pemeriksa dalam sistem agen AI yang dapat diaudit. Pendekatan tersebut menempatkan tindakan berdampak di balik persetujuan manusia.",
+ "analisis":"Dalam rancangan yang diusulkan, model bahasa menyusun usulan teks, sedangkan aturan deterministik membatasi tindakan, memeriksa data, dan mengikat persetujuan pada payload. Perencana memecah tugas, pelaksana menjalankan operasi yang diizinkan, dan pemeriksa menilai kelengkapan hasil. Jika sumber tidak lengkap atau akses gagal, agen menghentikan pekerjaan. Rancangan ini merupakan proposisi desain, bukan bukti bahwa risiko atau biaya telah berkurang.",
+ "sumber":[
+  {"ref":"NIST, 2023","judul":"Artificial Intelligence Risk Management Framework (AI RMF 1.0)","url":"https://doi.org/10.6028/NIST.AI.100-1","catatan":"NIST menempatkan pengelolaan risiko AI pada fungsi tata kelola, pemetaan konteks, pengukuran, dan penanganan risiko. Kerangka ini dapat digunakan sepanjang siklus hidup sistem, termasuk ketika AI membantu keputusan manusia"},
+  {"ref":"OECD, 2024","judul":"Recommendation of the Council on Artificial Intelligence dan OECD AI Principles","url":"https://www.oecd.org/en/topics/ai-principles.html","catatan":"Prinsip OECD menekankan transparansi mengenai kemampuan dan keterbatasan, keamanan serta ketahanan, dan tanggung jawab atas keluaran sistem. Pengguna perlu memiliki cara untuk memahami hasil dan menantang keputusan yang merugikan"},
+  {"ref":"A2A Protocol, n.d.","judul":"Core Concepts","url":"https://a2a-protocol.org/latest/topics/key-concepts/","catatan":"A2A mendeskripsikan komunikasi antar-agent melalui pesan, identitas tugas, status, dan artefak hasil. Pemisahan peran dapat menggunakan kontrak pesan yang jelas sehingga status pengerjaan tidak disamakan dengan keberhasilan tindakan di dunia nyata"}
+ ]
+}
