@@ -1,0 +1,13 @@
+# RusaAi 3.57 Core — owner-approved product scope
+30 Desember 2026 WIB. Owner selected **Rilis Core tanpa RAG dulu** in Dot conversation. This narrows the product feature scope, not the quality/security gates for the remaining product. VersionCode 71, versionName 3.57-ondevice-core, same application ID.
+
+## Included/excluded
+- Included: existing bundled, SHA-256-pinned Qwen2.5-0.5B on-device model, chat, local memory, deterministic business rules, profiles/adaptif, local safety, consent, Flow/interactive Colab, A2A and owner-hosted VPS connector as previously scoped; no always-on VPS/Drive/browser claim.
+- Excluded: built-in knowledge/RAG index retrieval, citation-generation path, Drive index discovery/download, cache read/write, RAG-specific UI execution. Activity no longer contains the RAG methods. Menu displays a static "Pengetahuan (RAG) — nonaktif" card. Legacy panel route is info-only. Old cache and user data are **not deleted** or used; no settings/import can activate RAG. The pure historical RAG algorithms and fixture tests remain dormant in Logic for reproducibility, with no Activity caller. Historical full release asset validator exists explicitly as `--verify-full-rag-assets` for future development, not a switch that enables RAG in Core.
+- Core release allowlist: source asset directory **exactly one** regular, non-symlink pinned model; reject all extra files/directories (including RAG), missing, size/hash mismatch. The build's actual APK ZIP asset check independently validates the same one model entry's size and SHA. Existing owner signing gate unchanged and still required for release. Debug-only APK pilot is not a signed user production release.
+
+## QC
+- Run JVM regressions plus Core asset policy fixture tests. Run `bash android-ondevice/test/run-jvm.sh --verify-assets` on staged model.
+- Core UI source checks verify no Activity runtime RAG loader/downloader or answer routes, static status, compile-time scope. Android CI must recompile/lint & test existing UI/Flow/Colab/security. Verify real bundled model at runtime and packaged assets.
+- Native A2A integration installs exact newly built Core artifact (not 3.56), exercises opt-in/approval, rejects without sending, approves once, checks output and restart; also shows inactive RAG in menu with synthetic legacy cache untouched. As before, Android15 x86 native bridge not physical HP.
+- Remaining production gates: owner signing, actual native physical ARM64 matrix/install-upgrade/retention, target Linux host TLS/VPN/systemd/soak, authorized real Drive and outside integrations, semantic model quality/dependency/privacy review. No payment, live provider activation or Google login automation. No unconditional production label.

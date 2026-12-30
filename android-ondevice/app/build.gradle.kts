@@ -10,8 +10,8 @@ android {
         applicationId = "id.rusaai.ondevice"
         minSdk = 26
         targetSdk = 35
-        versionCode = 70
-        versionName = "3.56-ondevice"
+        versionCode = 71
+        versionName = "3.57-ondevice-core"
         ndk { abiFilters += if (uiEmulator) "x86_64" else "arm64-v8a" }
     }
     signingConfigs {

@@ -6847,8 +6847,9 @@ public class MainActivity extends Activity {
         menuRow("Proyek","Catatan proyek Anda. Bisa dipindah ke HP lain lewat file.",()->showPanel("Proyek"));
         menuRow("Contoh tugas","Contoh perintah siap pakai. Ketuk, ubah seperlunya, lalu kirim.",()->showPanel("Template"));
         menuRow("Bantuan khusus","Cek mutu produk, cari pelanggan, dan tulis promosi yang jujur.",()->showPanel("Skill"));
+        pageBox.addView(card("Pengetahuan (RAG) — nonaktif",Logic.STATUS_RAG_CORE357));
         menuRow("Alat bantu","Hitung, ringkas, ubah satuan, dan sambungkan agent lain.",()->showPanel("Alat bantu"));
-        menuRow("Pengetahuan (RAG)","Basis pengetahuan terstruktur: cari bukti bersitasi, 8 mode navigasi, abstain bila bukti kurang.",()->showPanel("Pengetahuan"));
+
         bagianJudul("Asisten & sambungan");
         menuRow("Akun lokal & enkripsi","Akun hanya di HP ini, layar kunci, kode pemulihan, dan status enkripsi data Anda.",()->showPanel("Profil"));
         menuRow("Profil RusaAi","Persona, komputer, jadwal, aturan saya, aktivitas, dan yang perlu persetujuan Anda.",()->showPanel("Profil"));
@@ -6858,7 +6859,7 @@ public class MainActivity extends Activity {
     }
     private void buildDashboard(){
         pageTitle("Ringkasan","Keadaan app ini apa adanya, bukan karangan.");
-        String ver=Logic.VERSI+"-ondevice (versionCode "+Logic.VERSION_CODE+")";
+        String ver=Logic.VERSI+"-ondevice-core (versionCode "+Logic.VERSION_CODE+")";
         try{ android.content.pm.PackageInfo pi=getPackageManager().getPackageInfo(getPackageName(),0);
              ver=pi.versionName+" (versionCode "+pi.versionCode+")"; }catch(Exception ignored){}
         boolean kunciTersimpan=deviceToken()!=null && !deviceToken().isEmpty();
@@ -8361,319 +8362,14 @@ public class MainActivity extends Activity {
         buildSambungAgent();
     }
 
-    // ===== 3.36 Pengetahuan/RAG PCKB (diskusi user 29 Des 2026) =====
-    private String ragMode336="analytical";
-    private String ragKorpus336="semua";
-    private String ragPaket336=""; private String ragQuery336="";
-    private String bacaAssetGz336(String nama) throws Exception {
-        try(java.io.InputStream in=getAssets().open(nama);
-            java.util.zip.GZIPInputStream gz=
-                new java.util.zip.GZIPInputStream(in);
-            java.io.ByteArrayOutputStream bos=
-                new java.io.ByteArrayOutputStream()){
-            byte[] buf=new byte[16384]; int n;
-            while((n=gz.read(buf))>0) bos.write(buf,0,n);
-            return new String(bos.toByteArray(),
-                java.nio.charset.StandardCharsets.UTF_8);
-        }
-    }
-    private volatile Logic.Rag337Bundle ragBundle337;
-    private byte[] bacaAssetBytes337(String nama,long cap)
-            throws Exception {
-        try(java.io.InputStream in=getAssets().open(nama);
-            java.io.ByteArrayOutputStream bos=
-                new java.io.ByteArrayOutputStream()){
-            byte[] buf=new byte[16384]; int n; long total=0;
-            while((n=in.read(buf))>0){
-                total+=n;
-                if(total>cap) throw new Exception(
-                    "asset melebihi cap: "+nama);
-                bos.write(buf,0,n);
-            }
-            return bos.toByteArray();
-        }
-    }
-    /** Muat RAG v6 fail-closed: cache Drive rag337/ bila lengkap,
-     *  else asset rag6/ terbundel. Hash+ukuran tiap shard dicek
-     *  Logic.rag337Load terhadap manifest sebelum parsing; gagal
-     *  = bundle tetap null, tidak ada hasil parsial. */
-    private byte[] bacaCache350(File f,long cap)throws Exception{
-        if(!f.isFile()||f.length()>cap) throw new IOException("Cache RAG hilang atau terlalu besar");
-        try(InputStream in=new FileInputStream(f)){
-            return KeamananLokal350.bacaBatas(in,cap);
-        }
-    }
-    private void pastikanRag337() throws Exception {
-        if(ragBundle337!=null) return;
-        // Release verifies this manifest against an independent owner-approved SHA.
-        // A self-authenticating downloaded manifest is never allowed to replace it.
-        byte[] resmi=bacaAssetBytes337(Logic.RAG337_MANIFEST,Logic.RAG337_CAP_MANIFEST);
-        String manifest=new String(resmi,java.nio.charset.StandardCharsets.UTF_8);
-        File dir=new File(getFilesDir(),"rag337");
-        File manCache=new File(dir,"manifest-v6.json");
-        if(manCache.isFile()){
-            try{
-                byte[] kandidat=bacaCache350(manCache,Logic.RAG337_CAP_MANIFEST);
-                if(!KeamananLokal350.manifestSama(resmi,kandidat))
-                    throw new IOException("Manifest cache tidak sama dengan pin bundel");
-                java.util.Map<String,byte[]> shards=new java.util.HashMap<>();
-                for(String nama:Logic.RAG337_SHARDS_WAJIB)
-                    shards.put(nama,bacaCache350(new File(dir,nama),Logic.RAG337_CAP_SHARD));
-                shards.put("gate0-report.json.gz",bacaCache350(
-                    new File(dir,"gate0-report.json.gz"),Logic.RAG337_CAP_SHARD));
-                ragBundle337=Logic.rag337Load(manifest,shards);
-                return;
-            }catch(Exception e){ragBundle337=null;}
-        }
-        java.util.Map<String,byte[]> shards=new java.util.HashMap<>();
-        for(String nama:Logic.RAG337_SHARDS_WAJIB)
-            shards.put(nama,bacaAssetBytes337(Logic.RAG337_ASSET_DIR+"/"+nama,Logic.RAG337_CAP_SHARD));
-        shards.put("gate0-report.json.gz",bacaAssetBytes337(
-            Logic.RAG337_ASSET_DIR+"/gate0-report.json.gz",Logic.RAG337_CAP_SHARD));
-        ragBundle337=Logic.rag337Load(manifest,shards);
-    }
+    // 3.57 Core: owner-approved exclusion. A legacy panel route is informational
+    // only: no RAG asset/cache reads, network requests, retrieval or model prompt.
     private void buildPengetahuan336(){
-        pageTitle("Pengetahuan (RAG)",
-            "Basis pengetahuan terstruktur PCKB v6: bukti bersitasi "
-            +"dulu, jawaban sesudahnya. Tanpa bukti, RusaAi "
-            +"abstain (needs_evidence), tidak mengarang.");
-        boolean adaToken=!getSecret("rusaai_dash",
-            "google334_access").isEmpty()
-            ||!getSecret("rusaai_dash","google334_refresh").isEmpty();
-        pageBox.addView(card("Sumber indeks",
-            "Indeks terbundel RAG v6 gen-0001 (5.881 objek, "
-            +"223 konflik, 273 relasi kausal dinyatakan sumber "
-            +"causality_verified=0, PMI 4.226 istilah; shard "
-            +"terverifikasi SHA-256 terhadap manifest sebelum "
-            +"dipakai; fts5.db tidak dibundel karena retrieval "
-            +"BM25+char ngram in-memory) jalan lokal.\n"
-            +Logic.rag337StatusDrive(adaToken,
-                googleMeta334("scopeDiberikan"))));
-        LinearLayout pilih=card("Korpus & mode navigasi",
-            "Korpus: "+ragKorpus336+" · Mode: "
-            +Logic.ragModeLabel336(ragMode336));
-        LinearLayout rowK=new LinearLayout(this);
-        rowK.setOrientation(LinearLayout.HORIZONTAL);
-        for(String k:Logic.RAG336_KORPUS){
-            final String kk=k;
-            rowK.addView(smallBtn(k,()->{ ragKorpus336=kk;
-                showPanel("Pengetahuan"); }));
-        }
-        pilih.addView(rowK);
-        for(int i=0;i<Logic.RAG336_MODES.length;i++){
-            final String m=Logic.RAG336_MODES[i];
-            pilih.addView(smallBtn(Logic.RAG336_MODE_LABEL[i],
-                ()->{ ragMode336=m; showPanel("Pengetahuan"); }));
-        }
-        pageBox.addView(pilih);
-        LinearLayout tanya=card("Tanya basis pengetahuan",
-            "Contoh: faktor adopsi pemasaran media sosial UMKM");
-        EditText qIn=fieldMulti("Pertanyaan Anda",2);
-        tanya.addView(qIn);
-        TextView out=resultView(); tanya.addView(out);
-        TextView jawabOut=resultView(); tanya.addView(jawabOut);
-        tanya.addView(smallBtn("Cari bukti bersitasi",()->{
-            String q=qIn.getText().toString().trim();
-            out.setText("Mencari bukti …");
-            exec.execute(()->{
-                String hasil;
-                try{
-                    pastikanRag337();
-                    String[] r=Logic.rag337Navigasi(ragBundle337,
-                        ragMode336,ragKorpus336,q,8);
-                    ragPaket336="ok".equals(r[0])?r[1]:"";
-                    ragQuery336=q;
-                    hasil="Status: "+r[0]+"\n"+r[1];
-                    catatAudit334("RAG cari bukti",
-                        ragMode336+"/"+ragKorpus336,r[0]);
-                }catch(Exception e){
-                    hasil="Belum bisa: "+e.getMessage();
-                }
-                final String h=hasil;
-                runOnUiThread(()->out.setText(h));
-            });
-        }));
-        tanya.addView(smallBtn(
-            "Jawab dengan Qwen dari bukti ini",()->{
-            if(ragPaket336.isEmpty()){
-                jawabOut.setText("Belum ada paket bukti ok. "
-                    +"Cari bukti dulu; tanpa bukti Qwen tidak "
-                    +"disuruh menjawab."); return;
-            }
-            jawabOut.setText("Qwen lokal menyusun jawaban hanya "
-                +"dari paket bukti …");
-            exec.execute(()->{
-                String hasil;
-                try{
-                    String jawab=generateSync(
-                        "Kamu asisten berbahasa Indonesia yang "
-                        +"hanya menjawab dari bukti bersitasi.",
-                        Logic.ragPromptQwen336(ragMode336,
-                            ragQuery336,ragPaket336));
-                    hasil=jawab+"\n\n"+Logic.ragVerifikasiKlaim336(
-                        jawab,ragPaket336);
-                }catch(Exception e){
-                    hasil="Belum terjawab: "+e.getMessage()
-                        +"\nPaket bukti di atas tetap bisa dibaca "
-                        +"apa adanya.";
-                }
-                final String h=hasil;
-                runOnUiThread(()->jawabOut.setText(h));
-            });
-        }));
-        pageBox.addView(tanya);
-        LinearLayout drive=card("Indeks dari Google Drive",
-            "Mengunduh manifest-v6.json dulu dari "
-            +Logic.RAG336_DRIVE_FOLDER+"/"
-            +Logic.RAG336_DRIVE_SUBFOLDER
-            +" (baca-saja, HTTPS saja, cap ukuran), lalu shard "
-            +"wajib; hash SHA-256+ukuran tiap shard diverifikasi "
-            +"terhadap manifest resmi sebelum cache ditulis.");
-        TextView driveOut=resultView(); drive.addView(driveOut);
-        drive.addView(smallBtn("Cek & unduh shard relevan",
-            ()->cekDriveRag337(driveOut)));
-        pageBox.addView(drive);
-    }
-    private byte[] unduhBiner337(String url,String bearer,long cap)
-            throws Exception {
-        if(!eksternalAktif353())throw new IOException("Eksekusi eksternal dijeda.");
-        final long epoch353=flowEpoch347.get();
-        if(!Logic.rag337DriveUrlAman(url))
-            throw new Exception("hanya HTTPS googleapis Drive");
-        java.net.HttpURLConnection c=(java.net.HttpURLConnection)
-            new java.net.URL(url).openConnection();
-        c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000); c.setReadTimeout(60000);
-        if(bearer!=null&&!bearer.isEmpty())
-            c.setRequestProperty("Authorization","Bearer "+bearer);
-        try {
-            if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
-            int code=c.getResponseCode();
-            if(code!=200)throw new IOException("Drive HTTP "+code);
-            try(java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bos=new java.io.ByteArrayOutputStream()){
-                byte[] buf=new byte[16384];int n;long total=0;
-                while((n=in.read(buf))>0){
-                    if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
-                    total+=n;if(total>cap)throw new IOException("Shard melebihi cap; dihentikan.");
-                    bos.write(buf,0,n);
-                }
-                if(!eksternalAktif353()||flowEpoch347.get()!=epoch353)throw new IOException("Eksekusi dihentikan.");
-                return bos.toByteArray();
-            }
-        }finally{c.disconnect();}
-    }
-    private void cekDriveRag337(TextView out){
-        out.setText("Membaca folder indeks Drive (baca saja) …");
-        netExec.execute(()->{
-            String pesan;
-            try{
-                String access=googleAccessSegar334();
-                if(access.isEmpty()) throw new Exception(
-                    "Belum terhubung Drive: hubungkan akun Google "
-                    +"dulu di Alat bantu");
-                String q1="https://www.googleapis.com/drive/v3/files"
-                    +"?q="+Logic.urlEncode334("name='"
-                        +Logic.RAG336_DRIVE_SUBFOLDER
-                        +"' and mimeType='application/vnd.google-apps"
-                        +".folder' and trashed=false")
-                    +"&fields=files(id,name)";
-                Http334 f=http334("GET",q1,null,access,"",false);
-                if(f.code!=200) throw new Exception(
-                    "Drive menolak (HTTP "+f.code+")");
-                JSONArray folders=new JSONObject(f.body)
-                    .optJSONArray("files");
-                if(folders==null||folders.length()==0)
-                    throw new Exception("folder "
-                        +Logic.RAG336_DRIVE_SUBFOLDER
-                        +" belum ditemukan di Drive Anda");
-                String folderId=folders.optJSONObject(0)
-                    .optString("id");
-                String q2="https://www.googleapis.com/drive/v3/files"
-                    +"?q="+Logic.urlEncode334("'"+folderId
-                        +"' in parents and trashed=false")
-                    +"&pageSize=100&fields=files(id,name,size,"
-                    +"md5Checksum)";
-                Http334 l=http334("GET",q2,null,access,"",false);
-                if(l.code!=200) throw new Exception(
-                    "Drive menolak daftar (HTTP "+l.code+")");
-                String pilih=Logic.rag337PilihShardDrive(l.body);
-                java.util.Set<String> ada=new java.util.HashSet<>(
-                    java.util.Arrays.asList(pilih.split(";")));
-                if(!ada.contains("manifest-v6.json"))
-                    throw new Exception("manifest-v6.json belum ada "
-                        +"di folder itu; shard tidak diunduh, indeks "
-                        +"terbundel v6 tetap dipakai");
-                JSONArray files=new JSONObject(l.body)
-                    .optJSONArray("files");
-                java.util.Map<String,String> idPerNama=
-                    new java.util.HashMap<>();
-                for(int i=0;files!=null&&i<files.length();i++){
-                    JSONObject x=files.optJSONObject(i);
-                    if(x!=null) idPerNama.put(x.optString("name"),
-                        x.optString("id"));
-                }
-                // 1) manifest dulu, cap 1 MB, HTTPS googleapis saja
-                byte[] manBytes=unduhBiner337(
-                    "https://www.googleapis.com/drive/v3/files/"
-                    +idPerNama.get("manifest-v6.json")+"?alt=media",
-                    access,Logic.RAG337_CAP_MANIFEST);
-                byte[] resmi=bacaAssetBytes337(Logic.RAG337_MANIFEST,Logic.RAG337_CAP_MANIFEST);
-                if(!KeamananLokal350.manifestSama(resmi,manBytes))
-                    throw new IOException("Manifest Drive berbeda dari manifest pada APK. Tidak ada cache yang diubah.");
-                String manifest=new String(manBytes,
-                    java.nio.charset.StandardCharsets.UTF_8);
-                String[] mv=Logic.rag337ManifestValid(manifest);
-                if(!"ok".equals(mv[0])) throw new Exception(
-                    "manifest Drive ditolak: "+mv[1]);
-                // 2) shard wajib: cap = byte_size manifest persis
-                java.util.Map<String,byte[]> shards=
-                    new java.util.HashMap<>();
-                for(String nama:Logic.RAG337_SHARDS_WAJIB){
-                    if(!ada.contains(nama)) throw new Exception(
-                        "shard wajib belum ada di Drive: "+nama
-                        +"; cache lama tidak disentuh");
-                    shards.put(nama,unduhBiner337(
-                        "https://www.googleapis.com/drive/v3/files/"
-                        +idPerNama.get(nama)+"?alt=media",
-                        access,Logic.RAG337_CAP_SHARD));
-                }
-                if(ada.contains("gate0-report.json.gz"))
-                    shards.put("gate0-report.json.gz",unduhBiner337(
-                        "https://www.googleapis.com/drive/v3/files/"
-                        +idPerNama.get("gate0-report.json.gz")
-                        +"?alt=media",access,Logic.RAG337_CAP_SHARD));
-                // 3) verifikasi hash+parse penuh SEBELUM cache ditulis
-                Logic.Rag337Bundle baru=
-                    Logic.rag337Load(manifest,shards);
-                // 4) baru tulis cache (nama whitelist persis)
-                java.io.File dir=new java.io.File(getFilesDir(),
-                    "rag337"); dir.mkdirs();
-                try(FileOutputStream fos=new FileOutputStream(
-                        new java.io.File(dir,"manifest-v6.json"))){
-                    fos.write(manBytes);
-                }
-                for(java.util.Map.Entry<String,byte[]> e
-                        :shards.entrySet())
-                    try(FileOutputStream fos=new FileOutputStream(
-                            new java.io.File(dir,e.getKey()))){
-                        fos.write(e.getValue());
-                    }
-                ragBundle337=baru;
-                pesan="Shard v6 Drive terverifikasi hash terhadap "
-                    +"manifest ("+baru.generation+", "
-                    +baru.objects.size()+" objek, "
-                    +baru.conflictCount+" konflik) dan disimpan "
-                    +"cache. Retrieval sekarang memakai bundle ini.";
-                catatAudit334("RAG Drive v6","manifest+shard",
-                    "terverifikasi+cache");
-            }catch(Exception e){
-                pesan="Belum terhubung Drive / belum terbaca: "
-                    +e.getMessage()
-                    +"\nIndeks terbundel v6 tetap jalan lokal.";
-                catatAudit334("RAG Drive v6","shard","gagal");
-            }
-            final String p=pesan;
-            runOnUiThread(()->out.setText(p));
-        });
+        pageTitle("Pengetahuan (RAG)",Logic.STATUS_RAG_CORE357);
+        pageBox.addView(card("Nonaktif dalam edisi Core",
+            "Basis pengetahuan RAG tidak disertakan. Chat lokal, ingatan, Mode Flow, "
+            +"A2A dan perintah deterministik tetap tersedia sesuai izin. Data lama "
+            +"tidak dihapus dan indeks lama tidak dibaca."));
     }
 
     // ===== 3.34 Google OAuth + MCP generik (keputusan user 29 Des
@@ -14715,8 +14411,11 @@ public class MainActivity extends Activity {
  *  Kalkulator parser sendiri, konversi, ringkasan ekstraktif, kasir, QC fail-closed,
  *  gerbang copywriting, customer discovery, jadwal, dan JSON ekspor/impor (parser sendiri). */
 class Logic {
-    static final String VERSI="3.56";
-    static final int VERSION_CODE=70;
+    static final String VERSI="3.57";
+    static final String EDISI="Core";
+    static final boolean RAG_AKTIF=false;
+    static final String STATUS_RAG_CORE357="RAG tidak disertakan dalam RusaAi Core. Tidak ada indeks atau pencarian bukti bersitasi RAG.";
+    static final int VERSION_CODE=71;
     static boolean bolehDengarLokal343(int sdk,boolean tersedia){ return sdk>=31&&tersedia; }
     static boolean bolehBacaLokal343(boolean jaringan,String bahasa,boolean belumTerpasang){
         return !jaringan&&!belumTerpasang&&("id".equalsIgnoreCase(bahasa)||"in".equalsIgnoreCase(bahasa));

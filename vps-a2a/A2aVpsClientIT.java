@@ -1,6 +1,6 @@
 package id.rusaai.ondevice;
 
-/** Uses the exact pure Java Logic extracted from the unchanged 3.56 APK source. */
+/** Uses the exact pure Java Logic extracted from the current APK source. */
 public final class A2aVpsClientIT {
     private static int count;
     private static void ok(boolean b,String label){if(!b)throw new AssertionError(label);count++;System.out.println("PASS APK client: "+label);}
@@ -26,6 +26,6 @@ public final class A2aVpsClientIT {
         ok("gagal".equals(kill[0]),"existing client kill guard");
         String[] origin=Logic.a2aKirimDanPantau(base,"https://example.com/a2a",key,payload[0],id,20,50,()->false,null);
         ok("gagal".equals(origin[0]),"foreign origin blocked before network");
-        System.out.println("RUSAAI 3.56 ACTUAL A2A CLIENT "+count+"/"+count+" PASS");
+        System.out.println("RUSAAI 3.57 CORE ACTUAL A2A CLIENT "+count+"/"+count+" PASS");
     }
 }

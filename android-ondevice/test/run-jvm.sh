@@ -22,10 +22,13 @@ JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
   app/src/main/java/id/rusaai/ondevice/Penalaran354.java test/Penalaran354Test.java \
   app/src/main/java/id/rusaai/ondevice/Pola355.java test/Pola355Test.java \
   app/src/main/java/id/rusaai/ondevice/Adaptif356.java test/Adaptif356Test.java \
-  test/LogicTest.java test/StatistikPemakaianTest.java test/TindakLanjut346Test.java test/FlowTransport347Test.java test/ReleaseAssetsTest.java
+  test/LogicTest.java test/StatistikPemakaianTest.java test/TindakLanjut346Test.java test/FlowTransport347Test.java test/ReleaseAssetsTest.java test/FullRagReleaseAssetsTest.java
 if [[ "${1:-}" == "--verify-assets" ]]; then
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.ReleaseAssetsTest app/src/main/assets
+elif [[ "${1:-}" == "--verify-full-rag-assets" ]]; then
+  "$JAVA" -cp "$OUT" id.rusaai.ondevice.FullRagReleaseAssetsTest app/src/main/assets
 else
+  "$JAVA" -cp "$OUT" id.rusaai.ondevice.ReleaseAssetsTest --self-test
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.LogicTest
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.StatistikPemakaianTest
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.TindakLanjut346Test

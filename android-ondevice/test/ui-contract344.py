@@ -60,7 +60,7 @@ check('barisSesuaikan339(profil340,"Profil aktif"' in src and 'barisSesuaikan339
 check('Panduan 7 pertanyaan untuk memilih pengaturan' in src,'plain-language onboarding')
 gradle=(P/'app/build.gradle.kts').read_text()
 check('if (uiEmulator) "x86_64" else "arm64-v8a"' in gradle and 'if (uiEmulator) it.enable = false' in gradle,'emulator ABI never enabled for release')
-check('versionCode = 70' in gradle and '3.56-ondevice' in gradle,'version gate')
+check('versionCode = 71' in gradle and '3.57-ondevice-core' in gradle,'version gate')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(0,dp(48),1f)' in src,
@@ -76,7 +76,7 @@ check('COLAB_INTERAKTIF349' in src and 'Salin draf (manual)' in src and 'Hasil C
 check('Draf disalin · belum dikirim ke Google.' in src and 'pratinjauKiriman("Clipboard HP → Google Colab (manual)"' in src,'Colab exact approval before clipboard')
 check('future.get()' in src and 'activeGen350!=gen' in src and 'cancelExec350.execute' in src,'serialized native generation and exact cancel target')
 check('target::sizeInTokens' in src and 'modelTokenBudget350' in src,'real native token budget')
-check('KeamananLokal350.manifestSama(resmi,manBytes)' in src and 'KeamananLokal350.manifestSama(resmi,kandidat)' in src,'cache and Drive require trusted bundled manifest')
+check('KeamananLokal350.manifestSama(resmi,manBytes)' not in src and 'KeamananLokal350.manifestSama(resmi,kandidat)' not in src,'Core has no RAG cache or Drive path; full edition pin checks retained in legacy tests')
 check('getBoolean("proaktif",true)' not in src and 'proaktifReceiver350(ui)' in src and 'intervalReceiver350(ui)' in src,'proactive receiver fails closed')
 check('izin.putBoolean("setuju_heartbeat340",false)' in src and 'KeamananLokal350.pertahankanIzinHeartbeat' in src,'revoke and interval change require consent')
 check('colabQuick351.setOnClickListener(v->bukaColabLangsung351())' in src and 'new LinearLayout.LayoutParams(dp(56),dp(48))' in src,'one tap direct Colab control and 48dp height')
@@ -134,4 +134,11 @@ check('before.encode().equals(bacaAdaptif356().encode())' in src and 'gen!=chatG
 check('"audit_sambung334","tindak_lanjut346","adaptif356"' in src
       and 'dashPrefs().edit().remove(Adaptif356.KEY).commit()' in src,
       'Adaptive state vault scope and deletion')
+activity_src=src[:src.index("class Logic {")]
+check('Pengetahuan (RAG) — nonaktif' in activity_src and 'Logic.STATUS_RAG_CORE357' in activity_src,
+      'Core RAG status visible and honest')
+check(all(x not in activity_src for x in ['pastikanRag337(', 'cekDriveRag337(', 'unduhBiner337(', 'ragBundle337', 'Cari bukti bersitasi', 'Jawab dengan Qwen dari bukti ini']),
+      'Core Activity has no RAG loader, retrieval or network action')
+check('static final boolean RAG_AKTIF=false;' in src and 'static final String EDISI="Core";' in src,
+      'Core scope compile-time declared')
 print(f'UI SOURCE CONTRACT: {count}/{count} PASS (not a visual/device test)')

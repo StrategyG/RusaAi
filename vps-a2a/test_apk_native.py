@@ -24,7 +24,11 @@ node,has,center,require=smoke.node,smoke.has,smoke.center,smoke.require
 PKG="id.rusaai.ondevice"
 APK_SHA="5171ed9587ff338217f7ecce562bb96c435f84d54aaac651265b681866578e70"
 
-def run(serial, apk, out):
+def run(serial, apk, out, core=False, expected_sha=None):
+    version=71 if core else 70
+    version_name="3.57-ondevice-core" if core else "3.56-ondevice"
+    expected_sha=expected_sha or APK_SHA
+    require((not core and expected_sha==APK_SHA) or (core and re.fullmatch(r"[a-f0-9]{64}",expected_sha)),"A pinned Core SHA is required")
     adb=["adb","-s",serial]
     out.mkdir(parents=True,exist_ok=True)
     def call(*args,timeout=35,binary=False,check=True):
@@ -88,6 +92,9 @@ def run(serial, apk, out):
     def open_agents():
         press("Buka Aktivitas","content-desc")
         press("Lainnya")
+        if core:
+            seek("Pengetahuan (RAG) — nonaktif",scroll=True)
+            shot("core-rag-disabled")
         press("Alat bantu  ›",scroll=True)
         seek("Nama agent, mis. Agent riset saya",scroll=True)
     def read_result(shot_name):
@@ -110,15 +117,21 @@ def run(serial, apk, out):
     require("arm64-v8a" in call("shell","getprop","ro.product.cpu.abilist"),"Native bridge unavailable")
     with apk.open("rb") as f:
         h=hashlib.file_digest(f,"sha256").hexdigest()
-    require(h==APK_SHA,"Not exact published 3.56 APK")
+    require(h==expected_sha,"APK SHA differs from expected exact candidate")
     call("shell","input","keyevent","82",check=False)
     call("shell","wm","density","160");call("shell","wm","size","412x800")
     call("shell","cmd","uimode","night","no")
     call("shell","svc","wifi","disable",check=False);call("shell","svc","data","disable",check=False)
     print(call("install","-t",str(apk),timeout=300).strip(),flush=True)
     pkg=call("shell","dumpsys","package",PKG)
-    require("versionCode=70" in pkg and "3.56-ondevice" in pkg and "-ui-test" not in pkg and "DEBUGGABLE" in pkg,"Wrong binary")
+    require("versionCode="+str(version) in pkg and version_name in pkg and "-ui-test" not in pkg and "DEBUGGABLE" in pkg,"Wrong binary")
     require("primaryCpuAbi=arm64-v8a" in pkg,"Wrong installed ABI")
+    if core:
+        # Synthetic old cache only, in the new disposable emulator. Core must
+        # leave it untouched and never reactivate RAG.
+        call("shell","run-as",PKG,"mkdir","-p","files/rag337")
+        call("shell","run-as",PKG,"sh","-c",shlex.quote("printf CORE_LEGACY_CACHE_SENTINEL > files/rag337/manifest-v6.json"))
+        require(call("shell","run-as",PKG,"cat","files/rag337/manifest-v6.json").strip()=="CORE_LEGACY_CACHE_SENTINEL","Fixture old cache not staged")
     print("NATIVE 1 PASS: exact published APK installed; ARM64 translated emulator",flush=True)
     port=8791
     with tempfile.TemporaryDirectory() as tmp:
@@ -233,9 +246,12 @@ def run(serial, apk, out):
             require(len(gw.coordinator.store.list())==1,"App restart duplicated task")
             read_result("08-recovered-result")
             print("NATIVE 8 PASS: server and app restart, saved credential and prior result; no task duplicate",flush=True)
-            (out/"result.json").write_text(json.dumps({"apk_sha256":h,"version_code":70,"task_count":1,
+            (out/"result.json").write_text(json.dumps({"apk_sha256":h,"version_code":version,"task_count":1,
                "role_order":calls,"gateway_calls":gateway_calls,"artifact":restored["artifact"],"state":restored["state"],"approved_payload_sha256":expected,
                "scope":"translated ARM64 emulator to real loopback HTTP A2A; no public TLS/VPN or physical phone"},indent=2))
+            if core:
+                require(call("shell","run-as",PKG,"cat","files/rag337/manifest-v6.json").strip()=="CORE_LEGACY_CACHE_SENTINEL","Old cache was modified or deleted")
+                print("CORE NATIVE PASS: RAG visibly inactive, synthetic old cache untouched, agent workflow unchanged",flush=True)
             print("APK → VPS A2A NATIVE 8/8 PASS",flush=True)
         except Exception:
             # Synthetic test only; never capture credential entry hierarchy.
@@ -251,4 +267,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--serial",required=True);p.add_argument("--apk",required=True,type=pathlib.Path)
     p.add_argument("--out",required=True,type=pathlib.Path)
-    x=p.parse_args();run(x.serial,x.apk,x.out)
+    p.add_argument("--core",action="store_true")
+    p.add_argument("--expected-sha")
+    x=p.parse_args();run(x.serial,x.apk,x.out,x.core,x.expected_sha)
