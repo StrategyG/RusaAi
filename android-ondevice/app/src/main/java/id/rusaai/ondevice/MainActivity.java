@@ -2261,7 +2261,7 @@ public class MainActivity extends Activity {
             navLabels[i].setTypeface(act?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
         }
     }
-    private boolean marketplaceActive360(){return "Aset marketplace".equals(currentPanel)||bisnisAktif361()||PROFIL361.equals(currentPanel)||"Brankas usaha".equals(currentPanel);}
+    private boolean marketplaceActive360(){return "Aset marketplace".equals(currentPanel)||bisnisAktif361()||rumusAktif()||PROFIL361.equals(currentPanel)||"Brankas usaha".equals(currentPanel);}
     private void updateSecure360(){
         String draft=input==null?"":input.getText().toString();
         boolean secure=Privasi360.secureWindow(chatSementara339,terkunci330(),marketplaceActive360(),draft);
@@ -2291,6 +2291,7 @@ public class MainActivity extends Activity {
         return draft;
     }
     private void clearMarketplace360(boolean detach){
+        if(panelRumus!=null){panelRumus.clear();if(detach)panelRumus=null;}
         if(bisnisAktif361())bersihBisnis361(detach);
         if(PROFIL361.equals(currentPanel))bersihProfil361(detach);
         if("Brankas usaha".equals(currentPanel)&&pageBox!=null)bersihIsian361(pageBox);
@@ -2375,6 +2376,7 @@ public class MainActivity extends Activity {
             case "Percakapan": backToMenu(); buildPercakapan(); break;
             case "Tindak lanjut": buildTindakLanjut346(); break;
             case "Aset marketplace": backToMenu(); buildMarketplace359(); break;
+            case "Hitung bisnis": case "Hitung affiliate": buildRumus(); break;
             case "Analisis bisnis": backToMenu(); buildBisnis361(); break;
             case "Akses platform": backToMenu(); buildKanal361(); break;
             case "Profil pendaftaran": buildProfil361(); break;
@@ -6902,6 +6904,19 @@ public class MainActivity extends Activity {
     }
     /** Narrow asset workflow; raw CSV never becomes a message, memory, draft or network request. */
     // Financial input never enters Qwen, Flow, chat history, or SharedPreferences.
+    private PanelRumus panelRumus;
+    private boolean rumusAktif(){
+        return "Hitung bisnis".equals(currentPanel)||"Hitung affiliate".equals(currentPanel);
+    }
+    private void buildRumus(){
+        pageBox.addView(smallBtn("Kembali ke analisis bisnis",()->bisnisBuka361(0)));
+        pageTitle("Kalkulator bisnis","Lokal · isian dibersihkan saat ditutup atau masuk latar belakang.");
+        if(terkunci330()){pageBox.addView(card("Ditahan","Buka kunci terlebih dahulu."));return;}
+        RumusBisnis first="Hitung affiliate".equals(currentPanel)?RumusBisnis.AFFILIATE:RumusBisnis.MARGIN;
+        panelRumus=new PanelRumus(this,first,TEXT,MUTED,
+            ()->rumusAktif()&&resumed343&&!destroyed343&&!terkunci330());
+        pageBox.addView(panelRumus);
+    }
     private int bisnisTab361;
     private EditText[] bisnisFields361;
     private TextView bisnisOutput361;
@@ -6967,6 +6982,7 @@ public class MainActivity extends Activity {
     private void buildBisnis361(){
         pageTitle("Analisis bisnis","Hanya di HP ini. Angka dan hasil dihapus saat keluar. Jangan isi data pribadi.");
         if(terkunci330()){pageBox.addView(card("Ditahan","Buka kunci terlebih dahulu."));return;}
+        pageBox.addView(smallBtn("Kalkulator bisnis · termasuk affiliate",()->showPanel("Hitung bisnis")));
         bisnisFields361=new EditText[17];
         bisnisOutput361=tv("Isi tiga angka pertama di kolom Kini atau coba contoh toko.",16,TEXT,false);
         bisnisOutput361.setLineSpacing(dp(2),1.14f);
@@ -12005,6 +12021,12 @@ public class MainActivity extends Activity {
      *  Lampiran teks dilampirkan (dipotong sesuai konteks). true bila tertangani. */
     private boolean dispatchPrompt(String q){
         promptUlang339="";
+        int calculator=Bisnis361.calculator(q);
+        if(calculator>=0){
+            clearAttachment();showPanel(calculator==0?"Hitung bisnis":"Hitung affiliate");
+            if(panelRumus!=null)panelRumus.prefill(q.trim());
+            return true;
+        }
         int fokusBisnis=Bisnis361.mode(q);
         if(fokusBisnis>=0){
             clearAttachment();bisnisBuka361(fokusBisnis);return true;
@@ -12174,6 +12196,7 @@ public class MainActivity extends Activity {
                 +"@chatgpt <pertanyaan> — siapkan prompt tersaring untuk "
                 +"ditempel sendiri ke ChatGPT\n"
                 +"@kerja — bantuan kerja presisi; @hitung, @margin, @faq\n"
+                +"@presisi · @affiliate — kalkulator bisnis lokal\n"
                 +"@bisnis · @bi · @marketing · @sales — analisis angka toko lokal\n"
                 +"@platform · @registrasi — panduan akun dan izin\n"
                 +"@aset — buka panel CSV anonim dan brief marketplace lokal\n"

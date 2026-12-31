@@ -1567,3 +1567,41 @@ manual aapt2/d8/apksigner pemilik proyek. Jalankan gerbang tes dulu:
 compile `MainActivity.java` + `StatistikPemakaian.java` +
 `test/LogicTest.java`, jalankan `id.rusaai.ondevice.LogicTest` — build
 berhenti bila tes gagal.
+
+## Kalkulator bisnis lokal (uji, bukan rilis produksi)
+
+Buka **Analisis bisnis → Kalkulator bisnis** atau tulis `@presisi`.
+Perintah `@affiliate` dan `@afiliasi` langsung membuka rumus dampak mitra.
+Tidak ada model atau akun luar yang diperlukan untuk menghitung di panel ini.
+
+Contoh teks setelah perintah:
+
+    @presisi Harga Rp500 ribu diskon 5% kemudian 20% dari sisa. HPP Rp190 ribu. Margin?
+
+1. Cocokkan rumus yang diusulkan dan setiap isian dengan sumbernya. Pembaca
+   teks terbatas pada bentuk tertentu dalam bahasa Indonesia. Urutan, satuan
+   atau arti yang berbeda bisa membuat usulan meleset. Jangan tempel nama
+   pelanggan, token, kredensial, atau data pesanan mentah.
+2. Kalau belum cocok, pilih rumus manual. Ganti rumus akan menghapus isian
+   hitung. Rupiah dan jumlah diisi bulat tanpa separator; persen memakai koma
+   (contoh 7,5). Untuk saldo dua gudang gunakan TTTTBBHH, atau hari 1–31
+   jika semua tanggal ada pada bulan yang sama dan valid.
+3. Ketuk **Hitung dari isian**. Contoh di atas menghasilkan harga setelah
+   diskon Rp380.000, laba kotor Rp190.000, margin 50%, markup 100%.
+   Mengedit isian membatalkan hasil lama. Data panel dibersihkan ketika
+   ditutup atau aplikasi masuk latar belakang.
+
+Rumus mencakup kohor dan retur, ROAS impas dan akuisisi, diskon bertingkat,
+komisi dan kontribusi tambahan. Margin memakai harga jual sebagai penyebut.
+Perhitungan tambahan iklan dan affiliate mengasumsikan grup berukuran sama dan
+sebanding. Biaya komisi mitra diterapkan pada semua order kelompok mitra,
+bukan hanya selisih order. Hasil desimal ditampilkan dengan maksimal dua
+angka di belakang koma; batas diskon diperiksa sebelum pembulatan.
+Tidak ada pembayaran, perubahan anggaran, pengiriman atau izin otomatis.
+
+**Ruang lingkup.** Pembaca teks hanya membantu mengisi formulir, tidak
+menjawab soal bebas dan tidak mengubah bobot Qwen. Uji rumus dengan
+`bash test/run-jvm.sh` dari direktori ini. Uji layar simulasi dengan
+`gradle :app:testDebugUnitTest` (Robolectric, API 26 dan 35).
+Pemeriksaan build: `gradle :app:assembleDebug :app:lintDebug`.
+Gunakan SDK dan model yang diverifikasi terpisah untuk uji perangkat.

@@ -13,6 +13,17 @@ final class Bisnis361 {
     static final String[] BEFORE={"10000000","6000000","1000000","4000000","2400000","2000","250","100"};
     static final String[] NOW={"12000000","7800000","2000000","4000000","2400000","3000","400","120"};
     static final long MAX_MONEY=999999999999L, MAX_COUNT=99999999L;
+    static int calculator(String raw){
+        if(raw==null)return -1;
+        String[] names={"@presisi","@affiliate","@afiliasi"};
+        String text=raw.trim().toLowerCase(Locale.ROOT);
+        for(int i=0;i<names.length;i++){
+            String name=names[i];
+            if(text.equals(name)||(text.startsWith(name)&&text.length()>name.length()&&
+                (Character.isWhitespace(text.charAt(name.length()))||Character.isSpaceChar(text.charAt(name.length())))))return i;
+        }
+        return -1;
+    }
     static int mode(String raw){
         if(raw==null)return -1;
         String s=raw.trim().toLowerCase(Locale.ROOT);
