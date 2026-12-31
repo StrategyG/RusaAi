@@ -10,6 +10,7 @@ require(trial == null || (trial in setOf("seed", "candidate") && !uiEmulator))
 android {
     namespace = "id.rusaai.ondevice"
     compileSdk = 35
+    testOptions.unitTests.isIncludeAndroidResources = true
     buildToolsVersion = "35.0.0"
     defaultConfig {
         applicationId = "id.rusaai.ondevice"
@@ -59,6 +60,8 @@ androidComponents {
     }
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
     implementation("com.google.mediapipe:tasks-genai:0.10.29")
     implementation("com.google.mediapipe:tasks-core:0.10.29")
 }
