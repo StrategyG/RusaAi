@@ -20,6 +20,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Pindai rahasia
         run: python3 scripts/cek_rahasia.py .
+      # The loopback Verity fixture starts FastMCP in a clean subprocess.
+      # Install the declared SDK in the CI interpreter, not a PYTHONPATH overlay.
+      - name: Dependensi uji integrasi Verity
+        run: python3 -m pip install --disable-pip-version-check --no-cache-dir "mcp==1.29.0"
       - name: Tes penuh (perintah sama dengan lokal)
         env:
           WEBAPP_SCHEDULER: "0"
