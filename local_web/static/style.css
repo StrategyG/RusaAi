@@ -1,0 +1,89 @@
+:root {
+  color-scheme: light dark;
+  --green: #11614c;
+  --paper: #fff;
+  --line: #d7e1dd;
+  background: #eef3ee;
+  color: #18352f;
+  font: 16px/1.5 system-ui;
+}
+body {
+  max-width: 680px;
+  margin: auto;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+strong {
+  font-size: 26px;
+  letter-spacing: -1px;
+}
+header button {
+  margin-left: auto;
+}
+section {
+  padding: 18px;
+  margin: 14px 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+h2 {
+  font-size: 19px;
+  margin: 0 0 10px;
+}
+small {
+  font-weight: 400;
+}
+input,
+select,
+button,
+textarea {
+  font: inherit;
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 10px;
+  max-width: 100%;
+  margin: 4px 4px 4px 0;
+  border: 1px solid var(--line);
+}
+select,
+textarea {
+  width: 100%;
+}
+button {
+  cursor: pointer;
+  background: var(--green);
+  color: white;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+pre {
+  white-space: pre-wrap;
+  font: inherit;
+}
+article {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+#msg {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    background: #101917;
+    color: #eef8f4;
+    --paper: #192925;
+    --line: #425852;
+    --green: #18785e;
+  }
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>RusaAi · Catatan</title
+  ><link rel="stylesheet" href="/static/style.css" />
+  <header>
+    <strong>RusaAi</strong> / Catatan lokal
+    <button id="lock" hidden>Kunci</button>
+  </header>
+  <p id="msg" role="status"></p>
+  <section id="login">
+    <h2>Buka ruang kerja</h2>
+    <input type="password" placeholder="Kode dari terminal" id="pin" /><button
+      id="enter"
+    >
+      Buka
+    </button>
+  </section>
+  <main hidden>
+    <section>
+      <h2>Akun</h2>
+      <select id="accounts" aria-label="Akun aktif"></select
+      ><input id="alias" placeholder="Alias baru" /><button id="add">
+        Tambah akun
+      </button>
+      <button id="rename">Ubah alias aktif</button>
+      <p id="summary"></p>
+    </section>
+    <div id="desk" hidden>
+      <section>
+        <h2>Draf <small id="version"></small></h2>
+        <select id="drafts" aria-label="Pilih draf"></select
+        ><textarea
+          id="note"
+          rows="7"
+          placeholder="Tulis satu catatan…"
+        ></textarea
+        ><button id="save">Simpan</button
+        ><button id="export">Ekspor teks</button>
+      </section>
+      <section>
+        <h2>Tujuan</h2>
+        <p id="mode"></p>
+        <button id="connect">Hubungkan simulasi</button
+        ><button id="revoke">Cabut izin</button>
+        <div id="searchbox">
+          <input id="query" placeholder="Judul halaman" /><button id="find">
+            Cari</button
+          ><select id="pages" aria-label="Halaman"></select
+          ><button id="preview">Tinjau versi tersimpan</button>
+        </div>
+      </section>
+      <section id="review" hidden>
+        <h2>Tinjauan <small id="remaining"></small></h2>
+        <pre id="content"></pre>
+        <button id="approve">Setujui</button><button id="reject">Tolak</button>
+      </section>
+      <section>
+        <h2>Riwayat</h2>
+        <input id="filter" placeholder="Filter status" /><button id="reset">
+          Reset
+        </button>
+        <div id="jobs"></div>
+        <button id="more">Lebih lama</button
+        ><button id="latest">Terbaru</button>
+      </section>
+    </div>
+  </main>
+  <script src="/static/ui.js"></script>
+</html>
