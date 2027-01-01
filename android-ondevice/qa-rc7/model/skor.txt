@@ -1,0 +1,5 @@
+perintah base 0 /50 variant 0 /50 both 0 /50
+ekstraksi base 1 /50 variant 13 /50 both 0 /50
+draf base 2 /50 variant 0 /50 both 0 /50
+kelengkapan base 0 /50 variant 25 /50 both 0 /50
+both correct 0 /200; target >=190

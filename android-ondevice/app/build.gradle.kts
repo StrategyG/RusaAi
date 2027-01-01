@@ -13,12 +13,12 @@ android {
     testOptions.unitTests.isIncludeAndroidResources = true
     buildToolsVersion = "35.0.0"
     defaultConfig {
-        applicationId = "id.rusaai.ondevice"
+        applicationId = "id.rusaai.ondevice.bisnis.rc160g"
         minSdk = 26
         targetSdk = 35
-        versionCode = 74
-        versionName = "3.60-ondevice-core"
-        manifestPlaceholders["appLabel"] = "RusaAi On-Device"
+        versionCode = 83
+        versionName = "3.61-bisnis-rc7"
+        manifestPlaceholders["appLabel"] = "RusaAi Bisnis RC7"
         if (trial != null) {
             applicationId = "id.rusaai.ondevice.trial361"
             versionCode = if (trial == "seed") 75 else 76
@@ -45,13 +45,13 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"; jniLibs.useLegacyPackaging = false }
-    androidResources { noCompress += "task" }
+    androidResources { /* model compressed for the stand-alone RC; copied by AssetManager.open */ }
 }
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
-            output.versionCode.set(76)
-            output.versionName.set("3.61-ondevice-core")
+            output.versionCode.set(83)
+            output.versionName.set("3.61-bisnis-rc7")
         }
     }
     beforeVariants(selector().withBuildType("release")) {
@@ -60,6 +60,8 @@ androidComponents {
     }
 }
 dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    implementation("org.jsoup:jsoup:1.18.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     implementation("com.google.mediapipe:tasks-genai:0.10.29")

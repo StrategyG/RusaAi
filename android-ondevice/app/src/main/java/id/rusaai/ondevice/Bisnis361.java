@@ -13,26 +13,48 @@ final class Bisnis361 {
     static final String[] BEFORE={"10000000","6000000","1000000","4000000","2400000","2000","250","100"};
     static final String[] NOW={"12000000","7800000","2000000","4000000","2400000","3000","400","120"};
     static final long MAX_MONEY=999999999999L, MAX_COUNT=99999999L;
+    // Normalize only the command, never the operands. Full-width keyboards and
+    // paste separators follow the same routing as protected drafts.
+    private static boolean space(char c){
+        return Character.isSpaceChar(c)||Character.isWhitespace(c);
+    }
+    private static int start(String s){
+        int i=0;
+        while(i<s.length()&&(space(s.charAt(i))||Character.getType(s.charAt(i))==Character.FORMAT))i++;
+        return i;
+    }
+    private static int end(String s,int i){
+        while(i<s.length()&&!space(s.charAt(i)))i++;
+        return i;
+    }
+    private static String keyword(String s){
+        int i=start(s),j=end(s,i);
+        if(j-i>64)return "";
+        return java.text.Normalizer.normalize(s.substring(i,j),java.text.Normalizer.Form.NFKC)
+            .replaceAll("\\p{Cf}","").toLowerCase(Locale.ROOT);
+    }
+    static String argument(String s){
+        int i=end(s,start(s));
+        while(i<s.length()&&space(s.charAt(i)))i++;
+        return s.substring(i).trim();
+    }
     static int calculator(String raw){
         if(raw==null)return -1;
         String[] names={"@presisi","@affiliate","@afiliasi"};
-        String text=raw.trim().toLowerCase(Locale.ROOT);
+        String text=keyword(raw);
         for(int i=0;i<names.length;i++){
             String name=names[i];
-            if(text.equals(name)||(text.startsWith(name)&&text.length()>name.length()&&
-                (Character.isWhitespace(text.charAt(name.length()))||Character.isSpaceChar(text.charAt(name.length())))))return i;
+            if(text.equals(name))return i;
         }
         return -1;
     }
     static int mode(String raw){
         if(raw==null)return -1;
-        String s=raw.trim().toLowerCase(Locale.ROOT);
+        String s=keyword(raw);
         String[] aliases={"@bisnis","@bi","@marketing","@sales","@pemasaran","@penjualan"};
         for(int i=0;i<aliases.length;i++){
             String k=aliases[i];
-            if(s.equals(k)||(s.startsWith(k)&&s.length()>k.length()&&
-                    (Character.isWhitespace(s.charAt(k.length()))||Character.isSpaceChar(s.charAt(k.length())))))
-                return i>3?i-2:i;
+            if(s.equals(k))return i>3?i-2:i;
         }
         return -1;
     }
@@ -78,6 +100,7 @@ final class Bisnis361 {
         if(d==0)return "belum terukur";
         BigDecimal r=BigDecimal.valueOf(n).multiply(BigDecimal.valueOf(scale))
             .divide(BigDecimal.valueOf(d),2,RoundingMode.HALF_UP);
+        if(n!=0&&r.signum()==0)return (n<0?"antara −0,01 dan 0":"di atas 0, kurang dari 0,01")+tail;
         return r.stripTrailingZeros().toPlainString().replace('.',',')+tail;
     }
     static String pct(long n,long d){return ratio(n,d,100,"%");}
@@ -139,7 +162,9 @@ final class Bisnis361 {
         else {
             m.append("ROAS ").append(ratio(n.paidRev,n.ad,1,"×")).append(" (omzet dari iklan ÷ belanja).")
              .append("\nKontribusi iklan ").append(money(paidAfter)).append(". ");
-            if(paidMargin>0)m.append("ROAS impas ").append(ratio(n.paidRev,paidMargin,1,"×")).append(" pada margin yang sama. ");
+            if(paidMargin>0)m.append("ROAS impas ").append(RumusBisnis.fmt(RumusBisnis.batasRoas(
+                BigDecimal.valueOf(n.paidRev),BigDecimal.valueOf(paidMargin))))
+                .append("× pada margin yang sama (batas dibulatkan ke atas, dua desimal). ");
             else m.append("Margin iklan sebelum belanja tidak positif. ROAS impas belum dapat dihitung. ");
             if(paidAfter<=0)m.append("Uji materi iklan pada satu produk bermargin positif tanpa menaikkan anggaran. Ukur kontribusi, bukan klik.");
             else m.append("Uji satu materi pembanding dengan anggaran sama. Pertahankan hanya jika kontribusi membaik.");

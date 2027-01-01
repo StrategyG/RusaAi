@@ -91,7 +91,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^native-code"
       - uses: actions/upload-artifact@v4
         with:
-          name: rusaai-3.60-core-debug-source-only-no-model
+          name: rusaai-3.61-rc7-debug-source-only-no-model
           path: android-ondevice/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
       - name: Lint
@@ -216,7 +216,7 @@ jobs:
           python3 test/flow-smoke347.py --serial emulator-5554 --port 8765 --out native-ui-evidence/flow "${EXTRA[@]}" | tee native-ui-evidence/flow-smoke.log
           kill "$FIXTURE_PID" 2>/dev/null || true
           adb -s emulator-5554 reverse --remove tcp:8765
-          adb -s emulator-5554 shell pm clear id.rusaai.ondevice
+          adb -s emulator-5554 shell pm clear id.rusaai.ondevice.bisnis.rc160g
           else
           # Width in dp equals pixels at 160dpi; no setting on any user device.
           "${ADB[@]}" shell wm density 160
@@ -224,7 +224,7 @@ jobs:
             "${ADB[@]}" shell cmd uimode night "$mode"
             for width in 320 360 412; do
               "${ADB[@]}" shell wm size "${width}x800"
-              "${ADB[@]}" shell am force-stop id.rusaai.ondevice
+              "${ADB[@]}" shell am force-stop id.rusaai.ondevice.bisnis.rc160g
               EXTRA=()
               if [ "$mode" = yes ] && [ "$width" = 412 ]; then EXTRA+=(--feature-smoke); fi
               python3 test/device-smoke.py --serial emulator-5554 --ui-emulator --isolated-test-device "${EXTRA[@]}" --out "native-ui-evidence/${mode}-${width}" | tee "native-ui-evidence/${mode}-${width}.log"
@@ -235,7 +235,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rusaai-3.60-core-native-${{ matrix.suite }}-evidence
+          name: rusaai-3.61-rc7-native-${{ matrix.suite }}-evidence
           path: android-ondevice/native-ui-evidence/
           if-no-files-found: warn
           retention-days: 14

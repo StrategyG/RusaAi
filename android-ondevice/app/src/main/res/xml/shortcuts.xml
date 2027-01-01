@@ -8,7 +8,7 @@
         android:shortcutLongLabel="@string/shortcut_chat">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="id.rusaai.ondevice"
+            android:targetPackage="id.rusaai.ondevice.bisnis.rc160g"
             android:targetClass="id.rusaai.ondevice.MainActivity">
             <extra android:name="panel" android:value="Beranda" />
         </intent>
@@ -22,7 +22,7 @@
         android:shortcutLongLabel="@string/shortcut_jadwal">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="id.rusaai.ondevice"
+            android:targetPackage="id.rusaai.ondevice.bisnis.rc160g"
             android:targetClass="id.rusaai.ondevice.MainActivity">
             <extra android:name="panel" android:value="Terjadwal" />
         </intent>

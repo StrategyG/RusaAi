@@ -11,7 +11,7 @@ class A2a(BaseHTTPRequestHandler):
     def do_GET(self):
         card = {"name": "Agent Riset", "description": "Mencari info", "version": "1.2.0",
                 "capabilities": {"streaming": False},
-                "supportedInterfaces": [{"url": "http://127.0.0.1:18766/a2a",
+                "supportedInterfaces": [{"url": f"http://127.0.0.1:{self.server.server_port}/a2a",
                                          "protocolBinding": "JSONRPC",
                                          "protocolVersion": "1.0"}],
                 "skills": [{"id": "cari", "name": "Pencarian",

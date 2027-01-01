@@ -12,7 +12,7 @@ final class Privasi360 {
         String s=Normalizer.normalize(raw,Normalizer.Form.NFKC).replaceAll("\\p{Cf}","").trim();
         if(s.startsWith("\uFEFF"))s=s.substring(1).trim();
         s=s.toLowerCase(Locale.ROOT);
-        return Bisnis361.calculator(s)>=0||Bisnis361.mode(s)>=0||Kanal361.command(s)||s.equals("@aset")||(s.startsWith("@aset")&&s.length()>5&&(Character.isWhitespace(s.charAt(5))||Character.isSpaceChar(s.charAt(5))))
+        return s.startsWith("@tepat")||AkunToko.command(s)||s.contains("drive.google.com")||s.startsWith("@pustaka")||Bisnis361.calculator(s)>=0||Bisnis361.mode(s)>=0||Kanal361.command(s)||s.equals("@aset")||(s.startsWith("@aset")&&s.length()>5&&(Character.isWhitespace(s.charAt(5))||Character.isSpaceChar(s.charAt(5))))
             ||s.startsWith("sku,harga,modal,");
     }
     static boolean secureWindow(boolean sementara,boolean locked,boolean marketplace,String draft){

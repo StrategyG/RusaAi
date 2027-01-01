@@ -2913,6 +2913,18 @@ public class LogicTest {
         ok("327 indikator chat sibuk",
             Logic.indikatorKerja327(true,false,hit327)
                 .contains("Sedang menulis"));
+        ok("QC API26 native engine gated", Logic.alasanMesinLokal(26).contains("Android 9"));
+        ok("QC API27 offers library", Logic.alasanMesinLokal(27).contains("@pustaka"));
+        ok("QC API28 eligible", Logic.alasanMesinLokal(28).isEmpty());
+        ok("QC API35 eligible", Logic.alasanMesinLokal(35).isEmpty());
+        String loadingQc=Logic.indikatorChatQc(true,false,81,81,hit327);
+        ok("QC pending user sees preparation",loadingQc.contains("Menyiapkan")&&loadingQc.contains("menunggu"));
+        ok("QC pending not yet generating",!loadingQc.contains("menulis"));
+        ok("QC generating after preparation",Logic.indikatorChatQc(true,false,-1,82,null).contains("menulis"));
+        ok("QC stale pending not reused",!Logic.indikatorChatQc(true,false,81,85,null).contains("Menyiapkan"));
+        ok("QC remote waits without local claim",Logic.indikatorChatQc(false,true,-1,86,null).contains("jawaban sambungan"));
+        ok("QC idle after cancellation",Logic.indikatorChatQc(false,false,-1,87,null).equals("Tidak ada pekerjaan berjalan."));
+        ok("QC current task unchanged",Logic.indikatorChatQc(false,false,-1,88,hit327).equals(Logic.indikatorKerja327(false,false,hit327)));
         // Pusat hasil membawa label Privat.
         java.util.List<String[]> pusat327=Logic.pusatHasil(
             "[{\"jenis\":\"Konten\",\"judul\":\"Draf promo\","

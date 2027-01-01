@@ -9,7 +9,7 @@ def run(serial,out):
         r=subprocess.run(adb+list(args),check=True,timeout=45,capture_output=True)
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
-    require("3.60-ondevice-core-ui-test" in call("shell","dumpsys","package","id.rusaai.ondevice"),"Wrong app")
+    require("3.61-bisnis-rc7-ui-test" in call("shell","dumpsys","package","id.rusaai.ondevice.bisnis.rc160g"),"Wrong app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
@@ -32,9 +32,9 @@ def run(serial,out):
         (out/"failure.png").write_bytes(call("exec-out","screencap","-p",binary=True));raise m.Failed(msg)
     def tap(n):
         x,y=center(n);call("shell","input","tap",str(x),str(y))
-    call("shell","pm","clear","id.rusaai.ondevice")
+    call("shell","pm","clear","id.rusaai.ondevice.bisnis.rc160g")
     call("shell","svc","wifi","disable");call("shell","svc","data","disable")
-    call("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity")
+    call("shell","am","start","-W","-n","id.rusaai.ondevice.bisnis.rc160g/id.rusaai.ondevice.MainActivity")
     r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Initial UI",80)
     if node(r,"Lewati","text") is not None:tap(node(r,"Lewati","text"))
     def send(q,needle,shot):
@@ -106,8 +106,8 @@ def run(serial,out):
     (out/"12-adaptif-active.png").write_bytes(call("exec-out","screencap","-p",binary=True))
     tap(node(r,"Tutup","text"))
     # Fresh process must load the same bounded preference state, not raw text.
-    call("shell","am","force-stop","id.rusaai.ondevice")
-    call("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity")
+    call("shell","am","force-stop","id.rusaai.ondevice.bisnis.rc160g")
+    call("shell","am","start","-W","-n","id.rusaai.ondevice.bisnis.rc160g/id.rusaai.ondevice.MainActivity")
     r=dialog("@adaptif","Personalisasi adaptif","Nonaktifkan & hapus")
     tap(node(r,"Nonaktifkan & hapus","text"))
     r=dialog("@adaptif analisis proyek","Pratinjau adaptif","nonaktif atau privat")
@@ -116,8 +116,8 @@ def run(serial,out):
     print("NATIVE 356 PASS default-off, explicit opt-in, preview, restart persistence, disable")
     # Fresh source-only app may have no files/ directory at all. Verify
     # run-as succeeds, then check the file's existence rather than ls folder.
-    require(call("shell","run-as","id.rusaai.ondevice","pwd").strip().endswith("/id.rusaai.ondevice"),"run-as failed")
-    exists=subprocess.run(adb+["shell","run-as","id.rusaai.ondevice","test","-e","files/qwen25-05b-q8.task"],capture_output=True,timeout=15)
+    require(call("shell","run-as","id.rusaai.ondevice.bisnis.rc160g","pwd").strip().endswith("/id.rusaai.ondevice.bisnis.rc160g"),"run-as failed")
+    exists=subprocess.run(adb+["shell","run-as","id.rusaai.ondevice.bisnis.rc160g","test","-e","files/qwen25-05b-q8.task"],capture_output=True,timeout=15)
     require(exists.returncode==1 and not exists.stderr.strip(),"Model file present or run-as error")
     print("NATIVE 353 PASS model file absent")
     print("DETERMINISTIC & ADAPTIF NATIVE 12/12 PASS")

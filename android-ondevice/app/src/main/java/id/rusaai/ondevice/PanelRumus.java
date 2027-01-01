@@ -21,7 +21,6 @@ final class PanelRumus extends LinearLayout {
     private final TextView result,notice;
     private final Button calculate;
     private RumusBisnis formula;
-    private boolean draft=false;
     private EditText[] inputs=new EditText[0];
 
     PanelRumus(Context c,RumusBisnis first,int ink,int muted,BooleanSupplier active){
@@ -47,15 +46,13 @@ final class PanelRumus extends LinearLayout {
         result=label("",true);
         result.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         result.setTextIsSelectable(false);
-        label("Gunakan rupiah bulat tanpa titik. Persen boleh memakai koma. Hasil dibulatkan sampai dua desimal. Tidak ada transaksi yang dijalankan.",false);
+        label("Gunakan rupiah bulat tanpa titik. Persen boleh memakai koma. Batas ROAS impas dibulatkan ke atas. Periksa semua isian. Tidak ada transaksi yang dijalankan.",false);
         choose(first,null);
         source.addTextChangedListener(watch(()->{
-            if(draft){
-                draft=false;
-                for(EditText e:inputs)e.setText("");
-            }
+            // A new question invalidates both suggested and manually adjusted operands.
+            for(EditText e:inputs)if(e.length()!=0)e.setText("");
             result.setText("");
-            notice.setText("Baca lagi setelah mengubah soal, atau isi kolom sendiri.");
+            notice.setText("Soal berubah. Isian lama dihapus. Baca lagi atau isi sendiri.");
         }));
         selector.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             public void onNothingSelected(AdapterView<?> p){}
@@ -97,9 +94,9 @@ final class PanelRumus extends LinearLayout {
     }
     private void choose(RumusBisnis r,String[] data){
         for(EditText e:inputs)e.setText("");
-        fields.removeAllViews();formula=r;draft=data!=null;
+        fields.removeAllViews();formula=r;
         selector.setSelection(r.ordinal());result.setText("");
-        notice.setText(draft?"Usulan saja. Cocokkan rumus dan tiap nilai dengan soal sebelum menghitung."
+        notice.setText(data!=null?"Usulan saja. Cocokkan rumus dan tiap nilai dengan soal sebelum menghitung."
             :"Isi semua kolom. Untuk nol, tulis 0. Jangan menebak data yang tidak ada.");
         inputs=new EditText[r.size()];
         for(int i=0;i<inputs.length;i++){
@@ -115,10 +112,10 @@ final class PanelRumus extends LinearLayout {
     }
     void prefill(String command){
         if(!active.getAsBoolean())return;
-        int end=0;
-        while(end<command.length()&&!Character.isWhitespace(command.charAt(end))&&!Character.isSpaceChar(command.charAt(end)))end++;
-        if(end==command.length())return;
-        String text=command.substring(end+1).trim();
+        clear();
+        if(command==null||Bisnis361.calculator(command)<0)return;
+        String text=Bisnis361.argument(command);
+        if(text.isEmpty()){notice.setText("Pilih rumus dan isi kolom, atau tempel soal bisnis.");return;}
         if(text.length()>600){notice.setText("Soal terlalu panjang. Gunakan maksimal 600 karakter.");return;}
         if(!text.isEmpty()){
             source.setText(text);
@@ -126,6 +123,11 @@ final class PanelRumus extends LinearLayout {
         }
     }
     private void readDraft(){
+        if(source.length()>600){
+            choose(formula,null);
+            notice.setText("Soal terlalu panjang. Gunakan maksimal 600 karakter.");
+            return;
+        }
         try{
             UsulRumus d=UsulRumus.baca(source.getText().toString());
             choose(d.rumus,d.isi);
@@ -146,7 +148,7 @@ final class PanelRumus extends LinearLayout {
             new android.graphics.Rect(0,0,result.getWidth(),result.getHeight()),true);});
     }
     void clear(){
-        draft=false;source.setText("");
+        source.setText("");
         for(EditText e:inputs)e.setText("");
         result.setText("");notice.setText("Data dibersihkan.");
         clearFocus();

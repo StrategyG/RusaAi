@@ -28,21 +28,31 @@ final class UsulRumus {
     private static final class Parser {
         // Match both dimensions and semantic cues in reading order. Additional
         // quantities, invalid grouping and ambiguous revisions must not be dropped.
-        private final String text,shape;
+        private final String text,shape,skeleton;
         private final BigDecimal[] numbers=new BigDecimal[16];
 
         Parser(String raw){
             check(raw!=null&&raw.length()<=600);
-            text=raw.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ").replace("ke-12","ke 12");
-            check(!text.contains("miliar dolar")&&!text.contains("usd")&&!text.contains("$"));
+            // Do not normalize arbitrary numeral glyphs or hidden signs into money.
+            String cleaned=raw.replaceAll("[\\s\\p{Z}]+"," ").trim().toLowerCase(Locale.ROOT);
+            check(cleaned.matches("[a-z0-9 .,:;?!%/\\-]+"));
+            text=cleaned.replace("ke-12","ke 12")
+                .replaceAll("(?<=[0-9]) *jt\\b"," juta")
+                .replaceAll("(?<=[0-9]) *rb\\b"," ribu")
+                .replaceAll("(?<=[0-9]) *persen\\b","%");
+            check(!text.matches(".*\\b(?:dolar|dollar|usd|eur|euro|sgd|ringgit|myr|aud|cny|yen|jpy|baht|yuan|gbp|idr|kg|gram|ton|liter|kilogram|kurangi|ditambah lagi|belum tahu|kira-kira|sekitar|estimasi kasar)\\b.*"));
+            check(!text.matches(".*\\b(?:ribu|juta|miliar) +(?:ribu|juta|miliar)\\b.*"));
             check(!text.matches(".*(?:\\d\\s*(?:jt|rb|k|persen)\\b|\\d\\s*[-–/]\\s*\\d|[−+\\-]\\s*rp).*"));
             check(!text.isEmpty()&&!text.matches(".*(?:[-−+]\\s*\\d|@|://|\\b(?:revisi|koreksi data|abaikan|salah ketik|ralat|diganti)\\b).*"));
             Matcher m=VALUE.matcher(text);
-            StringBuilder dims=new StringBuilder();
+            StringBuilder dims=new StringBuilder(), template=new StringBuilder();
             int end=0;
             while(m.find()){
                 check(dims.length()<numbers.length&&!text.substring(end,m.start()).matches(".*[0-9%].*"));
+                template.append(text,end,m.start()).append('#');
                 String suffix=m.group(3);
+                // 1,000 without an explicit magnitude is ambiguous (one or one thousand).
+                check(suffix!=null||!m.group(2).contains(","));
                 BigDecimal n=new BigDecimal(m.group(2).replace(".","").replace(',','.'));
                 char dim=m.group(1)==null?'N':'R';
                 if("%".equals(suffix)){check(dim=='N'&&n.compareTo(BigDecimal.valueOf(100))<=0);dim='P';}
@@ -57,6 +67,7 @@ final class UsulRumus {
             }
             check(!text.substring(end).matches(".*[0-9%].*"));
             shape=dims.toString();
+            skeleton=template.append(text,end,text.length()).toString();
         }
         private boolean form(String dimensions,String... markers){
             if(!shape.equals(dimensions))return false;
@@ -82,9 +93,38 @@ final class UsulRumus {
 
         private UsulRumus parse(){
             BigDecimal[] n=numbers;
-            if(form("RPPR","harga","diskon","lalu","sisa","biaya","margin")||
-               form("RPPR","harga","dipotong","lalu","sisa","biaya","margin")||
-               form("RPPR","harga","diskon","kemudian","sisa","hpp","margin"))
+            // EPC is a per-order estimate, not a payout ledger. Bind every
+            // label and its unit; do not infer payment status or ignore costs.
+            if(text.contains("per klik") || text.matches(".*\\bepc\\b.*")){
+                String order="(?:order|pesanan)";
+                String unit="per "+order+"(?: tersisa| sah)?";
+                String step="(?:[.,;] *| dan | )";
+                String expected="(?:dari )?# klik(?: total)?"+step+
+                    "# (?:klik )?tidak sah"+step+"(?:ada )?# "+order+"(?: total)?"+step+
+                    "# dibatalkan"+step+"# (?:lainnya )?diretur(?: penuh)?"+step+
+                    "komisi(?: final)? (?:# "+unit+"|"+unit+" *:? *#)"+step+
+                    "(?:berapa |hitung )?(?:penghasilan|komisi|pendapatan) per klik(?: sah)?[.?]*";
+                if(shape.equals("NNNNNR") && skeleton.matches(expected)
+                        && (n[3].signum()==0 || n[4].signum()==0 || skeleton.contains("# lainnya diretur")))
+                    return bind(EPC,0,1,2,3,4,5);
+                throw new IllegalArgumentException("Untuk estimasi per klik, gunakan komisi tetap per order, bukan total. "
+                    +"Pisahkan retur dari pembatalan. Data pencairan dan biaya tidak dihitung di sini.");
+            }
+            // Match labels to adjacent amounts, not simply a bag of ordered words.
+            // The short form is limited to an explicitly final/net price.
+            String ask=" *(?:berapa |hitung )?margin(?: kotor)?(?: sebagai persentase harga jual akhir)?[.?]*";
+            String price="harga(?: jual)? (?:bersih|akhir|final) *:? *#";
+            String cost="(?:hpp|harga pokok(?: penjualan)?|biaya barang) *:? *#";
+            String sep="[.,; ]+";
+            if(shape.equals("RR")){
+                if(skeleton.matches(price+sep+cost+sep+ask))
+                    return new UsulRumus(MARGIN,decimal(n[0]),"0","0",decimal(n[1]));
+                if(skeleton.matches(cost+sep+price+sep+ask))
+                    return new UsulRumus(MARGIN,decimal(n[1]),"0","0",decimal(n[0]));
+            }
+            if(shape.equals("RPPR")&&skeleton.matches("harga(?: daftar| jual| awal)? *:? *#"+sep+
+                    "(?:diskon|dipotong) #"+sep+"(?:lalu|kemudian) (?:diskon )?# dari sisa(?: harga)?"+sep+
+                    "(?:biaya|biaya barang|hpp|harga pokok) *:? *#"+sep+ask))
                 return bind(MARGIN,0,1,2,3);
             if(form("PPP","diskon","sampai","persetujuan","tambahan","sisa"))
                 return bind(POTONGAN,0,1,2);
@@ -118,11 +158,18 @@ final class UsulRumus {
                 for(int i:new int[]{1,2,5,6})n[i]=n[i].movePointRight(3);
                 return bind(BALIK_MODAL,0,1,2,3,4,5,6,7);
             }
-            if(form("NNRR","sama besar","dengan mitra","tanpa mitra","kontribusi","sebelum komisi","seluruh order"))
+            // Equal cohorts and per-order payout must both be explicit; reject
+            // negation, partial coverage, visitors/people in place of orders.
+            if(shape.equals("NNRR")&&skeleton.matches(
+                "(?:uji(?: acak)? )?(?:dua )?(?:kelompok|grup) sama besar(?::| menghasilkan) "+
+                "# (?:order|pesanan) dengan mitra dan # (?:(?:order|pesanan) )?tanpa mitra"+sep+
+                "kontribusi sebelum komisi #(?: per (?:order|pesanan))?"+sep+
+                "(?:mitra dibayar|tarif|komisi) #(?: per (?:order|pesanan))? untuk (?:seluruh|semua) "+
+                "(?:order|pesanan)(?: kelompok mitra| mitra)?[. ]*"+
+                "(?:berapa (?:kenaikan |dampak )?kontribusi bersih(?: dibanding kontrol)?[.?]*)?"))
                 return bind(AFFILIATE,0,1,2,3);
             if(form("RRRRP","produk","voucher","retur","ongkir","tidak masuk","komisi"))return bind(VOUCHER,0,1,2,4);
             if(form("PRRRR","komisi","batas","per pesanan","pesanan sah"))return bind(PLAFON,0,1,2,3,4);
-            if(form("NNNNNR","klik","tidak sah","order","dibatalkan","diretur","komisi","per klik"))return bind(EPC,0,1,2,3,4,5);
             if(form("PRRPR","komisi","penjualan","retur","tarif asal","tarif","komisi baru"))return bind(KOREKSI,4,1,2,0);
             if(form("RNRNNN","per order","pertama","kelebihan","dibatalkan","tidak lolos"))return bind(PROGRESIF,3,4,5,1,0,2);
             if(form("NRNRR","x memberi","order tambahan","komisi","y memberi","order tambahan","komisi","kontribusi"))

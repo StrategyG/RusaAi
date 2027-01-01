@@ -34,7 +34,7 @@ enum RumusBisnis {
     AFFILIATE("Affiliate","Dampak bersih • grup sama besar","Order dengan mitra|Order kontrol|Kontribusi per order Rp|Komisi per order mitra Rp"),
     VOUCHER("Affiliate","Produk setelah voucher dan retur","Harga produk tanpa ongkir Rp|Voucher toko Rp|Retur setelah voucher Rp|Tarif %"),
     PLAFON("Affiliate","Batas komisi per order","Tarif %|Batas per order Rp|Order 1 Rp|Order 2 Rp|Order 3 Rp"),
-    EPC("Affiliate","Penghasilan per klik sah","Klik total|Klik tidak sah|Order total|Batal|Retur di luar batal|Komisi per order Rp"),
+    EPC("Affiliate","Penghasilan per klik sah","Klik total|Klik tidak sah|Order total|Batal|Retur di luar batal|Komisi per order (bukan total) Rp"),
     KOREKSI("Affiliate","Koreksi dengan tarif asal","Komisi baru Rp|Nilai produk semula Rp|Nilai retur Rp|Tarif asal %"),
     PROGRESIF("Affiliate","Komisi dua lapis per order","Order total|Batal|Gagal verifikasi di luar batal|Batas lapis pertama|Tarif pertama Rp|Tarif sisanya Rp"),
     MITRA("Affiliate","Perbandingan kontribusi mitra","Order tambahan X|Komisi total X Rp|Order tambahan Y|Komisi total Y Rp|Kontribusi per order Rp"),
@@ -69,6 +69,14 @@ enum RumusBisnis {
         f.setRoundingMode(RoundingMode.HALF_UP);
         return f.format(x);
     }
+    private static String rupiah(BigDecimal value){
+        return (value.signum()<0?"−Rp":"Rp")+fmt(value.abs());
+    }
+    // Minimum safe target at the precision shown. Never round a bound down.
+    static BigDecimal batasRoas(BigDecimal omzet,BigDecimal kontribusi){
+        need(kontribusi.signum()>0,"Kontribusi sebelum iklan harus positif.");
+        return omzet.divide(kontribusi,2,RoundingMode.CEILING);
+    }
     private static BigDecimal div(BigDecimal a,BigDecimal b){
         need(b.signum()>0,"Penyebut harus lebih dari nol.");
         return a.divide(b,2,RoundingMode.HALF_UP);
@@ -93,13 +101,21 @@ enum RumusBisnis {
         need(day1.compareTo(cutoff)<=0,"Saldo sebelum atau tepat saat penutupan belum ada.");
         return day2.compareTo(cutoff)<=0?b2:b1;
     }
+    private static String displayPct(BigDecimal value,BigDecimal basis){
+        BigDecimal rounded=pct(value,basis);
+        if(rounded.signum()==0&&value.signum()!=0)
+            return value.signum()<0?"antara −0,01% dan 0% (rugi)":"di atas 0%, kurang dari 0,01%";
+        return fmt(rounded)+"%";
+    }
     static final class Hasil {
         final String unit,detail;
         final BigDecimal angka;
         final String utama;
         Hasil(BigDecimal value,String unit,String detail){
-            this.angka=value; this.unit=unit; this.detail=detail;
-            this.utama=unit.equals("Rp")?(value.signum()<0?"−Rp":"Rp")+fmt(value.abs()):fmt(value)+unit;
+            this(value,unit,detail,unit.equals("Rp")?rupiah(value):fmt(value)+unit);
+        }
+        private Hasil(BigDecimal value,String unit,String detail,String displayed){
+            this.angka=value;this.unit=unit;this.detail=detail;this.utama=displayed;
         }
         Hasil(String output,String detail){this.utama=output;this.detail=detail;angka=null;unit="";}
         String show(){return utama+"\n"+detail;}
@@ -107,7 +123,7 @@ enum RumusBisnis {
     private static Hasil rp(BigDecimal v,String why){return new Hasil(v,"Rp",why);}
     private static Hasil compare(BigDecimal x, BigDecimal y){
         return new Hasil(x.compareTo(y)==0?"Setara":x.compareTo(y)>0?"X lebih tinggi":"Y lebih tinggi",
-            "Kontribusi X: Rp"+fmt(x)+" · Y: Rp"+fmt(y)+". Selisih: Rp"+fmt(x.subtract(y).abs())+".");
+            "Kontribusi X: "+rupiah(x)+" · Y: "+rupiah(y)+". Selisih: Rp"+fmt(x.subtract(y).abs())+".");
     }
 
     Hasil hitung(String... raw){
@@ -136,14 +152,15 @@ enum RumusBisnis {
             case MARGIN:{
                 BigDecimal sale=a.multiply(rest(b)).multiply(rest(c)),gross=sale.subtract(v[3]);
                 BigDecimal margin=pct(gross,sale);
-                return new Hasil(margin,"%","Harga akhir Rp"+fmt(sale)+" · laba kotor Rp"+fmt(gross)
+                String why="Harga akhir "+rupiah(sale)+" · laba kotor "+rupiah(gross)
                     +". Margin = laba kotor ÷ harga akhir. Markup atas biaya: "
-                    +(v[3].signum()==0?"tidak terukur":fmt(pct(gross,v[3]))+"%")+".");
+                    +(v[3].signum()==0?"tidak terukur":displayPct(gross,v[3]))+".";
+                return new Hasil(margin,"%",why,displayPct(gross,sale));
             }
             case POTONGAN:{
                 BigDecimal cut=ONE.subtract(rest(b).multiply(rest(c))).movePointRight(2);
                 return new Hasil(cut.compareTo(a)>0?"Perlu persetujuan manajer":"Tidak melebihi batas",
-                    "Diskon efektif "+cut.stripTrailingZeros().toPlainString().replace('.',',')+"% · batas "+fmt(a)+"%. Bukan otorisasi transaksi.");
+                    "Diskon efektif "+cut.stripTrailingZeros().toPlainString().replace('.',',')+"% · batas "+a.stripTrailingZeros().toPlainString().replace('.',',')+"%. Bukan otorisasi transaksi.");
             }
             case KOMISI_NETO:{
                 BigDecimal net=a.multiply(rest(b)).multiply(rest(c));
@@ -172,15 +189,15 @@ enum RumusBisnis {
                 BigDecimal x=b.add(c).add(v[3]).subtract(a);
                 BigDecimal y=v[5].add(v[6]).add(v[7]).subtract(v[4]);
                 String labelX=x.signum()>=0?(y.signum()>=0?"Keduanya":"X saja"):(y.signum()>=0?"Y saja":"Tidak ada");
-                return new Hasil(labelX,"Total kontribusi tiga bulan dikurangi biaya akuisisi. X: Rp"+fmt(x)+" · Y: Rp"+fmt(y)+". Nol sudah impas.");
+                return new Hasil(labelX,"Total kontribusi tiga bulan dikurangi biaya akuisisi. X: "+rupiah(x)+" · Y: "+rupiah(y)+". Nol sudah impas.");
             }
             case ROAS:
                 need(a.compareTo(b)>=0,"Omzet pascaretur melebihi omzet kotor.");
-                return new Hasil(div(a,b.multiply(fraction(c))),"×","Omzet kotor ÷ kontribusi setelah retur sebelum iklan. Nilai dibulatkan.");
+                return new Hasil(batasRoas(a,b.multiply(fraction(c))),"×","Omzet kotor ÷ kontribusi setelah retur sebelum iklan. Batas minimum dibulatkan ke atas hingga dua desimal.");
             case IKLAN: case AFFILIATE:{
                 BigDecimal lift=a.subtract(b).multiply(c);
                 BigDecimal biaya=this==AFFILIATE?a.multiply(v[3]):v[3];
-                return rp(lift.subtract(biaya),"Selisih kontribusi Rp"+fmt(lift)+" dikurangi "
+                return rp(lift.subtract(biaya),"Selisih kontribusi "+rupiah(lift)+" dikurangi "
                     +(this==AFFILIATE?"komisi seluruh order mitra":"biaya media")+" Rp"+fmt(biaya)+". Hanya untuk grup uji dan kontrol sebanding.");
             }
             case MARJINAL:
@@ -210,7 +227,7 @@ enum RumusBisnis {
             }
             case EPC:{
                 BigDecimal valid=less(c,v[3].add(v[4]));
-                return rp(div(valid.multiply(v[5]),less(a,b)),"Komisi dari "+fmt(valid)+" order sah dibagi klik sah.");
+                return rp(div(valid.multiply(v[5]),less(a,b)),"Komisi dari "+fmt(valid)+" order sah dibagi klik sah. Estimasi sebelum biaya, bukan bukti pencairan.");
             }
             case KOREKSI:
                 need(b.compareTo(c)>=0,"Retur melebihi penjualan awal.");

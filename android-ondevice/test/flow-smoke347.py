@@ -13,8 +13,8 @@ def run(serial,port,out,vps=False):
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-"),"Only disposable emulator")
     require(call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1","Not an emulator")
-    pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.60-ondevice-core-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
+    pkg=call("shell","dumpsys","package","id.rusaai.ondevice.bisnis.rc160g")
+    require("3.61-bisnis-rc7-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong app")
     base=f"http://127.0.0.1:{port}"
     def fixture(path,body=None):
         req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers={"Content-Type":"application/json"})
@@ -65,8 +65,8 @@ def run(serial,port,out,vps=False):
     def shot(name):
         png=call("exec-out","screencap","-p",binary=True);require(png.startswith(b"\x89PNG"),"Bad image");(out/name).write_bytes(png)
     # Clear only disposable test app, never an actual device.
-    call("shell","pm","clear","id.rusaai.ondevice")
-    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+    call("shell","pm","clear","id.rusaai.ondevice.bisnis.rc160g")
+    call("shell","am","start","-n","id.rusaai.ondevice.bisnis.rc160g/id.rusaai.ondevice.MainActivity")
     time.sleep(3)
     r=wait(lambda x:node(x,"Lewati","text") is not None or node(x,"Kotak tulis pesan") is not None,"Initial UI")
     if node(r,"Lewati","text") is not None:tap(node(r,"Lewati","text"))

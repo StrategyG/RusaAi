@@ -1432,7 +1432,8 @@ public class MainActivity extends Activity {
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100); progress.setProgress(0);
         progressCard.addView(progress,new LinearLayout.LayoutParams(-1,dp(6)));
-        deviceInfo=tv("Model lokal Qwen2.5-0.5B · diproses di chipset HP ini.\n"+deviceProfile(),16,MUTED,false); deviceInfo.setPadding(0,dp(8),0,0);
+        deviceInfo=tv((Build.VERSION.SDK_INT<28?Logic.alasanMesinLokal(Build.VERSION.SDK_INT):
+            "Model lokal Qwen2.5-0.5B · diproses di chipset HP ini.")+"\n"+deviceProfile(),16,MUTED,false); deviceInfo.setPadding(0,dp(8),0,0);
         deviceInfo.setVisibility(View.GONE);
         Button techDetail=smallBtn("Detail",()->{
             deviceInfo.setText("Model lokal Qwen2.5-0.5B · diproses di chipset HP ini.\n"+deviceProfile()
@@ -2114,7 +2115,7 @@ public class MainActivity extends Activity {
         } else if(kode!=null&&!kode.isEmpty()) clearPairCode();
     }
     private void restoreDraftCart(){
-        String draf=dashPrefs().getString("draf_chat","");
+        String draf=bacaDrafAman360();
         String pulih=Logic.drafDipulihkan(draf,input.getText().toString());
         if(!pulih.isEmpty()){ input.setText(pulih); input.setSelection(pulih.length()); }
         try{
@@ -2243,7 +2244,7 @@ public class MainActivity extends Activity {
         switch(panel){
             case "Beranda": return "Beranda";
             case "Chat": return "Chat";
-            case "Ingatan": case "Pustaka": case "Proyek": return "Ingatan";
+            case "Ingatan": case "Pustaka": case PDF361: case "Proyek": return "Ingatan";
             case "Percakapan": return "Chat";
             case "Profil": case "Komputer": case "Sesuaikan":
                 return "Beranda";
@@ -2261,10 +2262,10 @@ public class MainActivity extends Activity {
             navLabels[i].setTypeface(act?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
         }
     }
-    private boolean marketplaceActive360(){return "Aset marketplace".equals(currentPanel)||bisnisAktif361()||rumusAktif()||PROFIL361.equals(currentPanel)||"Brankas usaha".equals(currentPanel);}
+    private boolean marketplaceActive360(){return TOKO6.equals(currentPanel)||"Aset marketplace".equals(currentPanel)||bisnisAktif361()||rumusAktif()||PROFIL361.equals(currentPanel)||"Brankas usaha".equals(currentPanel);}
     private void updateSecure360(){
         String draft=input==null?"":input.getText().toString();
-        boolean secure=Privasi360.secureWindow(chatSementara339,terkunci330(),marketplaceActive360(),draft);
+        boolean secure=PDF361.equals(currentPanel)||Privasi360.secureWindow(chatSementara339,terkunci330(),marketplaceActive360(),draft);
         int flag=android.view.WindowManager.LayoutParams.FLAG_SECURE;
         boolean set=(getWindow().getAttributes().flags&flag)!=0;
         if(secure&&!set)getWindow().addFlags(flag);
@@ -2279,6 +2280,15 @@ public class MainActivity extends Activity {
             if(prefs.contains("draf_chat"))prefs.edit().remove("draf_chat").commit();
             return;
         }
+        // Do not recreate an empty record on pause, send or after clearing
+        // private text. A normal nonempty draft still follows the original path.
+        if(draft==null||draft.isEmpty()){
+            if(prefs.contains("draf_chat")){
+                SharedPreferences.Editor empty=prefs.edit().remove("draf_chat");
+                if(sync)empty.commit();else empty.apply();
+            }
+            return;
+        }
         SharedPreferences.Editor ed=prefs.edit().putString("draf_chat",draft);
         if(sync)ed.commit();else ed.apply();
     }
@@ -2291,6 +2301,7 @@ public class MainActivity extends Activity {
         return draft;
     }
     private void clearMarketplace360(boolean detach){
+        if(toko6!=null)toko6.close();
         if(panelRumus!=null){panelRumus.clear();if(detach)panelRumus=null;}
         if(bisnisAktif361())bersihBisnis361(detach);
         if(PROFIL361.equals(currentPanel))bersihProfil361(detach);
@@ -2305,6 +2316,7 @@ public class MainActivity extends Activity {
         if(detach){marketplaceCsv360=null;marketplaceStatus360=null;}
     }
     private void showPage(String name){
+        if("Chat".equals(name))tutupPdf361();
         if(!"Chat".equals(name)) batalMedia343();
         if(!"Beranda".equals(name)) stopMascot();
         if("Chat".equals(name)){
@@ -2330,6 +2342,7 @@ public class MainActivity extends Activity {
         showPanel(name);
     }
     private void showPanel(String name){
+        tutupPdf361();
         if(flowMode&&!"Chat".equals(name)&&!"Mode Flow".equals(name))setMode(false);
         if(!"Chat".equals(name)) batalMedia343();
         if(!"Beranda".equals(name)) stopMascot();
@@ -2359,6 +2372,8 @@ public class MainActivity extends Activity {
             case "Profil": buildProfile(); break;
             case "Ingatan": buildMemory(); break;
             case "Kerja": case "Worker": buildWorker(); break;
+            case PDF361: backToMenu(); if(bolehPdf361())pdf361=new PdfPanel361();
+                else pageTitle(PDF361,"Keluar dari chat sementara dan buka kunci untuk memakai pustaka.");break;
             case "Pustaka": backToMenu(); buildLibrary(); break;
             case "Dashboard": backToMenu(); buildDashboard(); break;
             case "Alat bantu": backToMenu(); buildAlatBantu(); break;
@@ -2378,9 +2393,12 @@ public class MainActivity extends Activity {
             case "Aset marketplace": backToMenu(); buildMarketplace359(); break;
             case "Hitung bisnis": case "Hitung affiliate": buildRumus(); break;
             case "Analisis bisnis": backToMenu(); buildBisnis361(); break;
+            case TOKO6: bukaToko6();break;
             case "Akses platform": backToMenu(); buildKanal361(); break;
             case "Profil pendaftaran": buildProfil361(); break;
             case "Brankas usaha":
+                dariToko7=false;
+                pageBox.addView(smallBtn("Kembali ke akun toko",()->showPanel(TOKO6)));
                 pageBox.addView(smallBtn("Kembali ke pendaftaran",()->bukaProfil361(null)));
                 pageBox.addView(kartuBrankas330());break;
             case "Kemampuan": pageTitle("Kemampuan RusaAi","Status implementasi, bukan sertifikasi. Fitur luar tetap opsional."); pageBox.addView(kartuFiturDots()); break;
@@ -3890,6 +3908,7 @@ public class MainActivity extends Activity {
     /** Ambil isi alamat yang user masukkan sendiri. Batas waktu + ukuran;
      *  gagal = pesan jujur, bukan temuan karangan. */
     private String ambilIsiRiset(String url) throws Exception {
+        if(PustakaPdf.mentions(url))throw new IOException("Buka tautan lewat Pustaka PDF, bukan pemantauan halaman.");
         if(!eksternalAktif353())throw new IOException("Pantauan dihentikan.");
         final long epoch353=flowEpoch347.get();
         if(!Logic.urlRisetAman343(url)) throw new IllegalArgumentException("Alamat pantauan harus HTTPS tanpa kredensial.");
@@ -4001,6 +4020,248 @@ public class MainActivity extends Activity {
             });
         });
     }
+    // Local PDF reader. Never add material, links or search terms to chat/Flow.
+    private static final String PDF361="Pustaka PDF";
+    private static final int PILIH_PDF361=3618;
+    private PdfPanel361 pdf361;
+    private Uri pendingPdf361;
+    private boolean bolehPdf361(){
+        return !destroyed343&&!chatSementara339&&!terkunci330();
+    }
+    private void tutupPdf361(){
+        if(pdf361!=null){pdf361.clear();pdf361=null;}
+    }
+    private void bukaPdf361(String raw){
+        if(!bolehPdf361()){
+            Toast.makeText(this,"Pustaka tidak dibuka saat terkunci atau chat sementara.",Toast.LENGTH_LONG).show();return;
+        }
+        showPanel(PDF361);
+        if(pdf361==null)return;
+        if(PustakaPdf.mentions(raw)){
+            PustakaPdf.Source src=PustakaPdf.parse(raw);
+            if(src!=null)pdf361.offer(src);
+            else pdf361.note.setText("Gunakan satu tautan HTTPS Drive langsung ke folder atau PDF tanpa token. Atau pilih PDF dari HP.");
+        }else if(PustakaPdf.isQuery(raw)){
+            String q=raw.trim().substring(8).trim();
+            if(!q.isEmpty()){pdf361.search.setText(q);pdf361.results();}
+        }
+    }
+    private void bukaUri361(Uri uri){
+        if(!bolehPdf361()||!"content".equalsIgnoreCase(uri.getScheme())){
+            Toast.makeText(this,"Pilih PDF dari pemilih berkas di chat biasa.",Toast.LENGTH_LONG).show();return;
+        }
+        if(!resumed343){pendingPdf361=uri;return;}
+        clearAttachment();bukaPdf361("");
+        if(pdf361!=null)pdf361.file(uri);
+    }
+    private interface Work361 { Object read(java.util.function.BooleanSupplier ok)throws Exception; }
+    private final class PdfPanel361 {
+        final TextView note;
+        final EditText search,link;
+        final LinearLayout area;
+        volatile int epoch;
+        boolean working,linkInternal;
+        PdfPanel361(){
+            pageTitle(PDF361,"Teks disimpan hanya di HP setelah Anda setujui. Cari kata untuk melihat kutipan dan nomor halaman.");
+            link=field("Tautan folder atau PDF Google Drive");
+            protect(link);pageBox.addView(link);
+            action(pageBox,"Tinjau tautan",()->{
+                PustakaPdf.Source src=PustakaPdf.parse(link.getText().toString());
+                reset();
+                if(src==null){noteText("Gunakan satu tautan Drive HTTPS tanpa token.");return;}offer(src);
+            });
+            action(pageBox,"Pilih PDF dari HP",()->{
+                reset();
+                try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"),PILIH_PDF361);}
+                catch(RuntimeException e){noteText("Pemilih berkas Android tidak tersedia.");}
+            });
+            search=field("Kata atau frasa di dalam PDF");protect(search);pageBox.addView(search);
+            action(pageBox,"Cari di pustaka",this::results);
+            note=tv("",15,MUTED,false);note.setPadding(0,dp(12),0,dp(12));pageBox.addView(note);
+            area=new LinearLayout(MainActivity.this);area.setOrientation(LinearLayout.VERTICAL);pageBox.addView(area);
+            // Tautan yang diedit tidak mewarisi persetujuan, hasil, atau tugas lama.
+            link.addTextChangedListener(new android.text.TextWatcher(){
+                public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+                public void onTextChanged(CharSequence s,int start,int before,int count){}
+                public void afterTextChanged(android.text.Editable text){
+                    if(linkInternal)return;
+                    reset();
+                    if(text.length()==0)list("");
+                    else noteText("Tautan berubah. Ketuk Tinjau tautan untuk memeriksa tujuan.");
+                }
+            });
+            list("");
+        }
+        void setLink(String value){
+            linkInternal=true;
+            try{link.setText(value);}finally{linkInternal=false;}
+        }
+        void protect(EditText t){
+            t.setSaveEnabled(false);t.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+            t.setImeOptions(t.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            t.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1800)});
+        }
+        void action(LinearLayout parent,String label,Runnable job){
+            final int generation=epoch;
+            final boolean stable=parent==pageBox;
+            Button b=smallBtn(label,()->{
+                if(active()&&!working&&(stable||generation==epoch))job.run();
+            });
+            b.setFilterTouchesWhenObscured(true);b.setMinHeight(dp(48));b.setAllCaps(false);
+            parent.addView(b,new LinearLayout.LayoutParams(-1,-2));
+        }
+        boolean active(){return pdf361==this&&PDF361.equals(currentPanel)&&resumed343&&bolehPdf361();}
+        void noteText(String s){note.setText(s);}
+        void reset(){epoch++;working=false;area.removeAllViews();noteText("");}
+        void clear(){reset();search.setText("");setLink("");}
+        JSONArray all()throws Exception{
+            String raw=dashPrefs().getString(PustakaPdf.KEY,null);
+            if(raw==null&&dashPrefs().contains(PustakaPdf.KEY))throw new IOException();
+            return new JSONArray(raw==null?"[]":raw);
+        }
+        boolean write(JSONArray a){
+            if(!active())return false;
+            String data=a.toString();
+            if(data.length()>450000||a.length()>12)return false;
+            SharedPreferences p=dashPrefs();
+            return p.edit().putString(PustakaPdf.KEY,data).commit()&&data.equals(p.getString(PustakaPdf.KEY,null));
+        }
+        void list(String msg){
+            reset();
+            try{
+                JSONArray docs=all();
+                noteText(msg+docs.length()+" dokumen · Maks. 16 MB dan 80 halaman per PDF. Gambar tidak dibaca.");
+                for(int i=0;i<docs.length();i++){
+                    JSONObject doc=docs.getJSONObject(i);
+                    String name=doc.getString("name"),sha=doc.getString("sha");
+                    LinearLayout row=card(name,doc.getInt("read")+" dari "+doc.getJSONArray("pages").length()+" halaman berteks");
+                    action(row,"Baca halaman",()->showPagePdf(doc,0));
+                    action(row,"Hapus dari pustaka",()->konfirmasiHapus("Hapus teks PDF?",name+" · Berkas asli tidak ikut dihapus.",()->{
+                        if(!active())return;
+                        try{
+                            JSONArray now=all();
+                            for(int j=0;j<now.length();j++)if(sha.equals(now.getJSONObject(j).getString("sha"))){
+                                now.remove(j);if(!write(now))throw new IOException();list("Dihapus. ");return;
+                            }
+                        }catch(Exception e){noteText("Belum bisa menghapus. Periksa penyimpanan.");}
+                    }));
+                    area.addView(row);
+                }
+            }catch(Exception e){noteText("Pustaka tidak dapat dibuka. Data lama tidak ditimpa.");}
+        }
+        void back(){action(area,"Daftar dokumen",()->{search.setText("");list("");});}
+        void showPagePdf(JSONObject doc,int i){
+            reset();JSONArray p=doc.optJSONArray("pages");
+            if(p==null||i<0||i>=p.length())return;
+            noteText(doc.optString("name")+" · Halaman "+(i+1)+" dari "+p.length());
+            back();
+            if(i>0)action(area,"Halaman sebelumnya",()->showPagePdf(doc,i-1));
+            if(i+1<p.length())action(area,"Halaman berikutnya",()->showPagePdf(doc,i+1));
+            String text=p.optString(i);
+            area.addView(card("Teks sumber",text.isEmpty()?"Tidak ada teks pada halaman ini.":text));
+            pageScroll.scrollTo(0,0);
+        }
+        void results(){
+            String q=PustakaPdf.clean(search.getText().toString(),181);
+            if(q.isEmpty()){list("");return;}
+            reset();back();
+            if(q.length()>180){noteText("Gunakan hingga 180 karakter.");return;}
+            try{
+                JSONArray docs=all();int hits=0;
+                for(int i=0;i<docs.length();i++){
+                    JSONObject doc=docs.getJSONObject(i);JSONArray p=doc.getJSONArray("pages");
+                    for(int j=0;j<p.length();j++){
+                        String text=p.getString(j);int k=PustakaPdf.match(text,q);
+                        if(k<0)continue;
+                        if(++hits>20)continue;
+                        int index=j;
+                        LinearLayout row=card(doc.getString("name")+" · Halaman "+(j+1),PustakaPdf.snippet(text,k));
+                        action(row,"Baca halaman",()->showPagePdf(doc,index));area.addView(row);
+                    }
+                }
+                noteText(hits==0?"Tidak ada kutipan yang cocok. Coba kata lain.":hits+" halaman cocok"+(hits>20?" · 20 pertama ditampilkan":"")+" · kutipan langsung, bukan jawaban AI.");
+            }catch(Exception e){noteText("Pustaka belum bisa dibaca.");}
+        }
+        void offer(PustakaPdf.Source src){
+            reset();setLink(src.preview());
+            noteText(src.folder?"Folder belum dibaca. Hanya ambil daftar publik, bukan semua berkas.":"PDF belum dibaca.");
+            LinearLayout row=card(src.name,"Google menerima permintaan untuk tautan ini. Tanpa chat, riwayat, atau login otomatis.\n"+src.preview());
+            action(row,src.folder?"Baca daftar PDF di Drive":"Baca PDF dari Drive",()->remote(src));area.addView(row);
+            back();
+        }
+        void remote(PustakaPdf.Source src){
+            work(true,ok->{
+                byte[] b=PustakaPdf.fetch(src,ok);
+                if(src.folder)return PustakaPdf.list(b);
+                return PustakaPdf.extract(getApplicationContext(),b,src.name.equals("Dokumen Drive")?"PDF Drive · "+src.id.substring(0,6):src.name,ok);
+            });
+        }
+        void file(Uri uri){
+            work(false,ok->{
+                String name="Dokumen.pdf";
+                try(Cursor cur=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                    if(cur!=null&&cur.moveToFirst()&&!cur.isNull(0))name=cur.getString(0);
+                }catch(Exception ignored){}
+                try(InputStream in=getContentResolver().openInputStream(uri)){
+                    return PustakaPdf.extract(getApplicationContext(),PustakaPdf.bounded(in,PustakaPdf.MAX_BYTES,ok),name,ok);
+                }
+            });
+        }
+        void work(boolean external,Work361 task){
+            if(!active()||working)return;
+            if(external&&(!eksternalAktif353()||"tolak".equals(periksaKontrak("kirim","Google Drive")[0]))){
+                noteText("Koneksi luar dinonaktifkan. Pilih berkas lokal.");return;
+            }
+            reset();working=true;int token=epoch;long gen=flowEpoch347.get();
+            noteText("Membaca… Tetap di layar ini. Belum disimpan.");
+            Button cancel=smallBtn("Batalkan",()->{if(active()&&working&&token==epoch)list("Dibatalkan. ");});
+            area.addView(cancel);
+            java.util.function.BooleanSupplier ok=()->token==epoch&&!destroyed343&&resumed343&&
+                    (!external||flowEpoch347.get()==gen);
+            risetExec.execute(()->{
+                Object result;
+                try{result=task.read(ok);}
+                catch(PustakaPdf.Problem e){result=e.getMessage();}
+                catch(Exception|LinkageError e){result="Tidak bisa membaca PDF atau daftar. Pilih PDF teks yang dapat diakses dari HP.";}
+                final Object done=result;
+                runOnUiThread(()->{
+                    if(token!=epoch||!active())return;
+                    reset();
+                    if(external&&(flowEpoch347.get()!=gen||!eksternalAktif353())){list("Permintaan dihentikan. ");return;}
+                    if(done instanceof String){noteText((String)done);back();return;}
+                    if(done instanceof JSONObject){preview((JSONObject)done);return;}
+                    java.util.List<?> files=(java.util.List<?>)done;
+                    noteText(files.size()+" PDF terlihat (maks. 25). Pilih satu. Isinya belum dibaca.");
+                    for(Object f:files){PustakaPdf.Source file=(PustakaPdf.Source)f;
+                        LinearLayout row=card(file.name,"Google Drive · hanya berkas ini\n"+file.preview());
+                        action(row,"Baca PDF dari Drive",()->remote(file));area.addView(row);}
+                    back();
+                });
+            });
+        }
+        void preview(JSONObject doc){
+            JSONArray p=doc.optJSONArray("pages");int i=0;
+            while(i<p.length()&&p.optString(i).isEmpty())i++;
+            noteText("Pratinjau · "+doc.optInt("read")+"/"+p.length()+" halaman berteks · "+doc.optInt("chars")+" karakter. Belum disimpan.");
+            area.addView(card(doc.optString("name")+" · Halaman "+(i+1),PustakaPdf.snippet(p.optString(i),0)));
+            action(area,"Simpan teks di HP",()->{
+                if("tolak".equals(periksaKontrak("simpan","Pustaka PDF")[0])){noteText("Penyimpanan ditolak oleh pengaturan izin.");return;}
+                try{
+                    JSONArray docs=all();
+                    for(int j=0;j<docs.length();j++)if(doc.getString("sha").equals(docs.getJSONObject(j).getString("sha"))){
+                        list("Sudah tersimpan. ");return;
+                    }
+                    docs.put(doc);
+                    if(!write(docs)){noteText("Belum terverifikasi tersimpan. Periksa ruang atau hapus dokumen lama.");return;}
+                    setLink("");list("Teks tersimpan di HP. ");
+                }catch(Exception e){noteText("Gagal menyimpan. Pustaka lama tidak ditimpa.");}
+            });
+            action(area,"Buang pratinjau",()->list(""));
+        }
+    }
+
+
     private void buildRiset(){
         pageTitle("Riset pantauan",
             "Anda menentukan sendiri sumbernya: alamat halaman atau "
@@ -4034,6 +4295,10 @@ public class MainActivity extends Activity {
         }
         tambah.addView(krow);
         Button simpan=smallBtn("Tambah sumber pantauan",()->{
+            if(PustakaPdf.mentions(isi.getText().toString())){
+                String address=isi.getText().toString();drafPanel.remove("riset-isi");
+                bukaPdf361(address);return;
+            }
             String[] r=Logic.sumberRisetTambah326(risetJson(),
                 System.currentTimeMillis(),nama.getText().toString(),
                 isi.getText().toString(),kelasRisetPilih,Logic.nowStr());
@@ -6352,9 +6617,10 @@ public class MainActivity extends Activity {
         int[] hitung=Logic.hitungAktivitas327(
             loadArr("worker_manual").toString(),
             loadArr("worker").toString(),loadArr("room").toString());
-        String teks=Logic.indikatorKerja327(chatLocalBusy,flowChatBusy,
-            hitung);
         runOnUiThread(()->{
+            // Baca fase di thread UI saat ditampilkan; abaikan generasi yang sudah dibatalkan.
+            String teks=Logic.indikatorChatQc(chatLocalBusy,flowChatBusy,
+                pendingChatGen342,chatGenId,hitung);
             kerjaStatus.setText(teks);
             kerjaStatus.setVisibility(Logic.tampilkanStatusChat343(chatLocalBusy,flowChatBusy,hitung)?View.VISIBLE:View.GONE);
         });
@@ -6874,6 +7140,7 @@ public class MainActivity extends Activity {
     private void buildMenu(){
         pageTitle("Lainnya","Fitur tambahan RusaAi, berkelompok agar cepat ditemukan.");
         bagianJudul("Hasil & pekerjaan");
+        menuRow(PDF361,"Baca dari HP atau Drive dan cari kutipan per halaman.",()->bukaPdf361(""));
         menuRow("Pusat hasil","Semua draf, dokumen, dan hasil kerja Anda dalam satu tempat, dengan label kejujurannya. Pilih hasil untuk paket ZIP.",()->showPanel("Pustaka"));
         menuRow("Percakapan","Riwayat percakapan terpisah. Mulai baru dari nol tanpa menghapus ingatan atau data lain.",()->showPanel("Percakapan"));
         menuRow("Tindak lanjut saya","Daftar tindakan pribadi yang Anda kelola di HP ini.",()->showPanel("Tindak lanjut"));
@@ -6883,6 +7150,8 @@ public class MainActivity extends Activity {
         menuRow("Riset pantauan","Pantau alamat halaman atau teks pilihan Anda sendiri; hanya perubahan yang dilaporkan.",()->showPanel("Riset"));
         bagianJudul("Usaha & jadwal");
         menuRow("Analisis bisnis","Omzet, biaya iklan dan konversi penjualan.",()->bisnisBuka361(0));
+        menuRow("Bantuan presisi","@tepat · ambil nilai, cek isian, dan buat draf lokal.",()->bantuTepat7("@tepat"));
+        menuRow(TOKO6,"Toko, pemegang akses dan jadwal periksa di HP.",()->showPanel(TOKO6));
         menuRow("Akses platform","Panduan pendaftaran dan status akun manual.",()->showPanel(KANAL361));
         menuRow("Aset marketplace","Pilot satu alur: simulasi kontribusi, prioritas aset, brief anonim lokal.",()->showPanel("Aset marketplace"));
         menuRow("Kasir","Jualan dari HP ini: produk, keranjang, bayar, laporan.",()->showPanel("Kasir"));
@@ -7050,6 +7319,285 @@ public class MainActivity extends Activity {
             for(int i=0;i<box.getChildCount();i++)bersihIsian361(box.getChildAt(i));
         }
     }
+    // Buku akun toko: lokal, satu brankas, beberapa profil. Tidak masuk prompt atau alat.
+    // No chat turn, model invocation, clipboard or external tools.
+    private AlertDialog hasilTepat7;
+    private TextView teksTepat7;
+    private void tutupTepat7(){
+        if(teksTepat7!=null){teksTepat7.setText("");teksTepat7=null;}
+        AlertDialog d=hasilTepat7;hasilTepat7=null;
+        if(d!=null&&d.isShowing())d.dismiss();
+    }
+    private void bantuTepat7(String q){
+        if(!resumed343||destroyed343||terkunci330()||isFinishing()||isDestroyed())return;
+        tutupTepat7();
+        BantuTepat.Result result=BantuTepat.answer(q);
+        TextView t=tv(result.text+"\n\nAturan lokal · tidak membuka brankas atau mengirim data.",16,TEXT,false);
+        t.setSaveEnabled(false);t.setPadding(dp(24),dp(16),dp(24),dp(10));
+        t.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        ScrollView scroll=new ScrollView(this);scroll.addView(t);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle(result.title).setView(scroll).setPositiveButton("Tutup",null).create();
+        teksTepat7=t;hasilTepat7=d;
+        d.setOnDismissListener(which->{t.setText("");if(hasilTepat7==d){hasilTepat7=null;teksTepat7=null;}});
+        if(d.getWindow()!=null)d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        d.show();
+    }
+
+    private static final String TOKO6="Akun toko";
+    private static final Object LOCK_TOKO6=new Object();
+    private TokoPanel toko6;
+    private void bukaToko6(){
+        if(!TOKO6.equals(currentPanel))return;
+        if(toko6!=null)toko6.close();
+        pageBox.removeAllViews();
+        if(!brankas361()){
+            pageTitle(TOKO6,"Pisahkan akun, pemegang akses, dan jadwal periksa untuk setiap usaha.");
+            if(chatSementara339||terkunci330()){
+                pageBox.addView(card("Tidak dibuka","Gunakan chat biasa dan buka kunci terlebih dahulu."));return;
+            }
+            pageBox.addView(card("Brankas wajib","Buat brankas lokal untuk membuka akun toko. Jangan gunakan sandi platform."));
+            pageBox.addView(smallBtn("Buka brankas",()->{showPanel("Brankas usaha");dariToko7=true;}),new LinearLayout.LayoutParams(-1,-2));return;
+        }
+        toko6=new TokoPanel();
+        toko6.load();
+    }
+    private final class TokoPanel {
+        private final SharedPreferences raw=getSharedPreferences("rusaai_dash",MODE_PRIVATE);
+        private final byte[] owner=dek330;
+        private AkunToko book;
+        private String snapshot;
+        private long epoch;
+        private AlertDialog dialog;
+        private TextView message;
+        private boolean live(long v){
+            return v==epoch&&toko6==this&&TOKO6.equals(currentPanel)&&brankas361()&&owner==dek330;
+        }
+        private void reset(){
+            epoch++;
+            if(dialog!=null){dialog.dismiss();dialog=null;}
+            bersihIsian361(pageBox);pageBox.removeAllViews();message=null;
+            pageScroll.scrollTo(0,0);
+        }
+        void close(){
+            reset();book=null;snapshot=null;
+            if(toko6==this)toko6=null;
+        }
+        private String cipher(){
+            if(!raw.contains(AkunToko.KEY))return null;
+            String data=raw.getString(AkunToko.KEY,null);
+            if(data==null)throw new IllegalStateException();return data;
+        }
+        void load(){
+            if(!live(epoch))return;
+            try{
+                snapshot=cipher();
+                book=snapshot==null?new AkunToko():AkunToko.open(owner,snapshot);
+                home();
+            }catch(Exception ex){
+                reset();book=null;
+                pageTitle("Catatan tidak bisa dibaca","Buka kunci lagi. Data yang tidak dapat diverifikasi tidak akan ditimpa.");
+                btn(pageBox,"Periksa ulang",false,this::load);
+            }
+        }
+        private boolean save(AkunToko next,boolean delete){
+            final long v=epoch;
+            if(!live(v)||book==null)return false;
+            if(!"boleh".equals(periksaKontrak(delete?"hapus":"simpan",TOKO6)[0])){
+                error("Ditolak oleh pengaturan izin.");return false;
+            }
+            try{
+                synchronized(LOCK_TOKO6){
+                    String enc=AkunToko.prepare(owner,snapshot,cipher(),next);
+                    if(!live(v))return false;
+                    if(!raw.edit().putString(AkunToko.KEY,enc).commit()||!enc.equals(cipher()))throw new IllegalStateException();
+                    book=AkunToko.open(owner,enc);snapshot=enc;
+                }
+                return true;
+            }catch(AkunToko.Bad ex){error(ex.getMessage());}
+            catch(Exception ex){error("Penyimpanan tidak terverifikasi. Buka ulang @akun dan periksa catatan.");}
+            return false;
+        }
+        private void error(String reason){
+            if(message==null){message=tv("",15,MUTED,true);message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);pageBox.addView(message);}
+            message.setText(reason);final TextView target=message;
+            target.post(()->{if(target==message)target.requestRectangleOnScreen(new android.graphics.Rect(0,0,target.getWidth(),target.getHeight()),true);});
+        }
+        private Button btn(LinearLayout parent,String title,boolean main,Runnable action){
+            final long v=epoch;
+            Button b=smallBtn(title,()->{
+                if(!live(v))return;
+                try{action.run();}catch(AkunToko.Bad e){error(e.getMessage());}
+            });
+            if(main){b.setBackground(ripple344(ACCENT,Logic.RADIUS_PIL_327,0));b.setTextColor(0xFFFFFFFF);}
+            b.setFilterTouchesWhenObscured(true);b.setMinHeight(dp(48));b.setSingleLine(false);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(4),0,dp(6));parent.addView(b,lp);return b;
+        }
+        private void tile(String title,String sub,Runnable job){
+            long v=epoch;LinearLayout box=card(title+"  ›",sub);
+            box.setContentDescription(title+". "+sub);box.setFocusable(true);box.setFilterTouchesWhenObscured(true);
+            box.setOnClickListener(x->{if(live(v))job.run();});pageBox.addView(box);
+        }
+        private EditText input6(LinearLayout parent,String label,String value,int type){
+            EditText e=field(label);e.setSaveEnabled(false);e.setFreezesText(false);e.setLongClickable(false);
+            e.setContentDescription(label);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+            e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|type);
+            e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+            e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(220)});
+            e.setText(value);parent.addView(e);return e;
+        }
+        private String val(EditText e){return e.getText().toString().trim();}
+        private void show(AlertDialog.Builder builder){
+            if(dialog!=null)dialog.dismiss();
+            dialog=builder.create();if(dialog.getWindow()!=null)dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            dialog.show();
+        }
+        private void choose(String title,String[] values,java.util.function.IntConsumer picked){
+            final long v=epoch;
+            show(new AlertDialog.Builder(MainActivity.this).setTitle(title)
+                .setItems(values,(d,index)->{if(live(v))picked.accept(index);})
+                .setNegativeButton("Batal",null));
+        }
+        private void confirm(String title,String body,Runnable action){
+            final long v=epoch;
+            show(new AlertDialog.Builder(MainActivity.this).setTitle(title)
+                .setMessage(body+"\nHanya menghapus catatan di HP ini. Akun dan izin di platform tidak berubah.")
+                .setNegativeButton("Batal",null).setPositiveButton("Hapus catatan",(d,w)->{if(live(v))action.run();}));
+        }
+        private String time(long ms){
+            return ms<=0?"Belum dicatat":new java.text.SimpleDateFormat("d MMM yyyy, HH:mm",new java.util.Locale("id","ID")).format(new java.util.Date(ms));
+        }
+        private String label(AkunToko.Account a){return AkunToko.channel(a.platform).title+" · "+a.alias;}
+        private String sub(AkunToko.Account a,long now){
+            return Kanal361.STATUS[a.status]+" · "+a.holders.size()+" pemegang akses\n"+a.reason(now)
+                +(a.checked>0&&!a.clockProblem(now)?" · "+time(a.deadline()):"");
+        }
+        private void home(){
+            reset();long now=System.currentTimeMillis();int due=book.due(now);
+            pageTitle(TOKO6,"Hanya di HP ini. Status dicatat sendiri, bukan hasil login atau pemeriksaan platform.");
+            if(due>0)tile("Perlu diperiksa · "+due,"Lihat langkah berikut untuk semua toko.",this::review);
+            if(book.stores.isEmpty())pageBox.addView(card("Mulai dengan satu toko","Gunakan nama pembeda. Sandi, OTP, token dan nomor identitas tidak diperlukan."));
+            for(AkunToko.Store s:book.stores)
+                tile(s.name,s.accounts.size()+" akun · "+s.due(now)+" perlu diperiksa",()->detail(s));
+            btn(pageBox,"Tambah toko",true,()->storeForm(null));
+            btn(pageBox,"Panduan umum",false,()->showPanel(KANAL361));
+            pageBox.addView(tv("Pengingat muncul saat buku dibuka. Tidak ada pengiriman otomatis. Tidak ada notifikasi di layar kunci.",14,MUTED,false));
+        }
+        private void review(){
+            reset();long now=System.currentTimeMillis();
+            btn(pageBox,"Semua toko",false,this::home);
+            pageTitle("Perlu diperiksa","Buka catatan untuk memeriksa akses. Tidak ada tindakan otomatis.");
+            int n=0;
+            for(AkunToko.Store s:book.stores)for(AkunToko.Account a:s.order(now))if(a.due(now)){
+                if(++n<=24)tile(s.name+" · "+label(a),a.reason(now)+"\n"+a.action(now),()->record(s,a));
+            }
+            if(n==0)pageBox.addView(card("Belum ada yang perlu diperiksa","Periksa lagi setelah tanggal berikutnya."));
+            if(n>24)pageBox.addView(card("24 dari "+n+" catatan","Buka toko masing-masing untuk melihat sisanya."));
+        }
+        private void storeForm(AkunToko.Store old){
+            reset();
+            btn(pageBox,"Batal",false,()->{if(old==null)home();else detail(old);});
+            pageTitle(old==null?"Toko baru":"Ubah profil toko","Nama wajib. Email dan situs opsional. Tidak dipakai untuk masuk ke platform.");
+            EditText name=input6(pageBox,"Nama toko",old==null?"":old.name,0);
+            EditText mail=input6(pageBox,"Email usaha (opsional)",old==null?"":old.email,InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+            EditText site=input6(pageBox,"Situs https:// (opsional)",old==null?"":old.site,InputType.TYPE_TEXT_VARIATION_URI);
+            btn(pageBox,"Simpan toko",true,()->{
+                AkunToko.Store s=old==null?new AkunToko.Store(AkunToko.fresh(),val(name),val(mail),val(site),java.util.Collections.emptyList()):
+                    old.profile(val(name),val(mail),val(site));
+                if(save(book.replace(old,s),false))detail(book.get(s.key));
+            });
+            if(old!=null)btn(pageBox,"Hapus toko",false,()->confirm("Hapus "+old.name+"?",
+                old.accounts.size()+" catatan akun toko ini juga dihapus.",()->{if(save(book.replace(old,null),true))home();}));
+        }
+        private void detail(AkunToko.Store s){
+            reset();long now=System.currentTimeMillis();
+            btn(pageBox,"Semua toko",false,this::home);
+            pageTitle(s.name,s.accounts.size()+" akun · "+s.due(now)+" perlu diperiksa");
+            btn(pageBox,"Tambah akun",true,()->pickGroup(s));
+            btn(pageBox,"Ubah profil toko",false,()->storeForm(s));
+            if(s.accounts.isEmpty())pageBox.addView(card("Belum ada akun","Pilih platform lalu tambahkan nama pembeda, misalnya Etalase atau Iklan."));
+            for(AkunToko.Account a:s.order(now))tile(label(a),sub(a,now),()->record(s,a));
+        }
+        private void pickGroup(AkunToko.Store s){
+            choose("Pilih kelompok",Kanal361.GROUPS,g->{
+                java.util.List<Kanal361.Channel> opts=new java.util.ArrayList<>();
+                for(Kanal361.Channel c:Kanal361.ALL)if(c.group==g)opts.add(c);
+                String[] names=new String[opts.size()];
+                for(int i=0;i<names.length;i++)names[i]=opts.get(i).title;
+                choose("Pilih platform",names,i->accountForm(s,opts.get(i),null));
+            });
+        }
+        private void record(AkunToko.Store s,AkunToko.Account a){
+            reset();long now=System.currentTimeMillis();
+            btn(pageBox,"Kembali ke toko",false,()->detail(s));
+            pageTitle(label(a),s.name+" · "+Kanal361.STATUS[a.status]);
+            pageBox.addView(card(a.reason(now),a.action(now)));
+            pageBox.addView(card("Pemeriksaan manual","Terakhir: "+time(a.checked)+"\nBerikutnya: "+(a.checked==0||a.clockProblem(now)?"Perlu diperiksa":time(a.deadline()))
+                +"\nInterval: "+a.days+" hari · Diubah: "+time(a.updated)));
+            StringBuilder text=new StringBuilder();
+            for(AkunToko.Holder h:a.holders){if(text.length()>0)text.append('\n');text.append(h.alias).append(" · ").append(AkunToko.ROLES[h.role]);}
+            pageBox.addView(card("Pemegang akses",text.length()==0?"Belum dicatat.":text.toString()));
+            btn(pageBox,"Ubah akun dan akses",true,()->accountForm(s,AkunToko.channel(a.platform),a));
+            if(a.status!=0)btn(pageBox,"Konfirmasi pemeriksaan",false,()->{
+                final long v=epoch;
+                show(new AlertDialog.Builder(MainActivity.this).setTitle("Sudah diperiksa sendiri?")
+                    .setMessage(s.name+" · "+label(a)+"\n"+Kanal361.STATUS[a.status]+". Pastikan status dan pemegang akses benar. Jika berbeda, ubah dulu.")
+                    .setNegativeButton("Batal",null).setPositiveButton("Sudah saya cek",(d,w)->{
+                        if(!live(v))return;
+                        AkunToko.Account fresh=AkunToko.Account.save(a,a.platform,a.alias,a.status,a.days,a.holders,true,System.currentTimeMillis());
+                        if(save(book.replace(s,s.replace(a,fresh)),false))record(book.get(s.key),book.get(s.key).account(a.key));
+                    }));
+            });
+            btn(pageBox,"Hapus catatan akun",false,()->confirm("Hapus catatan akun?",s.name+" · "+label(a),
+                ()->{if(save(book.replace(s,s.replace(a,null)),true))detail(book.get(s.key));}));
+        }
+        private final class Person {
+            final EditText name;
+            int role;
+            Person(LinearLayout target,java.util.List<Person> persons,AkunToko.Holder h){
+                LinearLayout box=card("Pemegang akses",null);
+                name=input6(box,"Nama panggilan",h==null?"":h.alias,0);
+                role=h==null?-1:h.role;
+                Button button=btn(box,role<0?"Pilih peran":AkunToko.ROLES[role],false,()->{});
+                final long v=epoch;
+                button.setOnClickListener(view->{if(live(v))choose("Peran yang dimiliki",AkunToko.ROLES,i->{role=i;button.setText(AkunToko.ROLES[i]);});});
+                btn(box,"Buang baris ini",false,()->{persons.remove(this);name.setText("");target.removeView(box);});
+                target.addView(box);
+            }
+        }
+        private void accountForm(AkunToko.Store s,Kanal361.Channel c,AkunToko.Account old){
+            reset();
+            btn(pageBox,"Batal",false,()->{if(old==null)detail(s);else record(s,old);});
+            pageTitle(c.title+" · "+s.name,"Catatan saja. Jangan isi sandi, OTP atau kunci akses.");
+            EditText label=input6(pageBox,"Nama pembeda akun",old==null?"":old.alias,0);
+            int[] st={old==null?0:old.status},days={old==null?7:old.days};
+            final long v=epoch;
+            Button status=btn(pageBox,"Status: "+Kanal361.STATUS[st[0]],false,()->{});
+            status.setOnClickListener(x->{if(live(v))choose("Status menurut Anda",Kanal361.STATUS,i->{st[0]=i;status.setText("Status: "+Kanal361.STATUS[i]);});});
+            Button period=btn(pageBox,"Periksa tiap "+days[0]+" hari",false,()->{});
+            period.setOnClickListener(x->{
+                if(!live(v))return;
+                String[] labels=new String[AkunToko.DAYS.length];
+                for(int i=0;i<labels.length;i++)labels[i]=AkunToko.DAYS[i]+" hari";
+                choose("Interval pemeriksaan",labels,i->{days[0]=AkunToko.DAYS[i];period.setText("Periksa tiap "+days[0]+" hari");});
+            });
+            LinearLayout area=new LinearLayout(MainActivity.this);area.setOrientation(LinearLayout.VERTICAL);pageBox.addView(area);
+            java.util.List<Person> people=new java.util.ArrayList<>();
+            if(old!=null)for(AkunToko.Holder h:old.holders)people.add(new Person(area,people,h));
+            btn(pageBox,"Tambah pemegang akses",false,()->{
+                if(people.size()>=AkunToko.MAX_PEOPLE){error("Maksimal 5 pemegang akses.");return;}
+                people.add(new Person(area,people,null));
+            });
+            btn(pageBox,"Simpan akun",true,()->{
+                java.util.List<AkunToko.Holder> who=new java.util.ArrayList<>();
+                for(Person person:people)who.add(new AkunToko.Holder(val(person.name),person.role));
+                AkunToko.Account a=AkunToko.Account.save(old,c.id,val(label),st[0],days[0],who,false,System.currentTimeMillis());
+                if(save(book.replace(s,s.replace(old,a)),false))record(book.get(s.key),book.get(s.key).account(a.key));
+            });
+            pageBox.addView(tv("Perubahan nama akun, status atau pemegang akses perlu dikonfirmasi ulang. Tidak mengubah hak akses di platform.",14,MUTED,false));
+        }
+    }
+
+
     private EditText[] dataDaftar361;
     private final String PROFIL361="Profil pendaftaran";
     private Kanal361.Channel draftKanal361;
@@ -7191,10 +7739,11 @@ public class MainActivity extends Activity {
         detail.show();
     }
     private void buildKanal361(){
-        pageTitle("Akses platform","39 panduan · 6 kelompok. Cek akun lama sebelum mendaftar. Status manual di HP, bukan koneksi API.");
+        pageTitle("Akses platform","39 panduan · 6 kelompok. Status umum dicatat manual, terpisah dari toko. Bukan koneksi API.");
         if(terkunci330()||chatSementara339){
             pageBox.addView(card("Ditahan","Gunakan chat biasa dan buka kunci terlebih dahulu."));return;
         }
+        pageBox.addView(smallBtn("Kelola akun per toko",()->showPanel(TOKO6)),new LinearLayout.LayoutParams(-1,-2));
         pageBox.addView(smallBtn("Profil pendaftaran",()->bukaProfil361(null)),new LinearLayout.LayoutParams(-1,-2));
         final String[] groups=Kanal361.GROUPS;
         pageBox.addView(smallBtn("Pilih kelompok",()->new AlertDialog.Builder(this)
@@ -7719,6 +8268,7 @@ public class MainActivity extends Activity {
     }
     private void buildLibrary(){
         pageTitle("Pusat hasil","Semua hasil Anda dalam satu tempat, dengan label kejujurannya.");
+        menuRow(PDF361,"Cari di dokumen tersimpan.",()->bukaPdf361(""));
         // Migrasi label hasil lama konservatif, disimpan balik bila berubah.
         String pustakaLama=dashPrefs().getString("pustaka","[]");
         String pustakaBaru=Logic.migrasiPustakaLabel(pustakaLama);
@@ -10454,6 +11004,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(req,res,data);
         if(res!=RESULT_OK||data==null||data.getData()==null) return;
         Uri uri=data.getData();
+        if(req==PILIH_PDF361){bukaUri361(uri);return;}
         if(req==46){
             String auditId=dashPrefs().getString("zip_audit_menunggu","");
             byte[] zip=zipMenungguSimpan;
@@ -10835,6 +11386,9 @@ public class MainActivity extends Activity {
     }
     /** Status kontekstual nyata untuk kartu profil Beranda/Profil. */
     private String statusKontekstualSaya(){
+        if(chatLocalBusy||flowChatBusy)
+            return Logic.indikatorChatQc(chatLocalBusy,flowChatBusy,
+                pendingChatGen342,chatGenId,null);
         java.util.List<String[]> indikator=indikatorSaya();
         int aktif=Logic.pekerjaanAktif328(
             loadArr("worker_manual").toString(),
@@ -11300,6 +11854,7 @@ public class MainActivity extends Activity {
     private void prepareModel() {
         if(destroyed343) return;
         try {
+            // Check before copying the asset or resolving any native method.
             String alasan=alasanResource350();
             if(!alasan.isEmpty()) throw new IllegalStateException(alasan);
             File f = modelFile();
@@ -11376,20 +11931,24 @@ public class MainActivity extends Activity {
                 sendLocal(pd,pq);
             });
             runOnUiThread(this::tryRunQueues);
-        } catch (Exception e) {
-            try{if(session!=null)session.close();}catch(Exception ignored){}
-            try{if(llm!=null)llm.close();}catch(Exception ignored){}
+        } catch (Exception | LinkageError e) {
+            try{if(session!=null)session.close();}catch(Exception | LinkageError ignored){}
+            try{if(llm!=null)llm.close();}catch(Exception | LinkageError ignored){}
             session=null; llm=null;
             modelGagal=true; modelMemuat=false;
             modelState=Logic.statusModelBerikut(modelState,"muat-gagal");
             catatPerf("Siapkan asisten",0,false,0,false,"model");
             runOnUiThread(this::gagalPending342);
             modelDetail=e.getClass().getSimpleName()+": "+e.getMessage();
-            String[] pmE=Logic.pesanErrorSederhana(modelDetail);
+            String batas=Logic.alasanMesinLokal(Build.VERSION.SDK_INT);
+            boolean tidakDidukung=!batas.isEmpty()||e instanceof LinkageError;
+            String[] pmE=tidakDidukung ? new String[]{batas.isEmpty()
+                ?"Mesin AI tidak cocok dengan perangkat ini. Perintah cepat dan Pustaka tetap tersedia."
+                :batas,"Tidak tersedia"}:Logic.pesanErrorSederhana(modelDetail);
             setStatus(pmE[0]);
             runOnUiThread(()->{ if(modelRetryBtn!=null) modelRetryBtn.setText(pmE[1]); });
             runOnUiThread(()->{ showProgress(false);
-                if(modelRetryBtn!=null) modelRetryBtn.setVisibility(View.VISIBLE);
+                if(modelRetryBtn!=null) modelRetryBtn.setVisibility(tidakDidukung?View.GONE:View.VISIBLE);
                 updateSendEnabled(); refreshFeatureStatus(); });
             for(String key:new String[]{"worker_manual","worker","room"}){
                 JSONArray a=loadArr(key); boolean ubah=false;
@@ -12020,6 +12579,12 @@ public class MainActivity extends Activity {
     /** Kirim prompt ke mode aktif; @skill dikenal diarahkan ke eksekusi skill.
      *  Lampiran teks dilampirkan (dipotong sesuai konteks). true bila tertangani. */
     private boolean dispatchPrompt(String q){
+        if(BantuTepat.accepts(q)){
+            promptUlang339="";clearAttachment();bantuTepat7(q);return true;
+        }
+        if(PustakaPdf.mentions(q)||PustakaPdf.isQuery(q)){
+            clearAttachment();bukaPdf361(q);return true;
+        }
         promptUlang339="";
         int calculator=Bisnis361.calculator(q);
         if(calculator>=0){
@@ -12030,6 +12595,14 @@ public class MainActivity extends Activity {
         int fokusBisnis=Bisnis361.mode(q);
         if(fokusBisnis>=0){
             clearAttachment();bisnisBuka361(fokusBisnis);return true;
+        }
+        if(AkunToko.command(q)){
+            clearAttachment();
+            if(chatSementara339||terkunci330()){
+                setMeta("Akun toko hanya tersedia di chat biasa setelah dibuka kuncinya.");
+                return true;
+            }
+            showPanel(TOKO6);return true;
         }
         if(Kanal361.command(q)){
             clearAttachment();showPanel(KANAL361);return true;
@@ -12196,7 +12769,9 @@ public class MainActivity extends Activity {
                 +"@chatgpt <pertanyaan> — siapkan prompt tersaring untuk "
                 +"ditempel sendiri ke ChatGPT\n"
                 +"@kerja — bantuan kerja presisi; @hitung, @margin, @faq\n"
-                +"@presisi · @affiliate — kalkulator bisnis lokal\n"
+                +"@akun — kelola akun setiap toko secara lokal\n"
+                +"@pustaka kata — cari kutipan PDF tersimpan\n"
+                    +"@presisi · @affiliate — kalkulator bisnis lokal\n"
                 +"@bisnis · @bi · @marketing · @sales — analisis angka toko lokal\n"
                 +"@platform · @registrasi — panduan akun dan izin\n"
                 +"@aset — buka panel CSV anonim dan brief marketplace lokal\n"
@@ -12241,6 +12816,8 @@ public class MainActivity extends Activity {
         clearAttachment();return true;
     }
     private String alasanResource350(){
+        String kompatibel=Logic.alasanMesinLokal(Build.VERSION.SDK_INT);
+        if(!kompatibel.isEmpty())return kompatibel;
         double[] d=bacaPerangkat340();
         File f=modelFile();
         return KeamananLokal350.alasan(d[0],d[1]>0,d[2],d[3],d[4]>0,d[5],
@@ -12320,6 +12897,8 @@ public class MainActivity extends Activity {
         String alasan=alasanResource350();
         if(!alasan.isEmpty()){
             setMeta(alasan+" Draf tidak dikirim.");
+            if(!Logic.alasanMesinLokal(Build.VERSION.SDK_INT).isEmpty())
+                Toast.makeText(this,alasan,Toast.LENGTH_LONG).show();
             return false;
         }
         promptUlang339=q;
@@ -12448,6 +13027,8 @@ public class MainActivity extends Activity {
                 String pesan=e.getMessage();
                 failure="Belum terjawab: "+(pesan!=null&&(pesan.startsWith("Pesan ")||pesan.startsWith("HP terlalu")||pesan.startsWith("Baterai ")||pesan.startsWith("RAM ")||pesan.startsWith("Butuh "))
                     ?pesan:"pesan tidak sesuai kapasitas AI lokal.");
+            }catch(LinkageError e){
+                failure="Belum terjawab: mesin AI tidak cocok dengan perangkat ini. Gunakan perintah cepat.";
             }catch(Exception e){
                 failure="Belum terjawab: mesin lokal belum dapat menyelesaikan pesan. Coba lagi.";
             }finally{
@@ -12508,6 +13089,10 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();
         resumed343=true;
+        if(pendingPdf361!=null){
+            Uri selected=pendingPdf361;pendingPdf361=null;
+            if(bolehPdf361())bukaUri361(selected);
+        }else if(pdf361!=null&&bolehPdf361())pdf361.list("");
         if(akunAda330()&&dek330!=null){
             String meta=bacaMeta330();
             if(Logic.harusKunci330(true,false,pergiMs330,
@@ -12516,6 +13101,7 @@ public class MainActivity extends Activity {
                 kunciSekarang330();
         }
         if(terkunci330()) tampilKunci330();
+        else if(TOKO6.equals(currentPanel)&&toko6==null)bukaToko6();
         tryRunQueues();
         if("Beranda".equals(currentPanel)&&mascotView!=null&&mascotView.isAttachedToWindow()) startMascot();
         if(flowOnline&&Logic.statusBasi(flowLastOnlineMs,System.currentTimeMillis(),30000)){
@@ -12526,6 +13112,9 @@ public class MainActivity extends Activity {
     }
     @Override protected void onPause(){
         resumed343=false;
+        tutupTepat7();
+        batalSiap7();
+        if(pdf361!=null)pdf361.clear();
         batalkanFlow347();if(flowChatBusy)batalChat342();
         if(marketplaceActive360())clearMarketplace360(false);
         if(input!=null&&Privasi360.privateComposer(input.getText().toString()))input.setText("");
@@ -13037,6 +13626,7 @@ public class MainActivity extends Activity {
 
     // ===== 3.0: lampiran dibaca (teks) =====
     private void handleAttachment(Uri uri){
+        if("application/pdf".equalsIgnoreCase(getContentResolver().getType(uri))){bukaUri361(uri);return;}
         String name=uri.getLastPathSegment();
         String mime=getContentResolver().getType(uri);
         try(Cursor cur=getContentResolver().query(uri,null,null,null,null)){
@@ -13046,6 +13636,7 @@ public class MainActivity extends Activity {
             }
         }catch(Exception ignored){}
         final String fname=name==null?"file":name;
+        if(fname.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")){bukaUri361(uri);return;}
         if(!Logic.isTextFile(fname,mime)){
             attachmentName=fname; attachmentText="";
             runOnUiThread(()->{
@@ -13151,14 +13742,9 @@ public class MainActivity extends Activity {
     }
     private boolean simpanMeta330(String metaJson){
         try{
-            JSONObject o=new JSONObject(metaJson);
-            for(String k:new String[]{"slot_sandi","slot_pulih"}){
-                String v=o.optString(k,"");
-                if(!v.isEmpty())
-                    o.put(k,"ks1:"+Logic.enkripsiToken(v,vaultKey()));
-            }
+            String wrapped=bungkusMeta7(metaJson);
             return getSharedPreferences("rusaai_brankas",MODE_PRIVATE)
-                .edit().putString("akun330_meta",o.toString()).commit();
+                .edit().putString("akun330_meta",wrapped).commit();
         }catch(Exception e){ return false; }
     }
     /** Peta mentah rusaai_dash (nilai String saja) untuk migrasi
@@ -13503,7 +14089,9 @@ public class MainActivity extends Activity {
     /** Kunci sekarang: simpan draf terenkripsi dulu, lalu hapus
      *  DEK dari memori dan tampilkan layar kunci. */
     private void kunciSekarang330(){
+        tutupTepat7();
         if(!akunAda330()||dek330==null) return;
+        if(pdf361!=null)pdf361.clear();pendingPdf361=null;
         batalkanFlow347();
         batalMedia343();
         if(chatSementara339) keluarChatSementara339(false);
@@ -13671,8 +14259,10 @@ public class MainActivity extends Activity {
             }));
         d.show();
     }
-    private void dialogKodePemulihan330(String kode,
-            Runnable sesudah){
+    private void dialogKodePemulihan330(String kode,Runnable sesudah){
+        dialogKodePemulihan330(kode,sesudah,false);
+    }
+    private void dialogKodePemulihan330(String kode,Runnable sesudah,boolean awal){
         LinearLayout box=new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20),dp(8),dp(20),0);
@@ -13682,30 +14272,43 @@ public class MainActivity extends Activity {
             +"kode ini bisa membuka RusaAi Anda.",16,MUTED,false));
         TextView kodeTv=tv(kode,20,TEXT,true);
         kodeTv.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
-        kodeTv.setTextIsSelectable(true);
+        kodeTv.setTextIsSelectable(!awal);
+        kodeTv.setSaveEnabled(false);
+        kodeTv.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        if(awal)kodeSementara7=kodeTv;
         kodeTv.setPadding(0,dp(16),0,dp(16));
         box.addView(kodeTv);
         CheckBox sudah=new CheckBox(this);
         sudah.setText("Sudah saya simpan di tempat aman");
+        sudah.setSaveEnabled(false);sudah.setFilterTouchesWhenObscured(true);
         sudah.setTextSize(16); sudah.setTextColor(TEXT);
         sudah.setMinHeight(dp(48));
         box.addView(sudah);
-        AlertDialog d=new AlertDialog.Builder(this)
+        ScrollView scroll7=new ScrollView(this);scroll7.addView(box);
+        AlertDialog.Builder builder7=new AlertDialog.Builder(this)
             .setTitle("Kode pemulihan Anda")
-            .setView(box).setCancelable(false)
-            .setPositiveButton("Selesai",null).create();
+            .setView(scroll7).setCancelable(false)
+            .setPositiveButton("Selesai",null);
+        final long id7=generasiSiap7;
+        if(awal)builder7.setNegativeButton("Batal",(dlg,which)->{if(generasiSiap7==id7)batalSiap7();});
+        AlertDialog d=builder7.create();
+        if(awal)dialogSiap7=d;
+        d.setOnDismissListener(dlg->kodeTv.setText(""));
         if(d.getWindow()!=null)d.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
-        d.setOnShowListener(x->{
+        d.show();
+        { // Bind before the next Looper tick.
             Button ok=d.getButton(AlertDialog.BUTTON_POSITIVE);
             ok.setEnabled(false);
+            ok.setFilterTouchesWhenObscured(true);
             sudah.setOnCheckedChangeListener(
                 (b,cek)->ok.setEnabled(cek));
             ok.setOnClickListener(v->{
+                if(!sudah.isChecked()||!d.isShowing())return;
+                ok.setEnabled(false);
                 d.dismiss();
                 if(sesudah!=null) sesudah.run();
             });
-        });
-        d.show();
+        }
     }
     private void buatKodeBaru330(boolean wajib){
         if(dek330==null) return;
@@ -13889,10 +14492,12 @@ public class MainActivity extends Activity {
                         .setTitle("Sebelum akun dibuat")
                         .setMessage(Logic.penjelasanAkun330())
                         .setPositiveButton("Saya paham, buat akun",
-                            (d,w)->prosesBuatAkun330(
-                                nama.getText().toString(),
-                                handle.getText().toString(),
-                                sandi.getText().toString()))
+                            (d,w)->{
+                                String rahasia=sandi.getText().toString();
+                                sandi.setText("");ulang.setText("");
+                                if(!resumed343||rahasia.length()<8)return;
+                                prosesBuatAkun330(nama.getText().toString(),handle.getText().toString(),rahasia);
+                            })
                         .setNegativeButton("Batal",null).show();
                 });
             buat.setBackground(round(ACCENT,Logic.RADIUS_PIL_327,0));
@@ -13988,31 +14593,117 @@ public class MainActivity extends Activity {
         c.addView(bio,biolp2);
         return c;
     }
-    private void prosesBuatAkun330(String nama,String handle,
-            String sandi){
+    // Setup is provisional until the owner has saved the recovery code.
+    // Existing-vault idle and background policies are deliberately unchanged.
+    private static final long BATAS_SIAP7=300000L;
+    private boolean dariToko7;
+    private long generasiSiap7, mulaiSiap7;
+    private boolean menyiapkan7;
+    private final java.util.concurrent.atomic.AtomicBoolean prosesKunci7=
+        new java.util.concurrent.atomic.AtomicBoolean();
+    private AlertDialog dialogSiap7;
+    private Runnable kedaluwarsa7;
+    private TextView kodeSementara7;
+    private byte[] kunciSementara7;
+    private void tutupLayarSiap7(){
+        if(kodeSementara7!=null){kodeSementara7.setText("");kodeSementara7=null;}
+        AlertDialog d=dialogSiap7;dialogSiap7=null;
+        if(d!=null&&d.isShowing())d.dismiss();
+    }
+    private void batalSiap7(){
+        if(!menyiapkan7)return;
+        menyiapkan7=false;generasiSiap7++;
+        if(kedaluwarsa7!=null)kunciHandler330.removeCallbacks(kedaluwarsa7);
+        kedaluwarsa7=null;
+        if(kunciSementara7!=null)java.util.Arrays.fill(kunciSementara7,(byte)0);
+        kunciSementara7=null;
+        tutupLayarSiap7();
+    }
+    private boolean aktifSiap7(long g){
+        return menyiapkan7&&generasiSiap7==g&&resumed343&&!destroyed343
+            &&!isFinishing()&&!isDestroyed()&&!akunAda330()&&dek330==null
+            &&android.os.SystemClock.elapsedRealtime()-mulaiSiap7<BATAS_SIAP7;
+    }
+    private void gagalSiap7(long g,String pesan){
+        if(!menyiapkan7||g!=generasiSiap7)return;
+        batalSiap7();
+        if(resumed343&&!isFinishing()&&!destroyed343) {
+            Toast.makeText(this,pesan,Toast.LENGTH_LONG).show();
+            if(akunAda330()&&dek330==null)tampilKunci330();
+        }
+    }
+    private String bungkusMeta7(String metaJson)throws Exception{
+        JSONObject o=new JSONObject(metaJson);
+        for(String k:new String[]{"slot_sandi","slot_pulih"}){
+            String v=o.optString(k,"");
+            if(!v.isEmpty())o.put(k,"ks1:"+Logic.enkripsiToken(v,vaultKey()));
+        }
+        return o.toString();
+    }
+    private void prosesBuatAkun330(String nama,String handle,String sandi){
+        if(!resumed343||destroyed343||menyiapkan7||akunAda330()||dek330!=null)return;
+        if(!prosesKunci7.compareAndSet(false,true)){
+            Toast.makeText(this,"Proses sebelumnya masih ditutup. Coba lagi sebentar.",Toast.LENGTH_LONG).show();return;
+        }
+        final boolean toko=dariToko7&&"Brankas usaha".equals(currentPanel);
+        final long g=++generasiSiap7;
+        menyiapkan7=true;mulaiSiap7=android.os.SystemClock.elapsedRealtime();
+        kedaluwarsa7=()->gagalSiap7(g,"Waktu penyiapan habis. Brankas belum dibuat. Silakan mulai lagi.");
+        kunciHandler330.postDelayed(kedaluwarsa7,BATAS_SIAP7);
+        dialogSiap7=new AlertDialog.Builder(this).setTitle("Menyiapkan brankas")
+            .setMessage("Tetap di layar ini. Brankas baru tersimpan setelah Anda menyimpan kode pemulihan dan memilih Selesai. Bila keluar sekarang, mulai lagi.")
+            .setCancelable(false).setNegativeButton("Batal",(d,w)->{if(g==generasiSiap7)batalSiap7();}).create();
+        if(dialogSiap7.getWindow()!=null)dialogSiap7.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        dialogSiap7.show();
         new Thread(()->{
             try{
-                String[] r=Logic.buatAkun330(nama,handle,sandi,
-                    System.currentTimeMillis());
-                if(!simpanMeta330(r[0]))
-                    throw new Exception("Akun gagal disimpan di "
-                        +"HP ini. Data lama tidak diubah.");
-                dek330=java.util.Base64.getDecoder().decode(r[2]);
-                int[] sapu=migrasiSapu330();
-                runOnUiThread(()->{
-                    Toast.makeText(this,"Akun lokal dibuat. "
-                        +sapu[0]+" kelompok data kini terenkripsi.",
-                        Toast.LENGTH_LONG).show();
-                    dialogKodePemulihan330(r[1],
-                        ()->refreshPanelKeepScroll(currentPanel));
-                });
+                String[] r=Logic.buatAkun330(nama,handle,sandi,System.currentTimeMillis());
+                String wrapped=bungkusMeta7(r[0]);
+                byte[] dek=java.util.Base64.getDecoder().decode(r[2]);
+                String kode=r[1];java.util.Arrays.fill(r,null);
+                runOnUiThread(()->tawarkanSiap7(g,wrapped,dek,kode,toko));
             }catch(Exception e){
-                dek330=null;
-                runOnUiThread(()->Toast.makeText(this,
-                    e.getMessage(),Toast.LENGTH_LONG).show());
-            }
-        }).start();
+                runOnUiThread(()->gagalSiap7(g,"Tidak dapat menyiapkan brankas. Periksa isian dan coba lagi."));
+            }finally{prosesKunci7.set(false);}
+        },"RusaAi-Vault-Setup").start();
     }
+    private void tawarkanSiap7(long g,String wrapped,byte[] dek,String kode,boolean toko){
+        if(!aktifSiap7(g)||dek.length!=32){
+            java.util.Arrays.fill(dek,(byte)0);
+            gagalSiap7(g,"Sesi berakhir. Brankas belum dibuat.");return;
+        }
+        tutupLayarSiap7();kunciSementara7=dek;
+        dialogKodePemulihan330(kode,()->selesaiSiap7(g,wrapped,toko),true);
+    }
+    private void selesaiSiap7(long g,String wrapped,boolean toko){
+        if(!aktifSiap7(g)||kunciSementara7==null){
+            gagalSiap7(g,"Sesi berakhir. Brankas belum dibuat.");return;
+        }
+        try{
+            JSONObject meta=new JSONObject(wrapped);
+            if(!meta.getString("slot_sandi").startsWith("ks1:")||!meta.getString("slot_pulih").startsWith("ks1:"))
+                throw new IllegalStateException();
+            SharedPreferences vault=getSharedPreferences("rusaai_brankas",MODE_PRIVATE);
+            if(vault.contains("akun330_meta")||!vault.edit().putString("akun330_meta",wrapped).commit()
+                    ||!wrapped.equals(vault.getString("akun330_meta",null)))throw new IllegalStateException();
+        }catch(Exception e){
+            gagalSiap7(g,"Penyimpanan tidak terverifikasi. Tutup dan buka lagi sebelum mencoba.");return;
+        }
+        // Only this deliberate, foreground acknowledgement starts the new session.
+        byte[] owner=kunciSementara7;kunciSementara7=null;
+        terakhirSentuh330=System.currentTimeMillis();pergiMs330=0;dek330=owner;
+        batalSiap7();
+        final String asal=currentPanel;
+        if("Brankas usaha".equals(asal))bersihIsian361(pageBox);
+        if(toko&&"Brankas usaha".equals(asal))showPanel(TOKO6);
+        else refreshPanelKeepScroll(asal);
+        Toast.makeText(this,"Brankas lokal dibuat.",Toast.LENGTH_SHORT).show();
+        // Use the same serialized activity path as an ordinary unlock to avoid
+        // a stale worker committing an old preferences snapshot over new edits.
+        int[] sapu=migrasiSapu330();
+        if(sapu[1]>0)Toast.makeText(this,"Ada data lama yang belum dapat diverifikasi.",Toast.LENGTH_LONG).show();
+    }
+
     /** Biometrik framework Android (API 28+), tanpa dependensi
      *  baru. Kelas terpisah agar API 26-27 tidak memuatnya.
      *  Kunci Keystore wajib autentikasi biometrik tiap pakai dan
@@ -14881,6 +15572,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        tutupPdf361();pendingPdf361=null;
         destroyed343=true; resumed343=false;
         if(marketplaceActive360())clearMarketplace360(true);
         batalMedia343();
@@ -14888,6 +15580,7 @@ public class MainActivity extends Activity {
         catch(Exception ignored){}
         lifecycle343.removeCallbacksAndMessages(null);
         modelIdleHandler.removeCallbacksAndMessages(null);
+        batalSiap7();
         kunciHandler330.removeCallbacksAndMessages(null);
         wizHandler.removeCallbacksAndMessages(null);
         mascotHandler.removeCallbacksAndMessages(null);
@@ -22348,6 +23041,16 @@ class Logic {
         return out;
     }
     /** Indikator sedang bekerja yang jujur dari status tugas nyata. */
+    /** The bundled MediaPipe engine imports aligned_alloc@LIBC_P. Never load it on API 26/27. */
+    static String alasanMesinLokal(int api){
+        if(api>=28)return "";
+        return "Chat AI lokal perlu Android 9 atau lebih baru. Di HP ini, gunakan @hitung, @presisi atau @pustaka.";
+    }
+    static String indikatorChatQc(boolean lokal,boolean jaringan,long menunggu,long aktif,int[] hitung){
+        if(lokal && generasiAktif342(menunggu,aktif))
+            return "● Menyiapkan asisten di HP ini. Pesan Anda menunggu.";
+        return indikatorKerja327(lokal,jaringan,hitung);
+    }
     static String indikatorKerja327(boolean chatSibuk,boolean sambunganSibuk,
             int[] hitung){
         if(chatSibuk) return "● Sedang menulis jawaban di HP ini…";
@@ -23393,8 +24096,9 @@ class Logic {
      *  notifikasi), profil_asisten (nama/handle/avatar, bukan
      *  rahasia), status server, dan metadata akun brankas. */
     static boolean kunciSensitif330(String key){
+        if("pustaka_pdf_361".equals(key))return true;
         if(key==null) return false;
-        if(key.startsWith("kanal361_")||key.equals("profil_pendaftaran361")||key.startsWith("a2a_token_")||key.startsWith("mcp334_key_")
+        if(key.equals(AkunToko.KEY)||key.startsWith("kanal361_")||key.equals("profil_pendaftaran361")||key.startsWith("a2a_token_")||key.startsWith("mcp334_key_")
                 ||key.startsWith("google334_")||key.contains("_korup_"))
             return true;
         for(String k:KUNCI_SENSITIF_330) if(k.equals(key)) return true;

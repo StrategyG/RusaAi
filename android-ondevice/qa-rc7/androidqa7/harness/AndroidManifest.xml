@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.rusaui.restartseven">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+ <application android:allowBackup="false" android:label="RC7 QA - emulator only" />
+ <instrumentation android:name="dev.rusaui.restartseven.Smoke" android:targetPackage="dev.rusaui.restartseven" android:label="RC7 QA"/>
+</manifest>

@@ -15,8 +15,8 @@ def run(serial,out):
         r=subprocess.run(adb+list(args),check=True,timeout=40,capture_output=True)
         return r.stdout if binary else r.stdout.decode("utf-8","replace")
     require(serial.startswith("emulator-") and (call("shell","getprop","ro.boot.qemu").strip()=="1" or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"Not a disposable emulator")
-    pkg=call("shell","dumpsys","package","id.rusaai.ondevice")
-    require("3.60-ondevice-core-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
+    pkg=call("shell","dumpsys","package","id.rusaai.ondevice.bisnis.rc160g")
+    require("3.61-bisnis-rc7-ui-test" in pkg and "DEBUGGABLE" in pkg,"Wrong UI app")
     out.mkdir(parents=True,exist_ok=True)
     def inspect():
         try:return m.xml_root(call("exec-out","uiautomator","dump","/dev/tty"))
@@ -67,9 +67,9 @@ def run(serial,out):
     require("id.rusaai.qc.colab" in call("shell","cmd","package","resolve-activity","--brief","-a","android.intent.action.VIEW","-d","https://colab.research.google.com/github/StrategyG/RusaAi"),"Missing offline Colab intent receiver")
     def restore_app():
         call("shell","am","force-stop","id.rusaai.qc.colab")
-        call("shell","am","start","-W","-n","id.rusaai.ondevice/.MainActivity")
-    call("shell","pm","clear","id.rusaai.ondevice")
-    call("shell","am","start","-n","id.rusaai.ondevice/.MainActivity")
+        call("shell","am","start","-W","-n","id.rusaai.ondevice.bisnis.rc160g/id.rusaai.ondevice.MainActivity")
+    call("shell","pm","clear","id.rusaai.ondevice.bisnis.rc160g")
+    call("shell","am","start","-n","id.rusaai.ondevice.bisnis.rc160g/id.rusaai.ondevice.MainActivity")
     r=wait(lambda r:node(r,"Lewati","text") is not None or node(r,"Kotak tulis pesan") is not None,"Initial UI",60)
     if node(r,"Lewati","text") is not None:tap(node(r,"Lewati","text"))
     # Offline emulator only. Exercise actual one-tap Android VIEW intent without
