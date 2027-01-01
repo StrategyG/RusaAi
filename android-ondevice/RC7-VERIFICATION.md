@@ -37,6 +37,44 @@ menggunakan dex2jar dan ASM; ada peringatan rekonstruksi frame empat kelas
 pustaka eksternal dan peringatan resource dari Robolectric. Tes komit di UI
 JVM memakai penanda slot sintetis, bukan Android Keystore.
 
+## Verifikasi APK RC7, 2 Januari 2027
+
+**12/12 skenario, 37/37 pemeriksaan dalam rangkaian Android ini lulus.**
+Ini bukan kelulusan model atau izin rilis. Aset yang diuji tidak dipublikasikan
+dalam Git. SHA-256 berkas terpasang diverifikasi sama dengan
+[manifest biner](qa-rc7/proof7/APK.sha256). Kode aplikasi:
+[6d5c62b](https://github.com/StrategyG/RusaAi/commit/6d5c62bf77397e17c1f243ddee2c713378c9b065).
+
+Lingkungan: Android 11 virtual, x86_64 melalui penerjemah ARM64
+`libndk_translation.so`, mode pesawat dan tanpa jaringan bawaan pada
+awal dan akhir setiap kelompok. Emulator sempat mengalami masalah System UI
+sebelum aplikasi dimulai; layanan emulator dipulihkan dan kondisi perangkat
+diperiksa ulang. Jangan gunakan waktu emulator sebagai tolok ukur HP.
+Seluruh data akun adalah contoh sintetis.
+
+| Tahap | Pemeriksaan lulus |
+| --- | ---: |
+| `wizard` | 1 |
+| `check` | 1 |
+| `setup` | 2 |
+| `pair` | 11 |
+| `unlock` | 2 |
+| `reopen` | 3 |
+| `draft` | 1 |
+| `return` | 2 |
+| `edit` | 2 |
+| `drive` | 4 |
+| `margin` | 3 |
+| `precise` | 5 |
+
+Penyiapan kembali langsung ke **Tambah toko**, dan tahap `pair` mencetak
+label yang benar. Aplikasi dihentikan penuh dan dijalankan lagi. Layar
+kunci muncul sebelum isi buku, status dan peran dua toko tidak tercampur
+setelah masuk, draf yang belum disimpan tidak diterapkan, dan perubahan
+peran memerlukan pemeriksaan ulang. Uji Drive hanya memeriksa pratinjau
+tautan buatan, bukan pembacaan Drive online. Tidak ada tes yang menulis
+ke akun eksternal. `precise` menguji aturan `@tepat`, bukan inferensi Qwen.
+
 ## Ulangi
 
 Dari `android-ondevice/` dengan JDK 21, Gradle 8.9, Android SDK 35 dan Python:
@@ -90,4 +128,3 @@ Pengujian opsional biner yang dipatok dari direktori `qa-rc7/`:
 **Sebelum rilis:** verifikasi pada HP ARM64 fisik, uji Qwen langsung di
 perangkat, stabilitas minimal dua jam, penerimaan pemilik dan jalur
 pembaruan yang ditandatangani dengan benar. CI hijau bukan sertifikasi rilis.
-
