@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "android_source": "https://github.com/StrategyG/RusaAi/tree/7878bef472bdf76179c03a29875106dde2520f14/android-ondevice",
+  "version": "3.61-bisnis-rc9.1",
+  "status": "test-assets-only",
+  "apk": false,
+  "generative": {
+    "name": "Qwen2.5-0.5B-Instruct",
+    "source": "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/49bfd323c25c9dae2118906e1f3ffd16e0729b13/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
+    "sha256": "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2",
+    "bytes": 546660344,
+    "file": "qwen25-05b-q8.task",
+    "android_asset": "android-ondevice/app/src/main/assets/qwen25-05b-q8.task",
+    "format": "LiteRT Q8 multi-prefill EKV1280",
+    "license": "Apache-2.0",
+    "license_file": "QWEN-LICENSE.txt",
+    "attribution": "Copyright 2024 Alibaba Cloud; LiteRT conversion: litert-community",
+    "rusaai_fine_tuned": false
+  },
+  "menu_router": {
+    "name": "RusaAi Router8",
+    "source": "https://github.com/StrategyG/RusaAi/blob/7878bef472bdf76179c03a29875106dde2520f14/android-ondevice/app/src/main/java/id/rusaai/ondevice/Bobot8.java",
+    "sha256": "5d3de5b813095768e6b4116f2843f61628eb0949f667c4fe3ddcaa2ffca626c8",
+    "file": "rusaai-router8.bin.gz",
+    "bytes": 79426,
+    "license": "Apache-2.0",
+    "license_file": "RUSAAI-LICENSE.txt",
+    "entries": 4998,
+    "format": "gzip; Java DataInputStream: int magic 0x52534138, int count, count x (readUTF feature, 7 floats: idf + 6 weights)",
+    "labels": [
+      "akun",
+      "pustaka",
+      "hitung",
+      "presisi",
+      "platform",
+      "tinjau"
+    ],
+    "android_asset": null,
+    "usage": "Already compiled from Bobot8.java. Do not place this export in app assets."
+  }
+}
