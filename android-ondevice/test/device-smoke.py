@@ -71,14 +71,14 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         p=subprocess.run(adb+list(args),check=True,timeout=timeout,capture_output=True)
         return p.stdout if binary else p.stdout.decode("utf-8","replace")
     require(call("get-state").strip()=="device","ADB device is not ready or authorized")
-    pkg=call("shell","dumpsys","package","id.rusaai.ondevice.bisnis.rc160g")
-    require(re.search(r"\bversionCode=83\b",pkg) is not None,"Pilot versionCode 83 not installed")
+    pkg=call("shell","dumpsys","package","id.rusaai.ondevice.bisnis.rc160i1")
+    require(re.search(r"\bversionCode=85\b",pkg) is not None,"Pilot versionCode 85 not installed")
     require("DEBUGGABLE" in pkg,"Refusing a non-debug installation")
     abi=call("shell","getprop","ro.product.cpu.abilist").strip()
     if ui_emulator:
         require("x86_64" in abi and (call("shell","getprop","ro.boot.qemu").strip()=="1"
             or call("shell","getprop","ro.kernel.qemu").strip()=="1"),"UI-only test requires emulator x86_64")
-        require("3.61-bisnis-rc7-ui-test" in pkg,"Refusing non-UI-only build")
+        require("3.61-bisnis-rc9.1-ui-test" in pkg,"Refusing non-UI-only build")
     else:
         require("arm64-v8a" in abi and "-ui-test" not in pkg,"Production candidate requires ARM64")
     density_out=call("shell","wm","density")
@@ -116,7 +116,7 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         (out/name).write_bytes(data)
         return data
     out.mkdir(parents=True,exist_ok=True)
-    call("shell","am","start","-n","id.rusaai.ondevice.bisnis.rc160g/id.rusaai.ondevice.MainActivity")
+    call("shell","am","start","-n","id.rusaai.ondevice.bisnis.rc160i1/id.rusaai.ondevice.MainActivity")
     if ui_emulator:
         # The fresh install wizard must not obstruct normal chat.
         time.sleep(2.5)
@@ -237,8 +237,8 @@ def run(serial, out, ui_emulator=False, feature_smoke=False):
         tap(node(rr,"Tandai selesai",by="text"))
         approval_or("Buka kembali")
         print("FEATURE PASS: task completed in UI")
-        call("shell","am","force-stop","id.rusaai.ondevice.bisnis.rc160g")
-        call("shell","am","start","-n","id.rusaai.ondevice.bisnis.rc160g/id.rusaai.ondevice.MainActivity")
+        call("shell","am","force-stop","id.rusaai.ondevice.bisnis.rc160i1")
+        call("shell","am","start","-n","id.rusaai.ondevice.bisnis.rc160i1/id.rusaai.ondevice.MainActivity")
         press("Buka Aktivitas")
         press("Buka Tindak lanjut saya")
         rr=wait_for(lambda r:has(r,marker) and node(r,"Buka kembali",by="text") is not None,"Completed task lost after process restart")

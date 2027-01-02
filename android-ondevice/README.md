@@ -1,5 +1,8 @@
 # RusaAi On-Device (AI lokal di chipset HP)
 
+> **Cabang uji 3.61 Bisnis RC9.1** · [Perubahan, uji ulang dan batas rilis](RC9.1-VERIFICATION.md).
+> Paket terpisah; bukan pembaruan aplikasi utama. Model tidak disimpan di Git.
+
 APK Android arm64 yang menjalankan model bahasa kecil sepenuhnya di HP:
 Qwen2.5-0.5B-Instruct q8 (`.task`, 546.660.344 byte, lisensi Apache-2.0)
 lewat MediaPipe LLM Inference 0.10.29. Tanpa server, tanpa API key.

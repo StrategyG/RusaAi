@@ -27,7 +27,7 @@ fi
   app/src/main/java/id/rusaai/ondevice/Pola355.java test/Pola355Test.java \
   app/src/main/java/id/rusaai/ondevice/Adaptif356.java test/Adaptif356Test.java \
   app/src/main/java/id/rusaai/ondevice/Marketplace359.java app/src/main/java/id/rusaai/ondevice/OutboundGuard359.java test/Marketplace359Test.java \
-  app/src/main/java/id/rusaai/ondevice/BantuTepat.java app/src/main/java/id/rusaai/ondevice/Privasi360.java test/BantuTepatTest.java test/Privasi360Test.java \
+  app/src/main/java/id/rusaai/ondevice/Router8.java app/src/main/java/id/rusaai/ondevice/Bobot8.java app/src/main/java/id/rusaai/ondevice/BantuTepat.java app/src/main/java/id/rusaai/ondevice/Privasi360.java test/BantuTepatTest.java test/Tepat9RegressionTest.java test/Privasi360Test.java \
   app/src/main/java/id/rusaai/ondevice/RumusBisnis.java app/src/main/java/id/rusaai/ondevice/UsulRumus.java test/RumusBisnisTest.java test/BatasBisnisTest.java \
   app/src/main/java/id/rusaai/ondevice/Bisnis361.java app/src/main/java/id/rusaai/ondevice/Kanal361.java app/src/main/java/id/rusaai/ondevice/Profil361.java app/src/main/java/id/rusaai/ondevice/AkunToko.java test/Bisnis361Test.java test/AkunTokoTest.java \
   test/LogicTest.java test/StatistikPemakaianTest.java test/TindakLanjut346Test.java test/FlowTransport347Test.java test/ReleaseAssetsTest.java test/FullRagReleaseAssetsTest.java
@@ -54,6 +54,7 @@ else
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.Marketplace359Test
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.Privasi360Test
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.BantuTepatTest
+  "$JAVA" -cp "$OUT" id.rusaai.ondevice.Tepat9RegressionTest
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.Bisnis361Test
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.AkunTokoTest
   "$JAVA" -cp "$OUT" id.rusaai.ondevice.RumusBisnisTest

@@ -7150,7 +7150,7 @@ public class MainActivity extends Activity {
         menuRow("Riset pantauan","Pantau alamat halaman atau teks pilihan Anda sendiri; hanya perubahan yang dilaporkan.",()->showPanel("Riset"));
         bagianJudul("Usaha & jadwal");
         menuRow("Analisis bisnis","Omzet, biaya iklan dan konversi penjualan.",()->bisnisBuka361(0));
-        menuRow("Bantuan presisi","@tepat · ambil nilai, cek isian, dan buat draf lokal.",()->bantuTepat7("@tepat"));
+        menuRow("Bantuan presisi","@tepat · tulis kebutuhan, cek data atau buat draf lokal.",()->bantuTepat7("@tepat"));
         menuRow(TOKO6,"Toko, pemegang akses dan jadwal periksa di HP.",()->showPanel(TOKO6));
         menuRow("Akses platform","Panduan pendaftaran dan status akun manual.",()->showPanel(KANAL361));
         menuRow("Aset marketplace","Pilot satu alur: simulasi kontribusi, prioritas aset, brief anonim lokal.",()->showPanel("Aset marketplace"));
@@ -7332,7 +7332,7 @@ public class MainActivity extends Activity {
         if(!resumed343||destroyed343||terkunci330()||isFinishing()||isDestroyed())return;
         tutupTepat7();
         BantuTepat.Result result=BantuTepat.answer(q);
-        TextView t=tv(result.text+"\n\nAturan lokal · tidak membuka brankas atau mengirim data.",16,TEXT,false);
+        TextView t=tv(result.text+"\n\nDi HP ini · tidak membuka brankas atau mengirim data.",16,TEXT,false);
         t.setSaveEnabled(false);t.setPadding(dp(24),dp(16),dp(24),dp(10));
         t.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         ScrollView scroll=new ScrollView(this);scroll.addView(t);

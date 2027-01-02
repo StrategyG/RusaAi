@@ -78,10 +78,10 @@ check(len(intents)==2 and all(i.get(ns+"targetPackage")==trial_pkg and i.get(ns+
 app_xml=ET.parse(P/"app/src/main/AndroidManifest.xml").getroot()
 check(app_xml.find(".//provider").get(ns+"authorities")=="${applicationId}.paket" and app_xml.find(".//data").get(ns+"scheme")=="${applicationId}","package-bound provider and callback")
 check(all(t in gradle for t in (
-    'applicationId = "id.rusaai.ondevice.bisnis.rc160g"',
-    'versionCode = 83', 'versionName = "3.61-bisnis-rc7"',
-    'output.versionCode.set(83)', 'output.versionName.set("3.61-bisnis-rc7")')),
-    'version gate: RC7 isolated app, default and release both 83')
+    'applicationId = "id.rusaai.ondevice.bisnis.rc160i1"',
+    'versionCode = 85', 'versionName = "3.61-bisnis-rc9.1"',
+    'output.versionCode.set(85)', 'output.versionName.set("3.61-bisnis-rc9.1")')),
+    'version gate: RC9.1 isolated app, default and release both 85')
 check('input.setHorizontallyScrolling(false)' in src,'multiline input wraps')
 check('mode.setMinimumHeight(dp(48)); mode.setMinimumWidth(dp(48))' in src and
       'headerRow.addView(mode,new LinearLayout.LayoutParams(dp(84),dp(48)))' in src,
