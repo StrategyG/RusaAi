@@ -1,0 +1,113 @@
+name: Publish pinned Android RC9.1 model assets once
+on:
+  push:
+    branches: ['dot/model-assets-rc91']
+permissions: {}
+jobs:
+  publish:
+    # Only the first creation of this dedicated ref, never subsequent pushes or PRs.
+    if: github.repository == 'StrategyG/RusaAi' && github.event.created && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch immutable public files and enforce pinned bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          get() {
+            curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 2 --max-time 300 --max-filesize "$2" --output "$1" "$4"
+            test "$(stat -c %s "$1")" = "$2"
+            printf '%s  %s\n' "$3" "$1" | sha256sum --check --strict -
+          }
+          get Bobot8.java 106212 35757a5e54c5a3e5bbe34ada1b3ad8f021f186c7a63ad901c2ec7b2503bfd962 'https://raw.githubusercontent.com/StrategyG/RusaAi/7878bef472bdf76179c03a29875106dde2520f14/android-ondevice/app/src/main/java/id/rusaai/ondevice/Bobot8.java'
+          get NOTICE.txt 478 566030bf7092653f74cbd9b60e710918660eea4523efd9616c49967cece4f47b 'https://raw.githubusercontent.com/StrategyG/RusaAi/7878bef472bdf76179c03a29875106dde2520f14/NOTICE'
+          get RUSAAI-LICENSE.txt 11363 7bb8a7e1e40f6bd0681b73eaf77b1920c661fb837819e3d524e4f416a007fd2e 'https://raw.githubusercontent.com/StrategyG/RusaAi/7878bef472bdf76179c03a29875106dde2520f14/LICENSE'
+          get QWEN-LICENSE.txt 11343 832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/LICENSE'
+          get qwen25-05b-q8.task 546660344 e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2 'https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/49bfd323c25c9dae2118906e1f3ffd16e0729b13/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task'
+      - name: Export the compiled-in menu weights and verify the complete asset set
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          from pathlib import Path
+          import base64, gzip, hashlib, re, struct
+          model = Path('Bobot8.java').read_text(encoding='utf-8')
+          data = base64.b64decode(''.join(re.findall(r'"([A-Za-z0-9+/=]+)"', model)), validate=True)
+          if len(data) != 79426 or hashlib.sha256(data).hexdigest() != '5d3de5b813095768e6b4116f2843f61628eb0949f667c4fe3ddcaa2ffca626c8':
+              raise SystemExit("unexpected router data")
+          if struct.unpack('>II', gzip.decompress(data)[:8]) != (0x52534138, 4998):
+              raise SystemExit("unexpected header")
+          Path("rusaai-router8.bin.gz").write_bytes(data)
+          PY
+          cat > model-manifest.json <<'JSON'
+          {
+            "schema": 1,
+            "android_source": "https://github.com/StrategyG/RusaAi/tree/7878bef472bdf76179c03a29875106dde2520f14/android-ondevice",
+            "version": "3.61-bisnis-rc9.1",
+            "status": "test-assets-only",
+            "apk": false,
+            "generative": {
+              "name": "Qwen2.5-0.5B-Instruct",
+              "source": "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/49bfd323c25c9dae2118906e1f3ffd16e0729b13/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
+              "sha256": "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2",
+              "bytes": 546660344,
+              "file": "qwen25-05b-q8.task",
+              "android_asset": "android-ondevice/app/src/main/assets/qwen25-05b-q8.task",
+              "format": "LiteRT Q8 multi-prefill EKV1280",
+              "license": "Apache-2.0",
+              "license_file": "QWEN-LICENSE.txt",
+              "attribution": "Copyright 2024 Alibaba Cloud; LiteRT conversion: litert-community",
+              "rusaai_fine_tuned": false
+            },
+            "menu_router": {
+              "name": "RusaAi Router8",
+              "source": "https://github.com/StrategyG/RusaAi/blob/7878bef472bdf76179c03a29875106dde2520f14/android-ondevice/app/src/main/java/id/rusaai/ondevice/Bobot8.java",
+              "sha256": "5d3de5b813095768e6b4116f2843f61628eb0949f667c4fe3ddcaa2ffca626c8",
+              "file": "rusaai-router8.bin.gz",
+              "bytes": 79426,
+              "license": "Apache-2.0",
+              "license_file": "RUSAAI-LICENSE.txt",
+              "entries": 4998,
+              "format": "gzip; Java DataInputStream: int magic 0x52534138, int count, count x (readUTF feature, 7 floats: idf + 6 weights)",
+              "labels": [
+                "akun",
+                "pustaka",
+                "hitung",
+                "presisi",
+                "platform",
+                "tinjau"
+              ],
+              "android_asset": null,
+              "usage": "Already compiled from Bobot8.java. Do not place this export in app assets."
+            }
+          }
+          JSON
+          cat > notes.md <<'NOTES'
+          **Aset model Android untuk [RusaAi Bisnis 3.61 RC9.1](https://github.com/StrategyG/RusaAi/tree/7878bef472bdf76179c03a29875106dde2520f14/android-ondevice), bukan APK atau rilis produksi.**
+
+          - **qwen25-05b-q8.task**: model generatif [Qwen2.5-0.5B-Instruct Q8](https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/tree/49bfd323c25c9dae2118906e1f3ffd16e0729b13) dari litert-community (Copyright 2024 Alibaba Cloud). Disalin tanpa perubahan isi, nama file disesuaikan. Bukan hasil fine-tuning RusaAi.
+          - **rusaai-router8.bin.gz**: ekspor bobot pengklasifikasi menu lokal RusaAi untuk `@tepat`. Ini bukan model percakapan. Sudah tertanam di [Bobot8.java](https://github.com/StrategyG/RusaAi/blob/7878bef472bdf76179c03a29875106dde2520f14/android-ondevice/app/src/main/java/id/rusaai/ondevice/Bobot8.java); jangan tambahkan ke folder assets.
+          - Lisensi Apache-2.0, atribusi, sumber, dan nilai SHA-256 terlampir.
+
+          Untuk membangun dari kode, periksa berkas unduhan dengan `sha256sum -c SHA256SUMS` di folder berisi seluruh aset. Hanya salin **qwen25-05b-q8.task** ke `android-ondevice/app/src/main/assets/`, lalu dari akar repositori jalankan `bash android-ondevice/test/run-jvm.sh --verify-assets`.
+
+          SHA-256 Qwen: `e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2`. Tidak ada kunci penandatanganan, data akun, atau percakapan pengguna dalam aset ini.
+          NOTES
+          sha256sum qwen25-05b-q8.task rusaai-router8.bin.gz model-manifest.json QWEN-LICENSE.txt RUSAAI-LICENSE.txt NOTICE.txt > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          echo '5b79a41b81de0be5e4d564a72608a339fe426e4565046f8e199fb2b181d17ee3  SHA256SUMS' | sha256sum --check --strict -
+          echo 'fa277bb4716246e796876150306b3cd5691c61423530a19bed2005aaf9e5150a  notes.md' | sha256sum --check --strict -
+      - name: Create model-only prerelease without replacing existing assets or Latest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create 'model-rc91-q8-r1' --repo StrategyG/RusaAi \
+            --target '7878bef472bdf76179c03a29875106dde2520f14' --prerelease --latest=false \
+            --title 'RusaAi RC9.1 · Qwen2.5-0.5B Q8 + Router8 (aset model, bukan APK)' \
+            --notes-file notes.md \
+            qwen25-05b-q8.task rusaai-router8.bin.gz model-manifest.json \
+            QWEN-LICENSE.txt RUSAAI-LICENSE.txt NOTICE.txt SHA256SUMS
