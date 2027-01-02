@@ -269,7 +269,12 @@ class Tests(unittest.TestCase):
         self.approve()
         self.c.tick()
         with self.c.tx() as db:
-            self.assertNotIn(marker, str(list(db.iterdump())))
+            tables = [r["name"] for r in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")]
+            dump = []
+            for t in tables:
+                dump.extend(dict(r) for r in db.execute(f'SELECT * FROM "{t}"'))
+            self.assertNotIn(marker, str(dump))
 
     def test_C26(self):
         self.s.fault = "quota"
