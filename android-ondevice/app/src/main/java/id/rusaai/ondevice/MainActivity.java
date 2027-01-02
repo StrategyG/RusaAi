@@ -77,8 +77,7 @@ import java.util.concurrent.Executors;
  *  mengikat cell Colab. Satu perangkat terikat, tanpa login apa pun.
  *  Status selalu jujur: tidak ada klaim terhubung sebelum respons server membuktikan. */
 public class MainActivity extends Activity {
-    private static final String MODEL_URL =
-        "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task";
+    private static final String MODEL_URL = ModelUnduh.URL_MODEL;
     private static final String MODEL_SHA256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2";
     private static final long MODEL_SIZE = 546660344L;
     // Token desain 3.27: satu aksen + netral, sama persis dengan
@@ -11866,9 +11865,17 @@ public class MainActivity extends Activity {
                     salinAssetModel(f);
                     dariAsset=true;
                 }catch(Exception assetErr){
-                    // No silent network fallback: external transfer/download must be
-                    // a separate explicit action. Production builds verify bundled model.
-                    throw new IllegalStateException("Model terbundel tidak tersedia atau rusak; gunakan APK dengan model terverifikasi.",assetErr);
+                    // Perintah user 2 Jan 2027: APK tanpa model terbundel;
+                    // model otomatis terdownload dari sumber pinned resmi
+                    // (GitHub Release model-rc91-q8-r1, SHA-256 terverifikasi
+                    // di ModelUnduh) saat app dijalankan.
+                    setStatus("Mengunduh model AI otomatis\u2026 0% dari 547 MB (disarankan Wi-Fi)");
+                    ModelUnduh.unduh(getFilesDir(), (pct, done) -> {
+                        updateProgress(pct);
+                        setStatus("Mengunduh model AI otomatis\u2026 " + pct
+                            + "% dari 547 MB (disarankan Wi-Fi)");
+                    });
+                    modelDetail="model terunduh otomatis dan terverifikasi SHA-256";
                 }
                 if(dariAsset) modelDetail="model terbundel tersalin dari APK";
             }

@@ -18,7 +18,7 @@ android {
         targetSdk = 35
         versionCode = 85
         versionName = "3.61-bisnis-rc9.1"
-        manifestPlaceholders["appLabel"] = "RusaAi Bisnis RC9.1"
+        manifestPlaceholders["appLabel"] = "RusaAi UI Baru"
         if (trial != null) {
             applicationId = "id.rusaai.ondevice.trial361"
             versionCode = if (trial == "seed") 75 else 76

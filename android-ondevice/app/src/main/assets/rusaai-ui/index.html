@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RusaAi — Personal AI Assistant</title>
+<meta name="description" content="RusaAi: manajemen akun terhubung ke platform memakai MCP universal, merancang project dari plugin menjadi template sesuai kebutuhan user.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v4M17 3v4M7 7c0 2 2 3 5 3s5-1 5-3"/><path d="M5 10c-1 4 1 10 7 10s8-6 7-10"/><circle cx="9.5" cy="14" r="0.6" fill="currentColor"/><circle cx="14.5" cy="14" r="0.6" fill="currentColor"/><path d="M10.5 17.5c.8.7 2.2.7 3 0"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">RusaAi</div>
+        <div class="brand-sub">Personal AI Assistant</div>
+      </div>
+    </div>
+    <button class="icon-btn" id="bellBtn" type="button" aria-label="Status koneksi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>
+      <span class="bell-dot" id="bellDot" hidden></span>
+    </button>
+  </header>
+
+  <main class="main">
+    <!-- CHAT -->
+    <section class="tab-panel" id="panel-chat" aria-label="Chat">
+      <h1 class="greeting">Halo, ada yang bisa dibantu?</h1>
+      <p class="greeting-sub">Mulai pekerjaan Anda bersama RusaAi.</p>
+
+      <div class="card start-card">
+        <div class="card-label">MULAI DARI SINI</div>
+        <div class="quick-grid" id="quickGrid"></div>
+      </div>
+
+      <div class="chat-log" id="chatLog" aria-live="polite"></div>
+    </section>
+
+    <!-- PROJECT -->
+    <section class="tab-panel" id="panel-project" aria-label="Project" hidden>
+      <h1 class="page-title">Project</h1>
+      <p class="page-sub">Rancang template dari plugin, lalu jalankan project-nya dengan checklist.</p>
+
+      <div class="card">
+        <div class="card-label">TEMPLATE PROJECT</div>
+        <div id="templateList" class="stack"></div>
+        <button class="btn btn-ghost btn-block" id="newTemplateBtn" type="button">+ Buat template baru</button>
+      </div>
+
+      <div class="card">
+        <div class="card-label">PROJECT BERJALAN</div>
+        <div id="projectList" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- CLOUD -->
+    <section class="tab-panel" id="panel-cloud" aria-label="Cloud" hidden>
+      <h1 class="page-title">Cloud</h1>
+      <p class="page-sub">Manajemen akun platform dan katalog plugin MCP universal. Plugin nonaktif secara bawaan dan hanya aktif atas izin Anda.</p>
+
+      <div class="card">
+        <div class="card-label">AKUN PLATFORM</div>
+        <div id="accountList" class="stack"></div>
+        <button class="btn btn-ghost btn-block" id="newAccountBtn" type="button">+ Tambah akun</button>
+      </div>
+
+      <div class="card">
+        <div class="card-label">PLUGIN MCP UNIVERSAL</div>
+        <div id="pluginList" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- SETELAN -->
+    <section class="tab-panel" id="panel-setelan" aria-label="Setelan" hidden>
+      <h1 class="page-title">Setelan</h1>
+      <p class="page-sub">Preferensi tampilan dan ringkasan koneksi.</p>
+
+      <div class="card stack">
+        <label class="row-between">
+          <span><strong>Mode gelap</strong><br><small class="muted">Tampilan gelap yang nyaman di mata.</small></span>
+          <input type="checkbox" class="switch" id="darkToggle">
+        </label>
+        <label class="row-between">
+          <span><strong>Notifikasi status</strong><br><small class="muted">Titik penanda pada lonceng bila ada akun/plugin belum terhubung.</small></span>
+          <input type="checkbox" class="switch" id="notifToggle">
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-label">RINGKASAN KONEKSI</div>
+        <div id="connectionSummary" class="stack"></div>
+        <p class="muted small">Status jujur: RusaAi UI ini papan kendali dan perancang. Akun dan plugin belum terhubung ke platform nyata sampai koneksi OAuth per platform dibuat atas izin Anda.</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Composer hanya di tab Chat -->
+  <div class="composer" id="composer">
+    <div class="composer-box">
+      <textarea id="promptInput" rows="1" placeholder="Tulis pesan untuk RusaAi..." aria-label="Tulis pesan untuk RusaAi"></textarea>
+      <div class="composer-row">
+        <button class="chip-btn" id="attachBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+          Lampiran
+        </button>
+        <input type="file" id="attachInput" hidden multiple>
+        <div class="composer-actions">
+          <button class="icon-btn" id="micBtn" type="button" aria-label="Mikrofon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+          </button>
+          <button class="send-btn" id="sendBtn" type="button" aria-label="Kirim">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="attach-list" id="attachList"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Navigasi utama">
+    <button type="button" class="nav-item is-active" data-tab="chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+      <span>Chat</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="project">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span>Project</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="cloud">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .4-8.98A6 6 0 0 0 6.2 11.6 4 4 0 0 0 7 19z"/></svg>
+      <span>Cloud</span>
+    </button>
+    <button type="button" class="nav-item" data-tab="setelan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z"/></svg>
+      <span>Setelan</span>
+    </button>
+  </nav>
+</div>
+
+<dialog id="formDialog">
+  <form method="dialog" id="formDialogForm">
+    <h2 id="formDialogTitle"></h2>
+    <div id="formDialogBody" class="stack"></div>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" value="cancel" formnovalidate type="submit">Batal</button>
+      <button class="btn btn-primary" id="formDialogSubmit" value="ok" type="submit">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
