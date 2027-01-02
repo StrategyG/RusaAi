@@ -30,8 +30,8 @@ android {
         if (splitModel) {
             applicationId = "id.rusaai.ondevice.modeltrial01"
             manifestPlaceholders["appLabel"] = "RusaAi Utama Uji"
-            versionCode = 86
-            versionName = "3.61-model-trial.1"
+            versionCode = 87
+            versionName = "3.61-model-trial.2"
         }
         ndk { abiFilters += if (uiEmulator) "x86_64" else "arm64-v8a" }
     }

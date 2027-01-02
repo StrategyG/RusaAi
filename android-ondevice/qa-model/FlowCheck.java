@@ -57,8 +57,13 @@ public class FlowCheck extends Instrumentation {
                 .setClassName(pkg,"id.rusaai.ondevice.UiBaruActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             progress("launcher");
             runOnMainSync(()->web=(WebView)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0));
+            if(a.getSharedPreferences("rusa_model_policy_v1",0).contains("wifi")){
+                if(a.getSharedPreferences("rusa_model_policy_v1",0).getBoolean("wifi",false))
+                    throw new Exception("Use clean or previous opt-out test device only");
+                click("Kelola model");
+            }
             skip();
-            until("document.getElementById('localStatus').textContent.includes('opsional')","UI tanpa model");
+            until("!!document.getElementById('localStatus') && document.getElementById('localStatus').textContent.includes('opsional')","UI tanpa model");
             click("Kelola model");
             skip();
             state="wifi off";

@@ -33,8 +33,8 @@ public class UiBaruActivity extends Activity {
             "Model terverifikasi. Muat saat digunakan.":("gagal".equals(ModelUnduh.status())?
             "Unduh gagal. Buka Kelola model untuk coba lagi.":"Perintah cepat dan Pustaka"))):!available()?"Perintah cepat dan Pustaka":
             LocalEngine.file(this)==null?"Model opsional · Perintah cepat tetap tersedia":"Berkas model terverifikasi · Muat saat digunakan";
-        web.evaluateJavascript("document.getElementById('localStatus').textContent="+
-            org.json.JSONObject.quote(label)+";document.getElementById('modelSettings').hidden="+(Build.VERSION.SDK_INT<28)+";",null);
+        web.evaluateJavascript("if(document.getElementById('localStatus'))document.getElementById('localStatus').textContent="+
+            org.json.JSONObject.quote(label)+";if(document.getElementById('modelSettings'))document.getElementById('modelSettings').hidden="+(Build.VERSION.SDK_INT<28)+";",null);
     }
     public class Bridge {
         @JavascriptInterface public void openMain(){

@@ -12,7 +12,7 @@ with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(sys.argv[1]) as z, sy
         issues=[]
         p.on('pageerror',lambda e:issues.append(str(e)))
         p.on('request',lambda r:issues.append(r.url) if r.url.startswith('http') else None)
-        p.add_init_script("window.calls=[]; window.AndroidBridge={manage(){calls.push('manage')},openMain(){calls.push('openMain')}}")
+        p.add_init_script("window.structuredClone=undefined; String.prototype.replaceAll=undefined; Array.prototype.at=undefined;window.calls=[]; window.AndroidBridge={manage(){calls.push('manage')},openMain(){calls.push('openMain')}}")
         p.goto((Path(tmp)/'index.html').as_uri())
         p.evaluate("document.getElementById('modelSettings').hidden=false")
         assert p.locator('#quickGrid button').count()>0
@@ -24,6 +24,6 @@ with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(sys.argv[1]) as z, sy
             p.locator('#panel-'+t).wait_for(state="visible")
             assert p.evaluate("document.documentElement.scrollWidth<=window.innerWidth"),(w,h,t)
         assert not issues,issues
-        print("PASS embedded HTML",w,h,"tabs, bridge dispatch (stub), no overflow or outbound requests")
+        print("PASS legacy-API simulation embedded HTML",w,h,"tabs, bridge dispatch (stub), no overflow or outbound requests")
         p.close()
     b.close()

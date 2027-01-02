@@ -70,9 +70,9 @@ let attachments = [];
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return Object.assign(structuredClone(DEFAULT_STATE), JSON.parse(raw));
+    if (raw) return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
   } catch (e) { /* abaikan, pakai katalog awal */ }
-  return structuredClone(DEFAULT_STATE);
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
 }
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* penyimpanan penuh/diblokir */ }
