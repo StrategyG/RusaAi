@@ -254,3 +254,12 @@ dialog h2 { margin: 0 0 16px; font-size: 20px; }
   .app { padding: 0 14px; }
   .quick-btn { min-height: 84px; padding: 14px; }
 }
+
+[hidden] {display:none !important}
+.card, .quick-btn, .row-between > * {min-width:0;overflow-wrap:anywhere}
+.quick-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:380px) {
+  .quick-btn {padding:10px;font-size:14px}
+  .row-between {flex-wrap:wrap}
+  .btn {max-width:100%;white-space:normal}
+}

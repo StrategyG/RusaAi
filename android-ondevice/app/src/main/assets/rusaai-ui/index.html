@@ -29,8 +29,15 @@
     <!-- CHAT -->
     <section class="tab-panel" id="panel-chat" aria-label="Chat">
       <h1 class="greeting">Halo, ada yang bisa dibantu?</h1>
-      <p class="greeting-sub">Mulai pekerjaan Anda bersama RusaAi.</p>
+      <p class="greeting-sub">Rancang pekerjaan di sini. Untuk bertanya ke AI lokal, buka Chat Model.</p>
 
+      <div class="card" id="nativeTools" hidden>
+        <p class="card-label" id="localStatus" aria-live="polite">Perintah cepat dan Pustaka</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn btn-primary" id="chatModel">Chat Model</button>
+          <button type="button" class="btn" id="modelSettings" hidden>Kelola model</button>
+        </div>
+      </div>
       <div class="card start-card">
         <div class="card-label">MULAI DARI SINI</div>
         <div class="quick-grid" id="quickGrid"></div>
@@ -100,7 +107,7 @@
   <!-- Composer hanya di tab Chat -->
   <div class="composer" id="composer">
     <div class="composer-box">
-      <textarea id="promptInput" rows="1" placeholder="Tulis pesan untuk RusaAi..." aria-label="Tulis pesan untuk RusaAi"></textarea>
+      <textarea id="promptInput" rows="1" placeholder="Catat rencana kerja..." aria-label="Tulis pesan untuk RusaAi"></textarea>
       <div class="composer-row">
         <button class="chip-btn" id="attachBtn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
@@ -151,6 +158,13 @@
   </form>
 </dialog>
 
+<script>
+if(window.AndroidBridge){
+  document.getElementById('nativeTools').hidden=false;
+  document.getElementById('chatModel').onclick=function(){AndroidBridge.openMain()};
+  document.getElementById('modelSettings').onclick=function(){AndroidBridge.manage()};
+}
+</script>
 <script src="app.js"></script>
 </body>
 </html>

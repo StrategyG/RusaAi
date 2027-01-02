@@ -33,6 +33,12 @@ final class ModelUnduh {
     private static volatile String galatTerakhir = "";
 
     private ModelUnduh() {}
+    private static void requireLegacy(File dir) throws java.io.IOException {
+        String path=dir.getCanonicalPath();
+        if(path.contains("/id.rusaai.ondevice.modeltrial01/")||path.endsWith("/id.rusaai.ondevice.modeltrial01"))
+            throw new java.io.IOException("Trial requires approved ModelSetup");
+    }
+
 
     static File berkasModel(File dir) { return new File(dir, NAMA_FILE); }
     static File berkasPart(File dir) { return new File(dir, NAMA_FILE + ".part"); }
@@ -55,6 +61,7 @@ final class ModelUnduh {
      * Mengembalikan true bila unduhan dimulai/dilanjutkan.
      */
     static synchronized boolean mulaiOtomatis(File dir, Progres progres) {
+        try{requireLegacy(dir);}catch(java.io.IOException e){return false;}
         if (berjalan) return false;
         if (siap(dir)) {
             statusTerakhir = "siap"; persenTerakhir = 100; galatTerakhir = "";
@@ -86,6 +93,7 @@ final class ModelUnduh {
      * .part yang valid dipertahankan untuk resume, .part rusak dihapus.
      */
     static void unduh(File dir, Progres progres) throws Exception {
+        requireLegacy(dir);
         if (!dir.exists() && !dir.mkdirs()) throw new Exception("folder model tidak bisa dibuat");
         File dest = berkasModel(dir);
         File part = berkasPart(dir);

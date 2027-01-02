@@ -2,141 +2,96 @@ package id.rusaai.ondevice;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import android.webkit.*;
+import id.rusaai.models.ModelSetup;
 
-/**
- * Launcher tampilan baru RusaAi (UI sederhana/bersih/proporsional dari
- * PR draft #165, folder rusaai-ui). Memuat aset lokal
- * assets/rusaai-ui/index.html di WebView. Chat model on-device tetap di
- * MainActivity lama, dibuka lewat tombol "Chat Model" (jembatan JS).
- * Status akun/plugin di UI tetap jujur: belum terhubung/nonaktif bawaan.
- */
+/** Only packaged UI can invoke these two native screens. No model, file or network bridge. */
 public class UiBaruActivity extends Activity {
+    private static final String HOME="file:///android_asset/rusaai-ui/index.html";
     private WebView web;
-
-    public class Bridge {
-        @JavascriptInterface
-        public void openMain() {
-            runOnUiThread(() -> startActivity(
-                    new Intent(UiBaruActivity.this, MainActivity.class)));
-        }
-
-        @JavascriptInterface
-        public void retryModel() {
-            runOnUiThread(UiBaruActivity.this::mulaiUnduhModel);
-        }
+    private boolean available(){
+        return LocalEngine.split(this) && Build.VERSION.SDK_INT>=28;
     }
-
-    /**
-     * Perintah user: APK tanpa model terbundel; saat app dibuka model
-     * otomatis terdownload (sumber pinned GitHub Release, SHA-256
-     * terverifikasi). Berjalan di latar, UI baru tidak terblokir.
-     */
-    private void mulaiUnduhModel() {
-        ModelUnduh.mulaiOtomatis(getFilesDir(), (pct, done) ->
-            runOnUiThread(() -> tampilStatusModel()));
-        tampilStatusModel();
-        // Pantau sampai siap/gagal agar status akhir selalu tampil jujur.
-        if (web != null) web.postDelayed(new Runnable() {
-            @Override public void run() {
-                tampilStatusModel();
-                if (ModelUnduh.sedangBerjalan()
-                        || "mengunduh".equals(ModelUnduh.status()))
-                    web.postDelayed(this, 2000);
+    private void startLegacy(){
+        if(LocalEngine.split(this)||Build.VERSION.SDK_INT<28)return;
+        // Preserve the pre-existing non-trial update path; its policy is unchanged.
+        ModelUnduh.mulaiOtomatis(getFilesDir(), (pct,done)->runOnUiThread(this::refresh));
+        if(web!=null)web.postDelayed(new Runnable(){
+            public void run(){
+                if(web==null||LocalEngine.split(UiBaruActivity.this))return;
+                refresh();
+                if(ModelUnduh.sedangBerjalan())web.postDelayed(this,2000);
             }
-        }, 2000);
+        },2000);
     }
-
-    private void tampilStatusModel() {
-        if (web == null) return;
-        String status = ModelUnduh.status();
-        int pct = ModelUnduh.persen();
-        String teks;
-        boolean gagal = "gagal".equals(status);
-        if ("siap".equals(status)) {
-            teks = "Model AI siap (terverifikasi).";
-        } else if (gagal) {
-            teks = "Unduh model gagal: " + ModelUnduh.galat()
-                + " Periksa jaringan, lalu coba lagi.";
-        } else if ("mengunduh".equals(status)) {
-            teks = "Mengunduh model AI otomatis\u2026 " + Math.max(0, pct)
-                + "% dari 547 MB. Disarankan Wi-Fi agar kuota aman.";
-        } else {
-            teks = "Model AI belum terunduh (547 MB).";
+    private void refresh(){
+        if(web==null || isFinishing() || !HOME.equals(web.getUrl())) return;
+        String label=!LocalEngine.split(this)?(ModelUnduh.sedangBerjalan()?
+            "Mengunduh model… "+Math.max(0,ModelUnduh.persen())+"%":("siap".equals(ModelUnduh.status())?
+            "Model terverifikasi. Muat saat digunakan.":("gagal".equals(ModelUnduh.status())?
+            "Unduh gagal. Buka Kelola model untuk coba lagi.":"Perintah cepat dan Pustaka"))):!available()?"Perintah cepat dan Pustaka":
+            LocalEngine.file(this)==null?"Model opsional · Perintah cepat tetap tersedia":"Berkas model terverifikasi · Muat saat digunakan";
+        web.evaluateJavascript("document.getElementById('localStatus').textContent="+
+            org.json.JSONObject.quote(label)+";document.getElementById('modelSettings').hidden="+(Build.VERSION.SDK_INT<28)+";",null);
+    }
+    public class Bridge {
+        @JavascriptInterface public void openMain(){
+            runOnUiThread(()->{
+                if(web!=null && HOME.equals(web.getUrl()))
+                    startActivity(new Intent(UiBaruActivity.this,MainActivity.class));
+            });
         }
-        String js = "(function(){var el=document.getElementById('status-model');"
-            + "if(!el){el=document.createElement('div');el.id='status-model';"
-            + "el.style.cssText='position:fixed;left:16px;right:16px;bottom:152px;z-index:9998;"
-            + "background:#16324f;color:#fff;border-radius:16px;padding:12px 16px;"
-            + "font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.25)';"
-            + "document.body.appendChild(el);}"
-            + "el.textContent=" + kutipJs(teks) + ";"
-            + (gagal
-                ? "var b=document.createElement('button');b.textContent='Coba lagi';"
-                  + "b.style.cssText='margin-left:10px;background:#fff;color:#16324f;border:0;"
-                  + "border-radius:999px;padding:6px 14px;font-size:14px';"
-                  + "b.onclick=function(){AndroidBridge.retryModel();};el.appendChild(b);"
-                : "")
-            + "})();";
-        web.evaluateJavascript(js, null);
+        @JavascriptInterface public void manage(){
+            runOnUiThread(()->{
+                if(web!=null && HOME.equals(web.getUrl()) && Build.VERSION.SDK_INT>=28){
+                    if(available())LocalEngine.manage(UiBaruActivity.this,UiBaruActivity.this::refresh);
+                    else startLegacy();
+                }
+            });
+        }
     }
 
-    private static String kutipJs(String teks) {
-        return "'" + teks.replace("\\", "\\\\").replace("'", "\\'")
-            .replace("\n", " ") + "'";
-    }
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        web = new WebView(this);
-        WebSettings s = web.getSettings();
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        web=new WebView(this);
+        WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        web.addJavascriptInterface(new Bridge(), "AndroidBridge");
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                // Tombol jembatan ke chat model lama, tanpa mengubah aset UI.
-                view.evaluateJavascript(
-                    "(function(){if(document.getElementById('btn-chat-model'))return;"
-                    + "var b=document.createElement('button');b.id='btn-chat-model';"
-                    + "b.textContent='Chat Model';"
-                    + "b.style.cssText='position:fixed;right:16px;bottom:92px;z-index:9999;"
-                    + "background:#16324f;color:#fff;border:0;border-radius:999px;"
-                    + "padding:12px 18px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25)';"
-                    + "b.onclick=function(){AndroidBridge.openMain();};"
-                    + "document.body.appendChild(b);})();", null);
-                tampilStatusModel();
+        s.setBlockNetworkLoads(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        web.addJavascriptInterface(new Bridge(),"AndroidBridge");
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest request){
+                return !HOME.equals(request.getUrl().toString());
             }
+            @Override public void onPageFinished(WebView v,String url){refresh();}
         });
         setContentView(web);
-        mulaiUnduhModel();
-        if (savedInstanceState != null) {
-            web.restoreState(savedInstanceState);
-        } else {
-            web.loadUrl("file:///android_asset/rusaai-ui/index.html");
-        }
+        web.setOnApplyWindowInsetsListener((v,insets)->{
+            v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+        if(state==null || web.restoreState(state)==null) web.loadUrl(HOME);
+        if(available()) ModelSetup.offer(this,"task",this::refresh);
+        else if(!LocalEngine.split(this))startLegacy();
     }
 
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (web != null) web.saveState(outState);
+    @Override protected void onResume(){super.onResume();refresh();}
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        if(web!=null)web.saveState(state);
     }
-
-    @Override
-    public void onBackPressed() {
-        if (web != null && web.canGoBack()) {
-            web.goBack();
-        } else {
-            super.onBackPressed();
+    @Override protected void onDestroy(){
+        if(web!=null){
+            web.removeJavascriptInterface("AndroidBridge");
+            web.destroy();web=null;
         }
+        super.onDestroy();
     }
 }

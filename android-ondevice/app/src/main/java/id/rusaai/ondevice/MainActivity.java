@@ -70,14 +70,8 @@ import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** RusaAi on-device 3.33 — Qwen2.5-0.5B q8 terbundel sebagai asset APK (546.660.344 byte, tanpa kompresi); pertama jalan disalin ke filesDir dengan progres + verifikasi ukuran/SHA-256, sesudah itu lokal penuh tanpa unduh; jalur unduh lama hanya cadangan bila asset gagal. Basis 3.32 — celah Personal AI Agent Platform: tingkat kewenangan L0-L4 Policy Engine terpisah model (L3 wajib persetujuan, L4 kendali manusia, gagal tertutup), Pause Agent/Kill Switch/Stop Task/Cabut akses, metadata memori lengkap (status bukti/keyakinan/proyek/hak akses/masa simpan, dugaan tidak jadi fakta), Task Registry beridentitas + dashboard Tugas/Persetujuan, panel 12 modul + standar QC 10 uji status jujur. MCP tetap tidak ada, tanpa server 24 jam. Basis 3.31 — @chatgpt handoff manual tergerbang privasi (klasifikasi Umum/Internal/Rahasia/Terlarang, Terlarang disaring, Rahasia disamarkan + persetujuan, pratinjau persis, Salin prompt + Buka ChatGPT ditempel user sendiri, tanpa kredensial/automation sesi ChatGPT, audit jenis+tujuan+hash), tempel jawaban ChatGPT sebagai DATA sumber eksternal lewat antrean persetujuan sebelum masuk ingatan, rubrik audit privasi 100 berpenyebut jujur (domain MCP tidak berlaku: MCP tetap dihapus keputusan user 3.23, tidak dihidupkan), panel arsitektur dua jalur. Basis 3.30 — brankas akun lokal terenkripsi (akun hanya di HP, PBKDF2 600 ribu iterasi + garam acak, DEK AES-256-GCM dibungkus kata sandi + Android Keystore, data sensitif terenkripsi per kelompok, layar kunci + kunci otomatis + jeda percobaan naik, kode pemulihan sekali pakai tanpa pintu belakang, biometrik framework sebagai pembuka tambahan, audit di Pusat privasi). Basis 3.29 — avatar gambar rusa bawaan (gambar user: rusa cokelat 3D latar biru gelembung "Hai!"; crop besar bergelembung untuk avatar >=72dp, crop wajah untuk kecil, ikon launcher + widget wajah sama; editor tetap: gambar bawaan atau karakter vektor lama, pilihan persisten, pilihan vektor kustom lama dihormati). Basis 3.28 — perbaikan visual screenshot HP nyata (komposer tidak terpotong, header tiga indikator status terpisah, kartu kondisi ringkas, status kontekstual nyata, panduan mulai cepat, subjudul tab, Kerja pusat pengawasan 5 kelompok). Basis 3.27 — UI/UX bersih proporsional (token desain), chat seperti ngobrol dengan pratinjau hasil inline, layar Komputer saya sedang bekerja, paket hasil ZIP lewat pratinjau+persetujuan, riwayat percakapan terpisah/reset konteks. Basis 3.26 — privasi Colab presisi (label Privat, pratinjau kiriman, catatan kiriman, minimisasi), antrean agent latar FIFO, kanal lokal + Bagikan, riset pantauan sumber user, daftar komputer, suara tekan-untuk-bicara lokal. Basis 3.25 tampilan Dots avatar+dashboard. Basis 3.24 fitur Dots presisi lokal (rapat/konten/komputer/aktivitas/delegasi/status fitur jujur), tanpa server 24 jam. Basis 3.23 MCP dihapus total dari APK (menu/preset/klien/jembatan/data/kunci; migrasi update membersihkan sisa 3.22). Tetap: alat bantu lokal, Sambungkan agent (A2A), kasir, jadwal, ingatan ber-bukti, izin-kontrak, anggaran perhatian, label kejujuran, Pusat hasil, performa/cache/panel, profil kustom, check-in. Basis 3.22 performa/cache/muat-lepas model. Basis 3.20 Dot lokal + perbaikan audit. Tanpa login server apa pun; akun lokal 3.30 opsional dibuat user di HP ini. Mikrofon hanya tekan-untuk-bicara atas ketuk user + izin saat dipakai, transkrip dikonfirmasi user; tanpa selalu-mendengar dan tanpa panggilan suara.
- *  Mode Lokal: Qwen2.5-0.5B-Instruct q8 via MediaPipe, langsung dipakai tanpa login.
- *  Mode Flow: token perangkat acak dari pairing pertama disimpan di HP dan
- *  dikirim sebagai header Authorization; kode pairing Colab sekali pakai
- *  mengikat cell Colab. Satu perangkat terikat, tanpa login apa pun.
- *  Status selalu jujur: tidak ada klaim terhubung sebelum respons server membuktikan. */
+/** Model opsional di APK uji terpisah; rilis pemilik tetap memakai aset terverifikasi. */
 public class MainActivity extends Activity {
-    private static final String MODEL_URL = ModelUnduh.URL_MODEL;
     private static final String MODEL_SHA256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2";
     private static final long MODEL_SIZE = 546660344L;
     // Token desain 3.27: satu aksen + netral, sama persis dengan
@@ -1439,6 +1433,7 @@ public class MainActivity extends Activity {
                 +(modelDetail.isEmpty()?"":"\nDetail: "+modelDetail));
             deviceInfo.setVisibility(deviceInfo.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE); });
         modelRetryBtn=smallBtn("Coba lagi",()->{
+            if(LocalEngine.split(this) && modelFile()==null){manageModel(); return;}
             modelGagal=false; modelRetryBtn.setVisibility(View.GONE);
             catatPerf("Chat di HP ini",0,false,1,false,"model");
             pastikanModelDimuat("coba lagi manual"); refreshFeatureStatus(); });
@@ -1622,6 +1617,7 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);
+        LocalEngine.restoreIfConfigured(this);
         if(Build.VERSION.SDK_INT>=35) root342.requestApplyInsets();
         restorePairCode(); restoreDraftCart();
         String draf=bacaDrafAman360();
@@ -11241,7 +11237,7 @@ public class MainActivity extends Activity {
         try{ maxTokens=Integer.parseInt(pilihan[2]); }catch(Exception ignored){}
         return "Device: "+Build.MANUFACTURER+" "+Build.MODEL+" · chipset "+soc+" · RAM "
             +String.format(java.util.Locale.ROOT,"%.1f",ramGb)+" GB\nUkuran cocok: "+pilihan[0]
-            +" · berkas terbundel: Qwen2.5-0.5B q8 · konteks "+maxTokens+" token"
+            +" · Qwen2.5-0.5B q8 · konteks "+maxTokens+" token"
             +"\n"+pilihan[1]+"\n"+Logic.labelStatusModel(modelState);
     }
     private void setMode(boolean flow){
@@ -11848,7 +11844,18 @@ public class MainActivity extends Activity {
             }
         });
     }
-    private File modelFile() { return new File(getFilesDir(), "qwen25-05b-q8.task"); }
+    private File modelFile() { return LocalEngine.file(this); }
+
+    private void manageModel(){
+        if (!destroyed343 && !terkunci330()) LocalEngine.manage(this, () -> {
+            if (!destroyed343 && !terkunci330()) {
+                modelGagal=false;
+                if(modelFile()==null){setMeta("Model belum siap. Perintah cepat tetap tersedia.");return;}
+                setMeta("Berkas model terverifikasi. Silakan kirim pesan.");
+                refreshFeatureStatus();
+            }
+        });
+    }
 
     private void prepareModel() {
         if(destroyed343) return;
@@ -11857,7 +11864,8 @@ public class MainActivity extends Activity {
             String alasan=alasanResource350();
             if(!alasan.isEmpty()) throw new IllegalStateException(alasan);
             File f = modelFile();
-            if (!f.exists() || f.length() != MODEL_SIZE) {
+            if (f == null) throw new IllegalStateException("Model belum terverifikasi. Kelola model dari beranda.");
+            if (!LocalEngine.split(this) && (!f.exists() || f.length() != MODEL_SIZE)) {
                 showProgress(true);
                 boolean dariAsset=false;
                 try{
@@ -11880,8 +11888,7 @@ public class MainActivity extends Activity {
                 if(dariAsset) modelDetail="model terbundel tersalin dari APK";
             }
             setStatus("Memeriksa…"); updateProgress(100);
-            String sha = sha256(f);
-            if (!MODEL_SHA256.equals(sha)) {
+            if (!LocalEngine.split(this) && !MODEL_SHA256.equals(sha256(f))) {
                 // Hanya file model rusak yang dihapus, bukan data aplikasi.
                 try{ f.delete(); new File(f.getAbsolutePath()+".part").delete(); }catch(Exception ignored){}
                 modelGagal=true; modelMemuat=false;
@@ -11900,11 +11907,9 @@ public class MainActivity extends Activity {
             long t0 = System.currentTimeMillis();
             deviceProfile();
             modelTokenBudget350=maxTokens; // actual engine budget, not a later UI recommendation
-            LlmInference.LlmInferenceOptions opts = LlmInference.LlmInferenceOptions.builder()
-                .setModelPath(f.getAbsolutePath())
-                .setMaxTokens(modelTokenBudget350).setMaxTopK(40).build();
-            llm = LlmInference.createFromOptions(this, opts);
-            newSession();
+            LocalEngine opened = LocalEngine.open(this,f,modelTokenBudget350,kekuatanEfektif340());
+            llm=opened.engine;
+            session=opened.initial;
             long loadMs = System.currentTimeMillis() - t0;
             modelGagal=false; modelMemuat=false;
             modelState=Logic.statusModelBerikut(modelState,"muat-berhasil");
@@ -11981,15 +11986,7 @@ public class MainActivity extends Activity {
     }
     private void newSession() { newSession(kekuatanEfektif340()); }
     private void newSession(String kekuatan) {
-        String[] lvl=Logic.levelKekuatan339(kekuatan);
-        LlmInferenceSession.LlmInferenceSessionOptions so =
-            LlmInferenceSession.LlmInferenceSessionOptions.builder()
-                .setTopK(Integer.parseInt(lvl[7]))
-                .setTemperature(Float.parseFloat(lvl[6]))
-                .setGraphOptions(com.google.mediapipe.tasks.genai.llminference.GraphOptions
-                    .builder().setIncludeTokenCostCalculator(true).build())
-                .setRandomSeed(42).build();
-        session = LlmInferenceSession.createFromOptions(llm, so);
+        session=LocalEngine.session(llm,kekuatan);
     }
 
     /** 3.33: salin Qwen terbundel dari asset ke filesDir, progres tampil,
@@ -12009,28 +12006,6 @@ public class MainActivity extends Activity {
             throw new Exception("checksum asset model tidak cocok");
         if (dest.exists() && !dest.delete())
             throw new Exception("gagal mengganti berkas model lama");
-        if (!part.renameTo(dest)) throw new Exception("gagal menyimpan model");
-    }
-
-    private void download(File dest) throws Exception {
-        File part = new File(dest.getAbsolutePath() + ".part");
-        HttpURLConnection c = (HttpURLConnection) new URL(MODEL_URL).openConnection();
-        c.setInstanceFollowRedirects(true);
-        c.setConnectTimeout(30000); c.setReadTimeout(60000);
-        try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
-            byte[] buf = new byte[1 << 20];
-            long done = 0; int n; long lastUi = 0;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n); done += n;
-                long now = System.currentTimeMillis();
-                if (now - lastUi > 500) {
-                    lastUi = now;
-                    int pct=(int)(done*100/MODEL_SIZE); updateProgress(pct);
-                    setStatus("Mengunduh… " + pct + "%");
-                }
-            }
-        }
-        if (part.length() != MODEL_SIZE) throw new Exception("unduhan tidak lengkap: " + part.length());
         if (!part.renameTo(dest)) throw new Exception("gagal menyimpan model");
     }
 
@@ -12828,7 +12803,7 @@ public class MainActivity extends Activity {
         double[] d=bacaPerangkat340();
         File f=modelFile();
         return KeamananLokal350.alasan(d[0],d[1]>0,d[2],d[3],d[4]>0,d[5],
-            !f.isFile()||f.length()!=MODEL_SIZE);
+            f==null||!f.isFile()||(!LocalEngine.split(this)&&f.length()!=MODEL_SIZE));
     }
     private boolean kirimBahasaBebas342(String q){
         // Anything critical not accepted by an explicit deterministic route
@@ -12906,6 +12881,11 @@ public class MainActivity extends Activity {
             setMeta(alasan+" Draf tidak dikirim.");
             if(!Logic.alasanMesinLokal(Build.VERSION.SDK_INT).isEmpty())
                 Toast.makeText(this,alasan,Toast.LENGTH_LONG).show();
+            return false;
+        }
+        if(session==null && LocalEngine.split(this) && modelFile()==null){
+            setMeta("Chat bebas perlu model. Draf tetap di HP. Perintah cepat tetap tersedia.");
+            manageModel();
             return false;
         }
         promptUlang339=q;
@@ -13213,9 +13193,7 @@ public class MainActivity extends Activity {
                 throw new Exception("model lokal belum siap");
             }
             modelLastUseMs=System.currentTimeMillis();
-            LlmInferenceSession s=LlmInferenceSession.createFromOptions(llm,
-                LlmInferenceSession.LlmInferenceSessionOptions.builder()
-                    .setTopK(40).setTemperature(0.7f).setRandomSeed(42).build());
+            LlmInferenceSession s=LocalEngine.worker(llm);
             try{
                 String alasan=alasanResource350();
                 if(!alasan.isEmpty()) throw new IllegalArgumentException(alasan);

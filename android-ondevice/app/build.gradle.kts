@@ -2,11 +2,13 @@ import java.io.File
 
 plugins { id("com.android.application") }
 val signingNames = listOf("RUSAAI_KEYSTORE", "RUSAAI_STORE_PASSWORD", "RUSAAI_KEY_ALIAS", "RUSAAI_KEY_PASSWORD", "RUSAAI_RELEASE_CERT_SHA256")
+val splitModel = providers.gradleProperty("rusaaiModelTrial").orNull == "true"
 val uiEmulator = providers.gradleProperty("rusaaiUiEmulator").orNull == "true"
 val releaseSigningReady = signingNames.all { !System.getenv(it).isNullOrBlank() }
 // An isolated, disposable Core trial, never a substitute for an owner-signed update.
 val trial = providers.gradleProperty("rusaaiTrial").orNull
 require(trial == null || (trial in setOf("seed", "candidate") && !uiEmulator))
+require(!splitModel || trial == null)
 android {
     namespace = "id.rusaai.ondevice"
     compileSdk = 35
@@ -25,7 +27,17 @@ android {
             versionName = if (trial == "seed") "3.61-trial-seed" else "3.61-core-trial"
             manifestPlaceholders["appLabel"] = "RusaAi Uji 3.61"
         }
+        if (splitModel) {
+            applicationId = "id.rusaai.ondevice.modeltrial01"
+            manifestPlaceholders["appLabel"] = "RusaAi Utama Uji"
+            versionCode = 86
+            versionName = "3.61-model-trial.1"
+        }
         ndk { abiFilters += if (uiEmulator) "x86_64" else "arm64-v8a" }
+    }
+    if (splitModel) {
+        sourceSets.getByName("debug").res.srcDir("src/modelTrial/res")
+        androidResources.ignoreAssetsPattern = "!.svn:!.git:.*:*.task:*.gguf:*.tflite"
     }
     if (trial != null) sourceSets.getByName("debug").res.srcDir("src/trial/res")
     signingConfigs {
@@ -55,7 +67,7 @@ androidComponents {
         }
     }
     beforeVariants(selector().withBuildType("release")) {
-        if (uiEmulator) it.enable = false
+        if (uiEmulator || splitModel) it.enable = false
         if (trial != null) it.enable = false
     }
 }
@@ -82,7 +94,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 }
 
 // Explicit owner-side upgrade gate. No upload, no installation and no fallback to debug.
-if (!uiEmulator && trial == null) {
+if (!splitModel && !uiEmulator && trial == null) {
     tasks.register<Exec>("verifyReleaseUpgrade") {
         dependsOn("assembleRelease")
         workingDir(rootProject.projectDir)

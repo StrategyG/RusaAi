@@ -30,6 +30,13 @@ public class ModelUnduhTest {
         cek(ModelUnduh.sha256(kecil).length() == 64, "sha256 hex 64 karakter");
         cek(ModelUnduh.berkasPart(dir).getName().endsWith(".part"),
             "berkas sementara .part untuk resume");
+        File trial=new File(dir,"id.rusaai.ondevice.modeltrial01/files");
+        cek(!ModelUnduh.mulaiOtomatis(trial,null),"trial legacy auto path denied");
+        boolean blocked=false;
+        try {ModelUnduh.unduh(trial,null);} catch(java.io.IOException ex) {
+            blocked=ex.getMessage().contains("Trial requires approved ModelSetup");
+        }
+        cek(blocked&&!trial.exists(),"trial legacy direct path denied before file creation/network");
         System.out.println("ModelUnduhTest: " + lolos + "/" + total + " PASS");
         if (lolos != total) System.exit(1);
     }

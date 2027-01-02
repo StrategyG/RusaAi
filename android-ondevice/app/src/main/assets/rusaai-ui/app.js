@@ -141,7 +141,7 @@ function sendMessage() {
     "Status jujur: RusaAi UI ini papan kendali dan perancang — " +
     state.accounts.filter((a) => a.connected).length + "/" + state.accounts.length + " akun terhubung, " +
     activePlugins + "/" + state.plugins.length + " plugin MCP aktif. " +
-    "Pekerjaan nyata dijalankan sesudah plugin terkait diaktifkan dan akun terhubung atas izin Anda di tab Cloud.";
+    "Belum ada pengiriman atau inferensi. Buka Chat Model untuk memakai asisten lokal.";
   state.chat.push({ role: "bot", text: reply });
   promptInput.value = "";
   attachments = [];
