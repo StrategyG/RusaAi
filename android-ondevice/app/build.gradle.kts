@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 85
-        versionName = "3.61-ui-baru"
+        versionName = "3.61-bisnis-rc9.1"
         manifestPlaceholders["appLabel"] = "RusaAi UI Baru"
         if (trial != null) {
             applicationId = "id.rusaai.ondevice.trial361"
@@ -51,7 +51,7 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         variant.outputs.forEach { output ->
             output.versionCode.set(85)
-            output.versionName.set("3.61-ui-baru")
+            output.versionName.set("3.61-bisnis-rc9.1")
         }
     }
     beforeVariants(selector().withBuildType("release")) {
