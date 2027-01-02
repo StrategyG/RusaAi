@@ -24,7 +24,9 @@ local.properties
 .env
 .env.*
 # Aset biner proyek (disediakan terpisah, lihat README)
-app/src/main/assets/
+app/src/main/assets/*
+!app/src/main/assets/rusaai-ui/
+!app/src/main/assets/rusaai-ui/**
 app/src/main/res/drawable-nodpi/*.png
 app/src/main/res/drawable-nodpi/*.jpg
 app/src/main/res/mipmap-*/ic_launcher.png
