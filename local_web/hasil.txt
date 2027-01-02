@@ -1,0 +1,43 @@
+test_C02 (test_local.Tests.test_C02) ... ok
+test_C03 (test_local.Tests.test_C03) ... ok
+test_C04 (test_local.Tests.test_C04) ... ok
+test_C06 (test_local.Tests.test_C06) ... ok
+test_C07 (test_local.Tests.test_C07) ... ok
+test_C08 (test_local.Tests.test_C08) ... ok
+test_C10 (test_local.Tests.test_C10) ... ok
+test_C11 (test_local.Tests.test_C11) ... ok
+test_C12 (test_local.Tests.test_C12) ... ok
+test_C13 (test_local.Tests.test_C13) ... ok
+test_C14 (test_local.Tests.test_C14) ... ok
+test_C15 (test_local.Tests.test_C15) ... ok
+test_C16 (test_local.Tests.test_C16) ... ok
+test_C17 (test_local.Tests.test_C17) ... ok
+test_C18 (test_local.Tests.test_C18) ... ok
+test_C19 (test_local.Tests.test_C19) ... ok
+test_C20 (test_local.Tests.test_C20) ... ok
+test_C21 (test_local.Tests.test_C21) ... ok
+test_C22_W08 (test_local.Tests.test_C22_W08) ... ok
+test_C23_W06 (test_local.Tests.test_C23_W06) ... ok
+test_C24 (test_local.Tests.test_C24) ... ok
+test_C25 (test_local.Tests.test_C25) ... ok
+test_C26 (test_local.Tests.test_C26) ... ok
+test_QC_index (test_local.Tests.test_QC_index) ... ok
+test_W03 (test_local.Tests.test_W03) ... ok
+test_W04 (test_local.Tests.test_W04) ... ok
+test_W05 (test_local.Tests.test_W05) ... ok
+test_W07 (test_local.Tests.test_W07) ... ok
+test_after_claim_deadline (test_local.Tests.test_after_claim_deadline) ... ok
+test_clock_rollback_after_claim (test_local.Tests.test_clock_rollback_after_claim) ... ok
+test_contract (test_local.Tests.test_contract) ... ok
+test_wrong_parent (test_local.Tests.test_wrong_parent) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 8.351s
+
+OK
+C01 offline editor OK
+C26 browser export OK
+C09 W01 N01 OK
+C26 N03 N05 OK
+C05 OK
+lock OK
